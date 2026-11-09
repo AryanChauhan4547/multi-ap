@@ -1,0 +1,9 @@
+# Self-service account deletion
+
+Users can request account deletion from **Workspace → Settings**. OmniAI emails a random single-use confirmation token, stores only its SHA-256 hash, and expires it after one hour. The user must sign back into the same account and confirm. The configured owner identity is protected by both the configured owner email and Super Admin identity checks.
+
+On confirmation, a serializable transaction locks the account, rejects Stripe subscriptions that are still scheduled to renew and unexpired Stripe checkout sessions, consumes the token once, removes profile identifiers, OAuth accounts, passwords, sessions, app content, subscriptions, and unused reservations, disables the account, and increments its session version. The user row remains as a non-login tombstone because the usage ledger references it; usage records are retained without the user's email or profile to preserve quota and provider-cost accounting. Audit events remain linked to the pseudonymous user ID.
+
+Checkout creation stores a provisional 24-hour expiry before contacting Stripe, then records Stripe's returned session expiry. Concurrent checkout creation is serialized per account. Checkout is rejected while an account deletion confirmation is pending. A checkout that cannot be conclusively created may leave a conservative temporary hold until the provisional expiry. Users can schedule Stripe cancellation at the current period end from Account Settings; this stops renewal but does not refund the current period. A local subscription is eligible for deletion only after Stripe confirms `cancel_at_period_end`. Stripe-side customer data is not deleted by this flow.
+
+The flow requires PostgreSQL, the account-deletion migration, Auth.js secret/host configuration, `NEXTAUTH_URL`, and working Resend email settings. Database, email, Stripe race behavior, and erasure have not been live-tested in this environment.

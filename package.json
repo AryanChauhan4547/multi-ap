@@ -1,0 +1,78 @@
+{
+  "name": "omniai-studio",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1"
+  },
+  "description": "OmniAI Studio - Multi-Model AI SaaS Platform",
+  "scripts": {
+    "dev": "prisma generate && next dev",
+    "build": "prisma generate && next build --webpack",
+    "start": "node scripts/start-production.mjs",
+    "lint": "eslint .",
+    "test": "node --conditions=react-server --experimental-strip-types --test tests/*.test.mjs",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed-trial": "node scripts/seed-trial-plan.mjs",
+    "owner:bootstrap": "node scripts/bootstrap-owner.mjs",
+    "provider-credentials:rotate": "node --experimental-strip-types scripts/rotate-provider-credentials.mjs"
+  },
+  "dependencies": {
+    "@auth/prisma-adapter": "^2.11.3",
+    "@aws-sdk/client-bedrock": "^3.1163.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1163.0",
+    "@headlessui/react": "^2.2.10",
+    "@heroicons/react": "^2.0.18",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@radix-ui/react-slot": "^1.0.0",
+    "@tanstack/query-core": "^5.28.0",
+    "@tanstack/react-query": "^5.28.0",
+    "autoprefixer": "10.4.14",
+    "bcryptjs": "^3.0.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.0",
+    "framer-motion": "^14.10.1",
+    "next": "^16.4.5",
+    "next-auth": "^5.0.0-beta.32",
+    "officeparser": "8.6.0",
+    "pg": "^8.23.1",
+    "postcss": "8.4.24",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.45.2",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "server-only": "^0.0.1",
+    "sharp": "0.35.5",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "3.3.2",
+    "typescript": "5.2.2",
+    "yauzl": "3.4.0",
+    "zod": "^4.6.7",
+    "zustand": "^4.5.2"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.1"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.5",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/yauzl": "^3.4.0",
+    "autoprefixer": "^10.4.14",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.5",
+    "pdf-lib": "1.17.1",
+    "postcss": "^8.4.24",
+    "prisma": "^7.10.1",
+    "tailwindcss": "^3.3.2",
+    "typescript": "^5.2.2"
+  }
+}

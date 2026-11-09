@@ -1,0 +1,60 @@
+'use client'
+
+import { FormEvent, useState } from 'react'
+import { useRouter } from 'next/navigation'
+
+export default function ModelPricingForm({
+  modelId,
+  displayName,
+  inputPrice,
+  outputPrice,
+  currency,
+}: {
+  modelId: string
+  displayName: string
+  inputPrice: string | null
+  outputPrice: string | null
+  currency: string
+}) {
+  const router = useRouter()
+  const [input, setInput] = useState(inputPrice ?? '')
+  const [output, setOutput] = useState(outputPrice ?? '')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage('')
+    try {
+      const response = await fetch(`/api/admin/models/${encodeURIComponent(modelId)}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ inputPricePerMTok: input || null, outputPricePerMTok: output || null }),
+      })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error || 'Could not save model prices.')
+      setMessage(`Prices saved in ${currency} per million tokens.`)
+      router.refresh()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save model prices.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-2 flex flex-wrap items-end gap-2 rounded-lg bg-[var(--background)] p-3">
+      <p className="w-full text-xs text-[var(--text-secondary)]">{displayName} pricing · {currency} per 1M tokens</p>
+      <label className="text-xs">Input
+        <input className="input mt-1 w-36" inputMode="decimal" maxLength={16} placeholder="Unknown" value={input} onChange={(event) => setInput(event.target.value)} aria-label={`${displayName} input price per million tokens`} />
+      </label>
+      <label className="text-xs">Output
+        <input className="input mt-1 w-36" inputMode="decimal" maxLength={16} placeholder="Unknown" value={output} onChange={(event) => setOutput(event.target.value)} aria-label={`${displayName} output price per million tokens`} />
+      </label>
+      <button type="submit" className="btn-outline" disabled={busy}>{busy ? 'Saving…' : 'Save prices'}</button>
+      {message && <p role="status" className="w-full text-xs text-[var(--text-secondary)]">{message}</p>}
+    </form>
+  )
+}

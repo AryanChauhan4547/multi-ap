@@ -68,19 +68,17 @@ Audited the full stack before any UI work. Findings:
 - [x] Lint passes (eslint .)
 - [x] Unit tests pass (267/267)
 
-## Phase 5 — Guest Mode (COMPLETE 2026-11-09)
+## Phase 5 — Guest Mode (IN PROGRESS 2026-11-09)
 
 - [x] Add bounded server-side guest conversation context
-- [x] Implement guest comparison and image generation with independent limits
-- [x] Complete browser-driven guest/signup/import interaction verification
-- [x] Preserve signed ingress, retention scheduler and bounded guest demo
-- [x] Preserve Dots3 Note Preview manual-chat route with explicit consent
+- [ ] Implement guest comparison with robust reservation settlement, concurrency limits, and failure handling
+- [ ] Implement guest image generation (Status: BLOCKED — No configured image-generation provider)
+- [ ] Complete browser-driven guest/signup/import interaction verification (Playwright E2E — Pending environment configuration)
+- [x] Preserve signed ingress, retention scheduler (verified via DB integration tests)
+- [x] Preserve Dots3 Note Preview manual-chat route with explicit consent (verified)
+- [ ] Add automated tests for all guest comparison and image generation failure paths
 
-## Phase 6 — Multi-Model Comparison & Consensus (COMPLETE 2026-11-09)
-
-- [x] Finish comparison/consensus/Auto Mode gaps
-- [x] Arena and real benchmarking
-- [x] Never fabricate scores or treat heuristic routing as measured intelligence
+## Phase 6 — Multi-Model Comparison & Consensus (PENDING — blocked on Phase 5)
 
 ## Phase 7 — Remaining Phases (PENDING)
 

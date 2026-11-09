@@ -1,0 +1,459 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+model GuestPolicy {
+  id        String   @id @default("global")
+  settings  Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("guest_policies")
+}
+
+model GuestSession {
+  id           String   @id @default(cuid())
+  tokenHash    String   @unique @map("token_hash")
+  ipHash       String   @map("ip_hash")
+  expiresAt    DateTime @map("expires_at")
+  blocked      Boolean  @default(false)
+  requestCount Int      @default(0) @map("request_count")
+  convertedAt DateTime? @map("converted_at")
+  convertedUserId String? @map("converted_user_id")
+  importedConversationIds Json @default("[]") @map("imported_conversation_ids")
+  convertedUser User? @relation(fields: [convertedUserId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now()) @map("created_at")
+  requests     GuestRequest[]
+
+  @@index([ipHash, createdAt])
+  @@index([expiresAt])
+  @@map("guest_sessions")
+}
+
+model GuestRequest {
+  id          String       @id @default(cuid())
+  requestId   String       @unique @map("request_id")
+  sessionId   String       @map("session_id")
+  modelId     String       @map("model_id")
+  reservedUsd Decimal      @map("reserved_usd") @db.Decimal(24, 12)
+  actualUsd   Decimal?     @map("actual_usd") @db.Decimal(24, 12)
+  status      String       @default("reserved")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  prompt      String?
+  responseText String?     @map("response_text")
+  completedAt DateTime?    @map("completed_at")
+  success     Boolean?
+  errorCode   String?      @map("error_code")
+  inputTokens Int?         @map("input_tokens")
+  outputTokens Int?        @map("output_tokens")
+  tokenCountsEstimated Boolean @default(true) @map("token_counts_estimated")
+  session     GuestSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([sessionId, status])
+  @@index([sessionId, createdAt, id])
+  @@map("guest_requests")
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  STRIPE
+}
+
+enum ProviderStatus {
+  NOT_CONFIGURED
+  CONFIGURED_UNVERIFIED
+  OPERATIONAL
+  DEGRADED
+  DISABLED
+}
+
+model User {
+  id                String             @id @default(cuid())
+  name              String?
+  email             String?            @unique
+  emailVerified     DateTime?          @map("email_verified")
+  image             String?
+  passwordHash      String?            @map("password_hash")
+  role              Role               @default(USER)
+  isActive          Boolean            @default(true) @map("is_active")
+  billingExempt     Boolean            @default(false) @map("billing_exempt")
+  sessionVersion    Int                @default(0) @map("session_version")
+  trialStartedAt    DateTime?          @map("trial_started_at")
+  billingCheckoutExpiresAt DateTime?   @map("billing_checkout_expires_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  accounts          Account[]
+  sessions          Session[]
+  subscriptions     Subscription[]
+  usageRecords      UsageRecord[]
+  auditEvents       AuditLog[]         @relation("AuditActor")
+  passwordResetTokens PasswordResetToken[]
+  accountDeletionTokens AccountDeletionToken[]
+  conversations     Conversation[]
+  usageReservations UsageReservation[]
+  comparisonRuns    ComparisonRun[]
+  guestImports      GuestSession[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  pendingPasswordHash String? @map("pending_password_hash")
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model AccountDeletionToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("account_deletion_tokens")
+}
+
+model SubscriptionPlan {
+  id                    String         @id @default(cuid())
+  key                   String         @unique
+  name                  String
+  description           String?
+  monthlyPriceMinor     Int?           @map("monthly_price_minor")
+  yearlyPriceMinor      Int?           @map("yearly_price_minor")
+  currency              String         @default("INR")
+  trialDays             Int            @default(0) @map("trial_days")
+  monthlyTokenAllowance BigInt?        @map("monthly_token_allowance")
+  featureEntitlements   Json           @map("feature_entitlements")
+  isActive              Boolean        @default(true) @map("is_active")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
+  subscriptions         Subscription[]
+
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  userId                 String             @map("user_id")
+  planId                 String             @map("plan_id")
+  status                 SubscriptionStatus @default(TRIALING)
+  billingInterval        BillingInterval?   @map("billing_interval")
+  paymentProvider        PaymentProvider?   @map("payment_provider")
+  providerCustomerId     String?            @map("provider_customer_id")
+  providerSubscriptionId String?            @unique @map("provider_subscription_id")
+  trialEndsAt            DateTime?          @map("trial_ends_at")
+  currentPeriodEndsAt    DateTime?          @map("current_period_ends_at")
+  cancelAtPeriodEnd      Boolean            @default(false) @map("cancel_at_period_end")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                   SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@index([status, currentPeriodEndsAt])
+  @@map("subscriptions")
+}
+
+model PaymentWebhookEvent {
+  id         String   @id @default(cuid())
+  provider   PaymentProvider
+  eventId    String   @unique @map("event_id")
+  eventType  String   @map("event_type")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@index([provider, receivedAt])
+  @@map("payment_webhook_events")
+}
+
+model Provider {
+  id                  String         @id @default(cuid())
+  key                 String         @unique
+  name                String
+  baseUrl             String?        @map("base_url")
+  encryptedCredential String?        @map("encrypted_credential") @db.Text
+  costCurrency        String         @default("USD") @map("cost_currency")
+  status              ProviderStatus @default(NOT_CONFIGURED)
+  lastVerifiedAt      DateTime?      @map("last_verified_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+  models              AIModel[]
+
+  @@map("providers")
+}
+
+model AIModel {
+  id                 String             @id @default(cuid())
+  providerId         String             @map("provider_id")
+  providerModelId    String             @map("provider_model_id")
+  displayName        String             @map("display_name")
+  description        String?
+  contextWindow      Int?               @map("context_window")
+  maxOutputTokens    Int?               @map("max_output_tokens")
+  capabilities       Json?
+  inputPricePerMTok  Decimal?           @map("input_price_per_mtok") @db.Decimal(14, 6)
+  outputPricePerMTok Decimal?           @map("output_price_per_mtok") @db.Decimal(14, 6)
+  status             ProviderStatus     @default(CONFIGURED_UNVERIFIED)
+  lastVerifiedAt     DateTime?          @map("last_verified_at")
+  provider           Provider           @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  usageRecords       UsageRecord[]
+  reservations       UsageReservation[]
+  messages           Message[]
+  comparisonResults  ComparisonResult[]
+
+  @@unique([providerId, providerModelId])
+  @@index([status])
+  @@map("ai_models")
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  title     String    @default("New conversation")
+  archived  Boolean   @default(false)
+  pinned    Boolean   @default(false)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  usageReservations UsageReservation[]
+
+  @@index([userId, updatedAt])
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String       @map("conversation_id")
+  role           MessageRole
+  content        String       @db.Text
+  attachments    Json         @default("[]")
+  continuationOfId String?     @map("continuation_of_id")
+  continuationOf Message?      @relation("MessageContinuation", fields: [continuationOfId], references: [id], onDelete: SetNull)
+  continuedBy Message[]        @relation("MessageContinuation")
+  modelId        String?      @map("model_id")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  model          AIModel?     @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  isComplete     Boolean      @default(true) @map("is_complete")
+  usageReservation UsageReservation?
+
+  @@index([conversationId, createdAt])
+  @@index([continuationOfId])
+  @@map("messages")
+}
+
+model UsageRecord {
+  id                    String   @id @default(cuid())
+  requestId             String   @unique @map("request_id")
+  userId                String   @map("user_id")
+  modelId               String?  @map("model_id")
+  providerKey           String   @map("provider_key")
+  providerModelId       String   @map("provider_model_id")
+  inputTokens           BigInt?  @map("input_tokens")
+  outputTokens          BigInt?  @map("output_tokens")
+  cachedInputTokens     BigInt?  @map("cached_input_tokens")
+  reasoningTokens       BigInt?  @map("reasoning_tokens")
+  tokenCountsEstimated  Boolean  @default(false) @map("token_counts_estimated")
+  providerCost          Decimal? @map("provider_cost") @db.Decimal(24, 12)
+  providerCostCurrency  String?  @map("provider_cost_currency")
+  billableUnits         BigInt   @default(0) @map("billable_units")
+  platformBillingExempt Boolean  @default(false) @map("platform_billing_exempt")
+  latencyMs             Int?     @map("latency_ms")
+  success               Boolean  @default(false)
+  createdAt             DateTime @default(now()) @map("created_at")
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  model                 AIModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([providerKey, providerModelId, createdAt])
+  @@index([createdAt, providerKey])
+  @@map("usage_records")
+}
+
+model UsageReservation {
+  requestId     String   @id @map("request_id")
+  userId        String   @map("user_id")
+  conversationId String? @map("conversation_id")
+  userMessageId String?  @unique @map("user_message_id")
+  providerKey   String   @default("") @map("provider_key")
+  providerModelId String @default("") @map("provider_model_id")
+  estimatedInputTokens BigInt? @map("estimated_input_tokens")
+  reservedUnits BigInt   @map("reserved_units")
+  expiresAt     DateTime @map("expires_at")
+  pauseRequestedAt DateTime? @map("pause_requested_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model         AIModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  modelId       String?  @map("model_id")
+  conversation  Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userMessage   Message? @relation(fields: [userMessageId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, expiresAt])
+  @@index([conversationId, expiresAt])
+  @@map("usage_reservations")
+}
+
+model ComparisonRun {
+  id                 String             @id @default(cuid())
+  userId             String             @map("user_id")
+  requestId          String             @map("request_id")
+  prompt             String             @db.Text
+  maxOutputTokens    Int                @map("max_output_tokens")
+  selectedModelIds   Json               @map("selected_model_ids")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  results            ComparisonResult[]
+
+  @@index([userId, createdAt])
+  @@unique([userId, requestId])
+  @@map("comparison_runs")
+}
+
+model ComparisonResult {
+  id                    String                 @id @default(cuid())
+  requestId             String?                @unique @map("request_id")
+  comparisonRunId       String                 @map("comparison_run_id")
+  modelId               String?                @map("model_id")
+  providerKey           String                 @map("provider_key")
+  providerModelId       String                 @map("provider_model_id")
+  modelName             String                 @map("model_name")
+  providerName          String                 @map("provider_name")
+  responseText          String                 @default("") @map("response_text") @db.Text
+  status                ComparisonResultStatus
+  error                 String?
+  inputTokens           BigInt?                @map("input_tokens")
+  outputTokens          BigInt?                @map("output_tokens")
+  cachedInputTokens     BigInt?                @map("cached_input_tokens")
+  reasoningTokens       BigInt?                @map("reasoning_tokens")
+  tokenCountsEstimated  Boolean                @default(true) @map("token_counts_estimated")
+  providerCost          Decimal?               @map("provider_cost") @db.Decimal(24, 12)
+  providerCostCurrency  String?                @map("provider_cost_currency")
+  latencyMs             Int                    @map("latency_ms")
+  platformBillingExempt Boolean                @default(false) @map("platform_billing_exempt")
+  kind                  ComparisonResultKind     @default(MODEL)
+  userRating            Int?                   @map("user_rating")
+  createdAt             DateTime               @default(now()) @map("created_at")
+  comparisonRun         ComparisonRun          @relation(fields: [comparisonRunId], references: [id], onDelete: Cascade)
+  model                 AIModel?               @relation(fields: [modelId], references: [id], onDelete: SetNull)
+
+  @@unique([comparisonRunId, providerKey, providerModelId])
+  @@index([modelId])
+  @@index([status, createdAt])
+  @@map("comparison_results")
+}
+
+enum ComparisonResultStatus {
+  RUNNING
+  SUCCESS
+  ERROR
+}
+
+enum ComparisonResultKind {
+  MODEL
+  SYNTHESIS
+}
+
+model RateLimitBucket {
+  id           String   @id
+  count        Int
+  windowEndsAt DateTime @map("window_ends_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([windowEndsAt])
+  @@map("rate_limit_buckets")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @map("actor_id")
+  action     String
+  targetType String?  @map("target_type")
+  targetId   String?  @map("target_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}

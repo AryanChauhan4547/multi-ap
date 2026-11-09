@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+src/generated/prisma/
+*.tsbuildinfo
+.claude/
+.codex/
+*.pem
+*.key
+backups/
+.local/
