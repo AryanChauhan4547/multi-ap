@@ -16,6 +16,7 @@ export const PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<TextProviderKey, strin
   groq: 'GROQ_API_KEY',
   bedrock: 'AWS_REGION',
   ollama: 'OLLAMA_ENABLED',
+  llama: 'LLAMA_ENABLED',
 }
 
 export function hasEnvironmentProviderCredential(providerKey: string, environment: NodeJS.ProcessEnv = process.env): boolean {

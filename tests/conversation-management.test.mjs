@@ -8,9 +8,9 @@ import { readBoundedJsonRequest } from '../src/lib/bounded-json-request.ts'
 
 async function harness({ user = { id: 'user' }, trusted = true, allowed = true, extraRows = [] } = {}) {
   const rows = [
-    { id: 'mine', userId: 'user', title: 'Question', pinned: false, archived: false },
-    { id: 'other', userId: 'other-user', title: 'Private', pinned: false, archived: false },
-    { id: 'archived', userId: 'user', title: 'Earlier', pinned: false, archived: true },
+    { id: 'mine', userId: 'user', title: 'Question', pinned: false, archived: false, deletedAt: null },
+    { id: 'other', userId: 'other-user', title: 'Private', pinned: false, archived: false, deletedAt: null },
+    { id: 'archived', userId: 'user', title: 'Earlier', pinned: false, archived: true, deletedAt: null },
     ...extraRows,
   ].map((row) => ({ updatedAt: new Date('2026-11-07T12:00:00Z'), ...row }))
   const matches = (row, where) => Object.entries(where).every(([key, value]) => {
@@ -43,7 +43,7 @@ async function harness({ user = { id: 'user' }, trusted = true, allowed = true, 
     '@/lib/chat-history': {},
     '@/lib/chat-recovery': { recoverStaleChatRequests: async () => 0 },
     '@/lib/http-security': { isTrustedSameOrigin: () => trusted },
-    '@/lib/rate-limit': { consumeRateLimit: async () => allowed },
+    '@/lib/rate-limit': { consumeRateLimit: async () => allowed ? { status: 'allowed' } : { status: 'limited' } },
     '@/lib/bounded-json-request': { readBoundedJsonRequest },
   }
   const source = await readFile(new URL('../src/app/api/conversations/route.ts', import.meta.url), 'utf8')
@@ -107,7 +107,7 @@ test('saved-chat listings expose only the authenticated account and requested ar
 test('conversation pagination traverses pins and timestamp ties without skipping or repeating chats', async () => {
   const extraRows = Array.from({ length: 115 }, (_, index) => ({
     id: `chat-${String(index).padStart(3, '0')}`, userId: 'user', title: `Chat ${index}`,
-    pinned: index < 55, archived: false,
+    pinned: index < 55, archived: false, deletedAt: null,
     updatedAt: new Date(`2026-11-0${index % 2 ? 6 : 7}T12:00:00Z`),
   }))
   const app = await harness({ extraRows })
