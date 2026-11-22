@@ -6,6 +6,8 @@ import { useRouter, usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 import {
   HomeIcon,
+  PhotoIcon,
+  FilmIcon,
   PlusIcon,
   ScaleIcon,
   BoltIcon,
@@ -20,6 +22,7 @@ import {
   ArrowRightOnRectangleIcon,
   MagnifyingGlassIcon,
   Cog6ToothIcon,
+CpuChipIcon,
 } from '@heroicons/react/24/outline'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -29,10 +32,16 @@ const navigation = [
   { label: 'New chat', href: '/workspace/chat', icon: PlusIcon, section: 'Workspace' },
   { label: 'Compare models', href: '/workspace/compare', icon: ScaleIcon, section: 'Workspace' },
   { label: 'Auto Mode', href: '/workspace/chat?mode=auto', icon: BoltIcon, section: 'Workspace' },
-  { label: 'Coding workspace', href: '#', icon: CodeBracketSquareIcon, section: 'Workspace', disabled: true },
-  { label: 'Projects', href: '#', icon: FolderIcon, section: 'Organize', disabled: true },
-  { label: 'Knowledge base', href: '#', icon: CircleStackIcon, section: 'Organize', disabled: true },
-  { label: 'Agents', href: '#', icon: SparklesIcon, section: 'Organize', disabled: true },
+  { label: 'Media Studio', href: '/workspace/media', icon: FilmIcon, section: 'Workspace' },
+  { label: 'Video Studio', href: '/workspace/video', icon: FilmIcon, section: 'Workspace' },
+  { label: 'Video Search', href: '/workspace/video/search', icon: MagnifyingGlassIcon, section: 'Workspace' },
+  { label: 'Image Studio', href: '/workspace/image', icon: PhotoIcon, section: 'Workspace' },
+  { label: 'Deep Research', href: '/workspace/research', icon: MagnifyingGlassIcon, section: 'Workspace' },
+  { label: 'Coding workspace', href: '/workspace/coding', icon: CodeBracketSquareIcon, section: 'Workspace' },
+  { label: 'Projects', href: '/workspace/projects', icon: FolderIcon, section: 'Organize' },
+  { label: 'Knowledge base', href: '/workspace/knowledge', icon: CircleStackIcon, section: 'Organize' },
+  { label: 'Agents', href: '/workspace/agents', icon: SparklesIcon, section: 'Organize' },
+  { label: 'Usage', href: '/workspace/usage', icon: CpuChipIcon, section: 'Workspace' },
   { label: 'History', href: '/workspace/chat', icon: ArchiveBoxIcon, section: 'Organize' },
 ]
 
@@ -40,6 +49,7 @@ type SidebarProps = {
   viewer: {
     name: string | null
     email: string | null
+    role: 'USER' | 'ADMIN' | 'SUPER_ADMIN'
     isOwner: boolean
     canCompare: boolean
   }
@@ -48,11 +58,9 @@ type SidebarProps = {
     title: string
     updatedAt: Date
   }[]
-  mobileOpen?: boolean
-  onMobileClose?: () => void
 }
 
-export function AppSidebar({ viewer, conversations, mobileOpen, onMobileClose }: SidebarProps) {
+export function AppSidebar({ viewer, conversations }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [search, setSearch] = useState('')
   const router = useRouter()
@@ -74,21 +82,15 @@ export function AppSidebar({ viewer, conversations, mobileOpen, onMobileClose }:
 
   const sidebarClasses = `
     fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-sidebar transition-all duration-300
-    ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+    invisible -translate-x-full peer-checked:visible peer-checked:translate-x-0 lg:visible lg:translate-x-0
     ${collapsed ? 'w-[72px]' : 'w-[264px]'}
   `
 
   return (
     <>
       {/* Mobile Overlay */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-slate-950/30 lg:hidden"
-          onClick={onMobileClose}
-        />
-      )}
-
-      <aside className={sidebarClasses}>
+      <label htmlFor="workspace-menu" aria-label="Close workspace navigation" className="fixed inset-0 z-30 hidden cursor-pointer bg-slate-950/30 peer-checked:max-lg:block" />
+      <aside id="workspace-sidebar" className={sidebarClasses}>
         {/* Header */}
         <div className={`flex h-[72px] items-center px-5 border-b border-border ${collapsed ? 'justify-center' : 'justify-between'}`}>
           {!collapsed && (
@@ -112,14 +114,9 @@ export function AppSidebar({ viewer, conversations, mobileOpen, onMobileClose }:
           >
             {collapsed ? <ChevronRightIcon className="h-4 w-4" /> : <ChevronLeftIcon className="h-4 w-4" />}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            onClick={onMobileClose}
-          >
+          <label htmlFor="workspace-menu" aria-label="Close workspace navigation" className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg lg:hidden">
             <XMarkIcon className="h-4 w-4" />
-          </Button>
+          </label>
         </div>
 
         {/* New Chat Button */}
@@ -163,10 +160,10 @@ export function AppSidebar({ viewer, conversations, mobileOpen, onMobileClose }:
                   return (
                     <Link
                       key={item.label}
-                      href={item.disabled ? '#' : item.href}
+                      href={item.href}
                       className={`
                         flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors
-                        ${item.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-background'}
+                        hover:bg-background
                         ${active ? 'bg-primary/10 text-primary font-medium' : 'text-text-secondary hover:text-foreground'}
                         ${collapsed ? 'justify-center px-0' : ''}
                       `}
@@ -226,7 +223,7 @@ export function AppSidebar({ viewer, conversations, mobileOpen, onMobileClose }:
             {!collapsed && (
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium">{viewer.name || viewer.email || 'Account'}</p>
-                <p className="truncate text-[10px] text-text-secondary">{viewer.isOwner ? 'Owner' : 'Member'}</p>
+                <p className="truncate text-[10px] text-text-secondary">{viewer.isOwner ? 'Owner' : viewer.role}</p>
               </div>
             )}
             {!collapsed && (
