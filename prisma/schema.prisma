@@ -104,6 +104,12 @@ model User {
   sessionVersion    Int                @default(0) @map("session_version")
   trialStartedAt    DateTime?          @map("trial_started_at")
   billingCheckoutExpiresAt DateTime?   @map("billing_checkout_expires_at")
+  ageVerified       Boolean            @default(false) @map("age_verified")
+  ageVerifiedAt     DateTime?          @map("age_verified_at")
+  ageConsentGiven   Boolean            @default(false) @map("age_consent_given")
+  ageConsentAt      DateTime?          @map("age_consent_at")
+  ageConsentPurpose String?            @map("age_consent_purpose")
+  ageConsentIpHash  String?            @map("age_consent_ip_hash")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
   accounts          Account[]
@@ -116,9 +122,28 @@ model User {
   conversations     Conversation[]
   usageReservations UsageReservation[]
   comparisonRuns    ComparisonRun[]
+  projects Project[]
+  experts Expert[]
+  knowledgeBases KnowledgeBase[]
   guestImports      GuestSession[]
+  ageVerificationAudits AgeVerificationAudit[]
 
   @@map("users")
+}
+
+model AgeVerificationAudit {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  purpose   String?
+  ipHash    String?  @map("ip_hash")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("age_verification_audits")
 }
 
 model Account {
@@ -288,6 +313,9 @@ model Conversation {
   id        String    @id @default(cuid())
   userId    String    @map("user_id")
   title     String    @default("New conversation")
+  projectId String? @map("project_id")
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  deletedAt DateTime? @map("deleted_at")
   archived  Boolean   @default(false)
   pinned    Boolean   @default(false)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -295,6 +323,7 @@ model Conversation {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages  Message[]
   usageReservations UsageReservation[]
+  usageRecords UsageRecord[]
 
   @@index([userId, updatedAt])
   @@map("conversations")
@@ -325,6 +354,7 @@ model UsageRecord {
   id                    String   @id @default(cuid())
   requestId             String   @unique @map("request_id")
   userId                String   @map("user_id")
+  conversationId        String?  @map("conversation_id")
   modelId               String?  @map("model_id")
   providerKey           String   @map("provider_key")
   providerModelId       String   @map("provider_model_id")
@@ -342,10 +372,12 @@ model UsageRecord {
   createdAt             DateTime @default(now()) @map("created_at")
   user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   model                 AIModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  conversation          Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
   @@index([providerKey, providerModelId, createdAt])
   @@index([createdAt, providerKey])
+  @@index([conversationId])
   @@map("usage_records")
 }
 
@@ -456,4 +488,74 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+model Project {
+ id String @id @default(cuid())
+ userId String @map("user_id")
+ name String
+ description String?
+ instructions String?
+ color String @default("indigo")
+ createdAt DateTime @default(now()) @map("created_at")
+ updatedAt DateTime @updatedAt @map("updated_at")
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ conversations Conversation[]
+ @@index([userId, updatedAt])
+ @@map("projects")
+}
+model Expert {
+ id String @id @default(cuid())
+ userId String @map("user_id")
+ name String
+ description String?
+ systemPrompt String @map("system_prompt")
+ avatar String?
+ category String @default("Custom")
+ isPublic Boolean @default(false) @map("is_public")
+ isDefault Boolean @default(false) @map("is_default")
+ createdAt DateTime @default(now()) @map("created_at")
+ updatedAt DateTime @updatedAt @map("updated_at")
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ usages ExpertUsage[]
+ @@index([userId, updatedAt])
+ @@map("experts")
+}
+model ExpertUsage {
+ id String @id @default(cuid())
+ expertId String @map("expert_id")
+ userId String @map("user_id")
+ conversationId String @map("conversation_id")
+ tokensUsed BigInt @default(0) @map("tokens_used")
+ createdAt DateTime @default(now()) @map("created_at")
+ expert Expert @relation(fields: [expertId], references: [id], onDelete: Cascade)
+ @@map("expert_usages")
+}
+model KnowledgeBase {
+ id String @id @default(cuid())
+ userId String @map("user_id")
+ name String
+ description String?
+ embeddingModel String @default("text-embedding-3-small") @map("embedding_model")
+ chunkSize Int @default(1000) @map("chunk_size")
+ chunkOverlap Int @default(200) @map("chunk_overlap")
+ createdAt DateTime @default(now()) @map("created_at")
+ updatedAt DateTime @updatedAt @map("updated_at")
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ documents KnowledgeDocument[]
+ @@map("knowledge_bases")
+}
+model KnowledgeDocument {
+ id String @id @default(cuid())
+ baseId String @map("base_id")
+ title String
+ content String @db.Text
+ fileName String @map("file_name")
+ fileType String @map("file_type")
+ fileSize Int @map("file_size")
+ status String @default("READY")
+ createdAt DateTime @default(now()) @map("created_at")
+ updatedAt DateTime @updatedAt @map("updated_at")
+ base KnowledgeBase @relation(fields: [baseId], references: [id], onDelete: Cascade)
+ @@map("knowledge_documents")
 }
