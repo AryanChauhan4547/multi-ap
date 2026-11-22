@@ -81,7 +81,7 @@ export type SubscriptionAccess = {
 }
 
 export function hasPlatformAccess(
-  user: AccessPrincipal & { subscriptions?: SubscriptionAccess[] },
+  user: AccessPrincipal & { subscriptions?: SubscriptionAccess[]; ageConsentGiven?: boolean },
   now = new Date(),
 ): boolean {
   if (isOwnerAccount(user)) return true
@@ -95,4 +95,8 @@ export function hasPlatformAccess(
     }
     return false
   })
+}
+
+export function hasAgeConsent(user: AccessPrincipal & { ageConsentGiven?: boolean }): boolean {
+  return Boolean(user.ageConsentGiven)
 }
