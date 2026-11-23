@@ -169,7 +169,17 @@ export function AnimationStudioClient({ initialModels, canAnimation, viewer }: A
       link.click()
       URL.revokeObjectURL(link.href)
     } catch {
-      window.open(url, '_blank')
+      // Only open HTTPS URLs as fallback
+      try {
+        const parsed = new URL(url)
+        if (parsed.protocol === 'https:') {
+          window.open(url, '_blank')
+        } else {
+          throw new Error('Unsupported URL scheme')
+        }
+      } catch {
+        alert('Failed to download video')
+      }
     }
   }
 
