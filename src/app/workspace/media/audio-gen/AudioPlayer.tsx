@@ -75,7 +75,15 @@ export function AudioPlayer({ src, format, metadata, onDownload }: AudioPlayerPr
       link.click()
       URL.revokeObjectURL(link.href)
     } catch {
-      window.open(src, '_blank')
+      // Only open in new tab if src is a valid http/https URL
+      try {
+        const url = new URL(src)
+        if (url.protocol === 'http:' || url.protocol === 'https:') {
+          window.open(src, '_blank', 'noopener,noreferrer')
+        }
+      } catch {
+        // Invalid URL, do nothing
+      }
     }
     onDownload?.()
   }
