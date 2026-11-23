@@ -81,7 +81,7 @@ export type SubscriptionAccess = {
 }
 
 export function hasPlatformAccess(
-  user: AccessPrincipal & { subscriptions?: SubscriptionAccess[]; ageConsentGiven?: boolean },
+  user: AccessPrincipal & { subscriptions?: SubscriptionAccess[]; ageConsentGiven?: boolean; hasAudioEntitlement?: boolean; hasAnimationEntitlement?: boolean },
   now = new Date(),
 ): boolean {
   if (isOwnerAccount(user)) return true
@@ -99,4 +99,20 @@ export function hasPlatformAccess(
 
 export function hasAgeConsent(user: AccessPrincipal & { ageConsentGiven?: boolean }): boolean {
   return Boolean(user.ageConsentGiven)
+}
+
+export function hasAudioEntitlement(featureEntitlements: unknown): boolean {
+  return hasFeatureEntitlement(featureEntitlements, 'audio')
+}
+
+export function isAudioModelEntitled(featureEntitlements: unknown, modelKey: string): boolean {
+  return hasAudioEntitlement(featureEntitlements) && isModelEntitled(featureEntitlements, modelKey)
+}
+
+export function hasAnimationEntitlement(featureEntitlements: unknown): boolean {
+  return hasFeatureEntitlement(featureEntitlements, 'animation')
+}
+
+export function isAnimationModelEntitled(featureEntitlements: unknown, modelKey: string): boolean {
+  return hasAnimationEntitlement(featureEntitlements) && isModelEntitled(featureEntitlements, modelKey)
 }
