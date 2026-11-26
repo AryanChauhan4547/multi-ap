@@ -7,7 +7,7 @@ type Theme = 'light' | 'dark'
 const ThemeContext = createContext<{ theme: Theme; toggleTheme: () => void } | undefined>(undefined)
 
 function getInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'light'
+  if (typeof window === 'undefined') return 'dark'
   return window.document.documentElement.classList.contains('dark') ? 'dark' : 'light'
 }
 

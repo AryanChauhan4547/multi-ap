@@ -13,7 +13,12 @@ export class FreeLLMAPIAdapter implements TextProviderAdapter {
     this.apiKey = apiKey
   }
   async streamText(modelId: string, messages: ChatInputMessage[], signal?: AbortSignal, maxOutputTokens = 8192): Promise<Response> {
-    const route = modelId === 'qwen3.5-397b' ? { model: 'ovh:Qwen3.5-397B-A17B', cap: 8192 } : modelId === 'dots3-note-preview' ? { model: 'kilo:dots-studio/dots-3-note-preview:free', cap: 65536 } : null
+    const routes: Record<string, { model: string; cap: number }> = {
+      'qwen3.5-397b': { model: 'ovh:Qwen3.5-397B-A17B', cap: 8192 },
+      'qwen3.5-9b': { model: 'ovh:Qwen3.5-9B', cap: 8192 },
+      'qwen3.5-4b': { model: 'ovh:Qwen3.5-4B', cap: 8192 },
+    }
+    const route = routes[modelId] || null
     if (!route) throw new Error('FREELLMAPI_MODEL_NOT_ALLOWED')
     if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) throw new Error('FREELLMAPI_INVALID_OUTPUT_LIMIT')
     if (messages.some((message) => message.images?.length)) throw new Error('FREELLMAPI_IMAGE_INPUT_UNSUPPORTED')

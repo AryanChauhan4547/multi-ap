@@ -7,6 +7,7 @@ import './globals.css'
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
 export const metadata: Metadata = {
+  appleWebApp: { capable: true, title: 'OmniAI Studio', statusBarStyle: 'black-translucent' },
   title: 'OmniAI Studio - Multi-Model AI Platform',
   description: 'Unified AI workspace to access, compare, and orchestrate multiple AI models from one interface.',
 }
@@ -17,7 +18,7 @@ export default function RootLayout({
   children: ReactNode
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html className="dark" lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans antialiased`}>
         <ThemeProvider>
           {children}

@@ -37,7 +37,7 @@ export class GeminiGenerateContentAdapter implements TextProviderAdapter {
           role: message.role === 'assistant' ? 'model' : 'user',
           parts: [
             ...(message.content ? [{ text: message.content }] : []),
-            ...(message.images ?? []).map((image) => ({ inlineData: { mimeType: image.mimeType, data: image.data } })),
+            ...[...(message.images ?? []), ...(message.videos ?? [])].map((image) => ({ inlineData: { mimeType: image.mimeType, data: image.data } })),
           ],
         })),
         generationConfig: { maxOutputTokens },

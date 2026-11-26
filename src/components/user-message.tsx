@@ -9,8 +9,8 @@ interface UserMessageProps {
 
 export function UserMessage({ content, attachments }: UserMessageProps) {
   return (
-    <article className="ml-auto max-w-[85%] rounded-2xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm leading-7 text-foreground shadow-sm">
-      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
+    <article className="ml-auto max-w-[85%] rounded-2xl bg-[#174ea6] px-4 py-3 text-sm leading-7 text-white">
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-white/80">
         You
       </p>
       <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">

@@ -1,6 +1,11 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
 }
 
 model GuestPolicy {
@@ -12,18 +17,18 @@ model GuestPolicy {
 }
 
 model GuestSession {
-  id           String   @id @default(cuid())
-  tokenHash    String   @unique @map("token_hash")
-  ipHash       String   @map("ip_hash")
-  expiresAt    DateTime @map("expires_at")
-  blocked      Boolean  @default(false)
-  requestCount Int      @default(0) @map("request_count")
-  convertedAt DateTime? @map("converted_at")
-  convertedUserId String? @map("converted_user_id")
-  importedConversationIds Json @default("[]") @map("imported_conversation_ids")
-  convertedUser User? @relation(fields: [convertedUserId], references: [id], onDelete: SetNull)
-  createdAt    DateTime @default(now()) @map("created_at")
-  requests     GuestRequest[]
+  id                      String         @id @default(cuid())
+  tokenHash               String         @unique @map("token_hash")
+  ipHash                  String         @map("ip_hash")
+  expiresAt               DateTime       @map("expires_at")
+  blocked                 Boolean        @default(false)
+  requestCount            Int            @default(0) @map("request_count")
+  createdAt               DateTime       @default(now()) @map("created_at")
+  convertedAt             DateTime?      @map("converted_at")
+  convertedUserId         String?        @map("converted_user_id")
+  importedConversationIds Json           @default("[]") @map("imported_conversation_ids")
+  requests                GuestRequest[]
+  convertedUser           User?          @relation(fields: [convertedUserId], references: [id])
 
   @@index([ipHash, createdAt])
   @@index([expiresAt])
@@ -31,23 +36,23 @@ model GuestSession {
 }
 
 model GuestRequest {
-  id          String       @id @default(cuid())
-  requestId   String       @unique @map("request_id")
-  sessionId   String       @map("session_id")
-  modelId     String       @map("model_id")
-  reservedUsd Decimal      @map("reserved_usd") @db.Decimal(24, 12)
-  actualUsd   Decimal?     @map("actual_usd") @db.Decimal(24, 12)
-  status      String       @default("reserved")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  prompt      String?
-  responseText String?     @map("response_text")
-  completedAt DateTime?    @map("completed_at")
-  success     Boolean?
-  errorCode   String?      @map("error_code")
-  inputTokens Int?         @map("input_tokens")
-  outputTokens Int?        @map("output_tokens")
-  tokenCountsEstimated Boolean @default(true) @map("token_counts_estimated")
-  session     GuestSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  id                   String       @id @default(cuid())
+  requestId            String       @unique @map("request_id")
+  sessionId            String       @map("session_id")
+  modelId              String       @map("model_id")
+  reservedUsd          Decimal      @map("reserved_usd") @db.Decimal(24, 12)
+  status               String       @default("reserved")
+  createdAt            DateTime     @default(now()) @map("created_at")
+  actualUsd            Decimal?     @map("actual_usd") @db.Decimal(24, 12)
+  prompt               String?
+  responseText         String?      @map("response_text")
+  completedAt          DateTime?    @map("completed_at")
+  success              Boolean?
+  errorCode            String?      @map("error_code")
+  inputTokens          Int?         @map("input_tokens")
+  outputTokens         Int?         @map("output_tokens")
+  tokenCountsEstimated Boolean      @default(true) @map("token_counts_estimated")
+  session              GuestSession @relation(fields: [sessionId], references: [id])
 
   @@index([createdAt])
   @@index([sessionId, status])
@@ -55,91 +60,57 @@ model GuestRequest {
   @@map("guest_requests")
 }
 
-datasource db {
-  provider = "postgresql"
-}
-
-enum Role {
-  USER
-  ADMIN
-  SUPER_ADMIN
-}
-
-enum SubscriptionStatus {
-  TRIALING
-  ACTIVE
-  PAST_DUE
-  CANCELED
-  EXPIRED
-}
-
-enum BillingInterval {
-  MONTHLY
-  YEARLY
-}
-
-enum PaymentProvider {
-  RAZORPAY
-  STRIPE
-}
-
-enum ProviderStatus {
-  NOT_CONFIGURED
-  CONFIGURED_UNVERIFIED
-  OPERATIONAL
-  DEGRADED
-  DISABLED
-}
-
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model User {
-  id                String             @id @default(cuid())
-  name              String?
-  email             String?            @unique
-  emailVerified     DateTime?          @map("email_verified")
-  image             String?
-  passwordHash      String?            @map("password_hash")
-  role              Role               @default(USER)
-  isActive          Boolean            @default(true) @map("is_active")
-  billingExempt     Boolean            @default(false) @map("billing_exempt")
-  sessionVersion    Int                @default(0) @map("session_version")
-  trialStartedAt    DateTime?          @map("trial_started_at")
-  billingCheckoutExpiresAt DateTime?   @map("billing_checkout_expires_at")
-  ageVerified       Boolean            @default(false) @map("age_verified")
-  ageVerifiedAt     DateTime?          @map("age_verified_at")
-  ageConsentGiven   Boolean            @default(false) @map("age_consent_given")
-  ageConsentAt      DateTime?          @map("age_consent_at")
-  ageConsentPurpose String?            @map("age_consent_purpose")
-  ageConsentIpHash  String?            @map("age_consent_ip_hash")
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
-  accounts          Account[]
-  sessions          Session[]
-  subscriptions     Subscription[]
-  usageRecords      UsageRecord[]
-  auditEvents       AuditLog[]         @relation("AuditActor")
-  passwordResetTokens PasswordResetToken[]
-  accountDeletionTokens AccountDeletionToken[]
-  conversations     Conversation[]
-  usageReservations UsageReservation[]
-  comparisonRuns    ComparisonRun[]
-  projects Project[]
-  experts Expert[]
-  knowledgeBases KnowledgeBase[]
-  guestImports      GuestSession[]
-  ageVerificationAudits AgeVerificationAudit[]
+  id                       String                 @id @default(cuid())
+  name                     String?
+  email                    String?                @unique
+  emailVerified            DateTime?              @map("email_verified")
+  image                    String?
+  passwordHash             String?                @map("password_hash")
+  role                     Role                   @unique(map: "users_single_super_admin_idx", where: raw("(role = 'SUPER_ADMIN'::\"Role\")")) @default(USER)
+  isActive                 Boolean                @default(true) @map("is_active")
+  billingExempt            Boolean                @default(false) @map("billing_exempt")
+  sessionVersion           Int                    @default(0) @map("session_version")
+  createdAt                DateTime               @default(now()) @map("created_at")
+  updatedAt                DateTime               @updatedAt @map("updated_at")
+  trialStartedAt           DateTime?              @map("trial_started_at")
+  billingCheckoutExpiresAt DateTime?              @map("billing_checkout_expires_at")
+  ageVerified              Boolean                @default(false) @map("age_verified")
+  ageVerifiedAt            DateTime?              @map("age_verified_at")
+  ageConsentGiven          Boolean                @default(false) @map("age_consent_given")
+  ageConsentAt             DateTime?              @map("age_consent_at")
+  ageConsentPurpose        String?                @map("age_consent_purpose")
+  ageConsentIpHash         String?                @map("age_consent_ip_hash")
+  accountDeletionTokens    AccountDeletionToken[]
+  accounts                 Account[]
+  ageVerificationAudits    AgeVerificationAudit[]
+  auditEvents              AuditLog[]             @relation("AuditActor")
+  comparisonRuns           ComparisonRun[]
+  conversations            Conversation[]
+  expert_usages            ExpertUsage[]
+  experts                  Expert[]
+  guestImports             GuestSession[]
+  knowledgeBases           KnowledgeBase[]
+  passwordResetTokens      PasswordResetToken[]
+  sessions                 Session[]
+  subscriptions            Subscription[]
+  usageRecords             UsageRecord[]
+  usageReservations        UsageReservation[]
 
+  @@index([trialStartedAt])
   @@map("users")
 }
 
 model AgeVerificationAudit {
   id        String   @id @default(cuid())
   userId    String   @map("user_id")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   action    String
   purpose   String?
   ipHash    String?  @map("ip_hash")
   userAgent String?  @map("user_agent")
   createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([createdAt])
@@ -152,12 +123,12 @@ model Account {
   type              String
   provider          String
   providerAccountId String  @map("provider_account_id")
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?
+  access_token      String?
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?
   session_state     String?
   user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -178,10 +149,10 @@ model Session {
 }
 
 model VerificationToken {
-  identifier String
-  token      String   @unique
-  expires    DateTime
-  pendingPasswordHash String? @map("pending_password_hash")
+  identifier          String
+  token               String   @unique
+  expires             DateTime
+  pendingPasswordHash String?  @map("pending_password_hash")
 
   @@unique([identifier, token])
   @@map("verification_tokens")
@@ -226,6 +197,7 @@ model SubscriptionPlan {
   createdAt             DateTime       @default(now()) @map("created_at")
   updatedAt             DateTime       @updatedAt @map("updated_at")
   subscriptions         Subscription[]
+  coupons               Coupon[]
 
   @@map("subscription_plans")
 }
@@ -244,8 +216,8 @@ model Subscription {
   cancelAtPeriodEnd      Boolean            @default(false) @map("cancel_at_period_end")
   createdAt              DateTime           @default(now()) @map("created_at")
   updatedAt              DateTime           @updatedAt @map("updated_at")
+  plan                   SubscriptionPlan   @relation(fields: [planId], references: [id])
   user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan                   SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@index([userId, status])
   @@index([status, currentPeriodEndsAt])
@@ -253,11 +225,11 @@ model Subscription {
 }
 
 model PaymentWebhookEvent {
-  id         String   @id @default(cuid())
+  id         String          @id @default(cuid())
   provider   PaymentProvider
-  eventId    String   @unique @map("event_id")
-  eventType  String   @map("event_type")
-  receivedAt DateTime @default(now()) @map("received_at")
+  eventId    String          @unique @map("event_id")
+  eventType  String          @map("event_type")
+  receivedAt DateTime        @default(now()) @map("received_at")
 
   @@index([provider, receivedAt])
   @@map("payment_webhook_events")
@@ -268,7 +240,7 @@ model Provider {
   key                 String         @unique
   name                String
   baseUrl             String?        @map("base_url")
-  encryptedCredential String?        @map("encrypted_credential") @db.Text
+  encryptedCredential String?        @map("encrypted_credential")
   costCurrency        String         @default("USD") @map("cost_currency")
   status              ProviderStatus @default(NOT_CONFIGURED)
   lastVerifiedAt      DateTime?      @map("last_verified_at")
@@ -292,57 +264,57 @@ model AIModel {
   outputPricePerMTok Decimal?           @map("output_price_per_mtok") @db.Decimal(14, 6)
   status             ProviderStatus     @default(CONFIGURED_UNVERIFIED)
   lastVerifiedAt     DateTime?          @map("last_verified_at")
+  knowledgeCutoff    DateTime?          @map("knowledge_cutoff")
   provider           Provider           @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  comparisonResults  ComparisonResult[]
+  messages           Message[]
   usageRecords       UsageRecord[]
   reservations       UsageReservation[]
-  messages           Message[]
-  comparisonResults  ComparisonResult[]
 
   @@unique([providerId, providerModelId])
   @@index([status])
   @@map("ai_models")
 }
 
-enum MessageRole {
-  USER
-  ASSISTANT
-  SYSTEM
-}
-
 model Conversation {
-  id        String    @id @default(cuid())
-  userId    String    @map("user_id")
-  title     String    @default("New conversation")
-  projectId String? @map("project_id")
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  deletedAt DateTime? @map("deleted_at")
-  archived  Boolean   @default(false)
-  pinned    Boolean   @default(false)
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages  Message[]
+  id                String             @id @default(cuid())
+  userId            String             @map("user_id")
+  title             String             @default("New conversation")
+  archived          Boolean            @default(false)
+  pinned            Boolean            @default(false)
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  projectId         String?            @map("project_id")
+  deletedAt         DateTime?          @map("deleted_at") @db.Timestamp(6)
+  expert_id         String?
+  experts           Expert?            @relation(fields: [expert_id], references: [id], onUpdate: NoAction)
+  project           Project?           @relation(fields: [projectId], references: [id])
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages          Message[]
   usageReservations UsageReservation[]
-  usageRecords UsageRecord[]
 
   @@index([userId, updatedAt])
+  @@index([deletedAt])
+  @@index([expert_id])
+  @@index([projectId, updatedAt])
+  @@index([userId, deletedAt])
   @@map("conversations")
 }
 
 model Message {
-  id             String       @id @default(cuid())
-  conversationId String       @map("conversation_id")
-  role           MessageRole
-  content        String       @db.Text
-  attachments    Json         @default("[]")
-  continuationOfId String?     @map("continuation_of_id")
-  continuationOf Message?      @relation("MessageContinuation", fields: [continuationOfId], references: [id], onDelete: SetNull)
-  continuedBy Message[]        @relation("MessageContinuation")
-  modelId        String?      @map("model_id")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  model          AIModel?     @relation(fields: [modelId], references: [id], onDelete: SetNull)
-  isComplete     Boolean      @default(true) @map("is_complete")
+  id               String            @id @default(cuid())
+  conversationId   String            @map("conversation_id")
+  role             MessageRole
+  content          String
+  modelId          String?           @map("model_id")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  isComplete       Boolean           @default(true) @map("is_complete")
+  attachments      Json              @default("[]")
+  continuationOfId String?           @map("continuation_of_id")
+  continuationOf   Message?          @relation("MessageContinuation", fields: [continuationOfId], references: [id])
+  continuedBy      Message[]         @relation("MessageContinuation")
+  conversation     Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  model            AIModel?          @relation(fields: [modelId], references: [id])
   usageReservation UsageReservation?
 
   @@index([conversationId, createdAt])
@@ -354,7 +326,6 @@ model UsageRecord {
   id                    String   @id @default(cuid())
   requestId             String   @unique @map("request_id")
   userId                String   @map("user_id")
-  conversationId        String?  @map("conversation_id")
   modelId               String?  @map("model_id")
   providerKey           String   @map("provider_key")
   providerModelId       String   @map("provider_model_id")
@@ -370,34 +341,32 @@ model UsageRecord {
   latencyMs             Int?     @map("latency_ms")
   success               Boolean  @default(false)
   createdAt             DateTime @default(now()) @map("created_at")
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  model                 AIModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
-  conversation          Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  model                 AIModel? @relation(fields: [modelId], references: [id])
+  user                  User     @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt])
   @@index([providerKey, providerModelId, createdAt])
   @@index([createdAt, providerKey])
-  @@index([conversationId])
   @@map("usage_records")
 }
 
 model UsageReservation {
-  requestId     String   @id @map("request_id")
-  userId        String   @map("user_id")
-  conversationId String? @map("conversation_id")
-  userMessageId String?  @unique @map("user_message_id")
-  providerKey   String   @default("") @map("provider_key")
-  providerModelId String @default("") @map("provider_model_id")
-  estimatedInputTokens BigInt? @map("estimated_input_tokens")
-  reservedUnits BigInt   @map("reserved_units")
-  expiresAt     DateTime @map("expires_at")
-  pauseRequestedAt DateTime? @map("pause_requested_at")
-  createdAt     DateTime @default(now()) @map("created_at")
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  model         AIModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
-  modelId       String?  @map("model_id")
-  conversation  Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  userMessage   Message? @relation(fields: [userMessageId], references: [id], onDelete: SetNull)
+  requestId            String        @id @map("request_id")
+  userId               String        @map("user_id")
+  reservedUnits        BigInt        @map("reserved_units")
+  expiresAt            DateTime      @map("expires_at")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  modelId              String?       @map("model_id")
+  conversationId       String?       @map("conversation_id")
+  userMessageId        String?       @unique @map("user_message_id")
+  providerKey          String        @default("") @map("provider_key")
+  providerModelId      String        @default("") @map("provider_model_id")
+  estimatedInputTokens BigInt?       @map("estimated_input_tokens")
+  pauseRequestedAt     DateTime?     @map("pause_requested_at")
+  conversation         Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  model                AIModel?      @relation(fields: [modelId], references: [id])
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userMessage          Message?      @relation(fields: [userMessageId], references: [id])
 
   @@index([userId, createdAt])
   @@index([userId, expiresAt])
@@ -406,31 +375,30 @@ model UsageReservation {
 }
 
 model ComparisonRun {
-  id                 String             @id @default(cuid())
-  userId             String             @map("user_id")
-  requestId          String             @map("request_id")
-  prompt             String             @db.Text
-  maxOutputTokens    Int                @map("max_output_tokens")
-  selectedModelIds   Json               @map("selected_model_ids")
-  createdAt          DateTime           @default(now()) @map("created_at")
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  results            ComparisonResult[]
+  id               String             @id @default(cuid())
+  userId           String             @map("user_id")
+  requestId        String             @map("request_id")
+  prompt           String
+  maxOutputTokens  Int                @map("max_output_tokens")
+  selectedModelIds Json               @map("selected_model_ids")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  results          ComparisonResult[]
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, createdAt])
   @@unique([userId, requestId])
+  @@index([userId, createdAt])
   @@map("comparison_runs")
 }
 
 model ComparisonResult {
   id                    String                 @id @default(cuid())
-  requestId             String?                @unique @map("request_id")
   comparisonRunId       String                 @map("comparison_run_id")
   modelId               String?                @map("model_id")
   providerKey           String                 @map("provider_key")
   providerModelId       String                 @map("provider_model_id")
   modelName             String                 @map("model_name")
   providerName          String                 @map("provider_name")
-  responseText          String                 @default("") @map("response_text") @db.Text
+  responseText          String                 @default("") @map("response_text")
   status                ComparisonResultStatus
   error                 String?
   inputTokens           BigInt?                @map("input_tokens")
@@ -442,27 +410,17 @@ model ComparisonResult {
   providerCostCurrency  String?                @map("provider_cost_currency")
   latencyMs             Int                    @map("latency_ms")
   platformBillingExempt Boolean                @default(false) @map("platform_billing_exempt")
-  kind                  ComparisonResultKind     @default(MODEL)
-  userRating            Int?                   @map("user_rating")
   createdAt             DateTime               @default(now()) @map("created_at")
+  userRating            Int?                   @map("user_rating")
+  kind                  ComparisonResultKind   @default(MODEL)
+  requestId             String?                @unique @map("request_id")
   comparisonRun         ComparisonRun          @relation(fields: [comparisonRunId], references: [id], onDelete: Cascade)
-  model                 AIModel?               @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  model                 AIModel?               @relation(fields: [modelId], references: [id])
 
-  @@unique([comparisonRunId, providerKey, providerModelId])
+  @@unique([comparisonRunId, providerKey, providerModelId], map: "comparison_results_comparison_run_id_provider__key")
   @@index([modelId])
   @@index([status, createdAt])
   @@map("comparison_results")
-}
-
-enum ComparisonResultStatus {
-  RUNNING
-  SUCCESS
-  ERROR
-}
-
-enum ComparisonResultKind {
-  MODEL
-  SYNTHESIS
 }
 
 model RateLimitBucket {
@@ -483,79 +441,162 @@ model AuditLog {
   targetId   String?  @map("target_id")
   metadata   Json?
   createdAt  DateTime @default(now()) @map("created_at")
-  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id])
 
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
 }
 
+model Coupon {
+  id            String     @id @default(cuid())
+  code          String     @unique
+  discountPercentage Int?     @map("discount_percentage")
+  discountAmount  Decimal?   @map("discount_amount") @db.Decimal(10, 2)
+  expiresAt     DateTime?  @map("expires_at")
+  maxUses       Int?       @map("max_uses")
+  perUserLimit  Int?       @map("per_user_limit")
+  usedCount     Int        @default(0) @map("used_count")
+  isActive      Boolean    @default(true) @map("is_active")
+  subscriptionPlanId String?  @map("subscription_plan_id")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  subscriptionPlan SubscriptionPlan? @relation(fields: [subscriptionPlanId], references: [id])
+
+  @@unique([code, subscriptionPlanId])
+  @@map("coupons")
+}
+
 model Project {
- id String @id @default(cuid())
- userId String @map("user_id")
- name String
- description String?
- instructions String?
- color String @default("indigo")
- createdAt DateTime @default(now()) @map("created_at")
- updatedAt DateTime @updatedAt @map("updated_at")
- user User @relation(fields: [userId], references: [id], onDelete: Cascade)
- conversations Conversation[]
- @@index([userId, updatedAt])
- @@map("projects")
+  id            String         @id @default(cuid())
+  userId        String         @map("user_id")
+  name          String
+  description   String?
+  instructions  String?
+  color         String         @default("indigo")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at")
+  conversations Conversation[]
+
+  @@index([userId, updatedAt])
+  @@map("projects")
 }
+
 model Expert {
- id String @id @default(cuid())
- userId String @map("user_id")
- name String
- description String?
- systemPrompt String @map("system_prompt")
- avatar String?
- category String @default("Custom")
- isPublic Boolean @default(false) @map("is_public")
- isDefault Boolean @default(false) @map("is_default")
- createdAt DateTime @default(now()) @map("created_at")
- updatedAt DateTime @updatedAt @map("updated_at")
- user User @relation(fields: [userId], references: [id], onDelete: Cascade)
- usages ExpertUsage[]
- @@index([userId, updatedAt])
- @@map("experts")
+  id            String         @id @default(cuid())
+  userId        String         @map("user_id")
+  name          String
+  description   String?
+  systemPrompt  String         @map("system_prompt")
+  avatar        String?
+  category      String         @default("Custom")
+  isPublic      Boolean        @default(false) @map("is_public")
+  isDefault     Boolean        @default(false) @map("is_default")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  conversations Conversation[]
+  usages        ExpertUsage[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId, updatedAt])
+  @@index([isDefault])
+  @@map("experts")
 }
+
 model ExpertUsage {
- id String @id @default(cuid())
- expertId String @map("expert_id")
- userId String @map("user_id")
- conversationId String @map("conversation_id")
- tokensUsed BigInt @default(0) @map("tokens_used")
- createdAt DateTime @default(now()) @map("created_at")
- expert Expert @relation(fields: [expertId], references: [id], onDelete: Cascade)
- @@map("expert_usages")
+  id             String   @id @default(cuid())
+  expertId       String   @map("expert_id")
+  userId         String   @map("user_id")
+  conversationId String   @map("conversation_id")
+  tokensUsed     BigInt   @default(0) @map("tokens_used")
+  createdAt      DateTime @default(now()) @map("created_at")
+  expert         Expert   @relation(fields: [expertId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users          User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversationId])
+  @@index([expertId, createdAt])
+  @@index([userId, createdAt])
+  @@map("expert_usages")
 }
+
 model KnowledgeBase {
- id String @id @default(cuid())
- userId String @map("user_id")
- name String
- description String?
- embeddingModel String @default("text-embedding-3-small") @map("embedding_model")
- chunkSize Int @default(1000) @map("chunk_size")
- chunkOverlap Int @default(200) @map("chunk_overlap")
- createdAt DateTime @default(now()) @map("created_at")
- updatedAt DateTime @updatedAt @map("updated_at")
- user User @relation(fields: [userId], references: [id], onDelete: Cascade)
- documents KnowledgeDocument[]
- @@map("knowledge_bases")
+  id             String              @id @default(cuid())
+  userId         String              @map("user_id")
+  name           String
+  description    String?
+  embeddingModel String              @default("text-embedding-3-small") @map("embedding_model")
+  chunkSize      Int                 @default(1000) @map("chunk_size")
+  chunkOverlap   Int                 @default(200) @map("chunk_overlap")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  documents      KnowledgeDocument[]
+
+  @@map("knowledge_bases")
 }
+
 model KnowledgeDocument {
- id String @id @default(cuid())
- baseId String @map("base_id")
- title String
- content String @db.Text
- fileName String @map("file_name")
- fileType String @map("file_type")
- fileSize Int @map("file_size")
- status String @default("READY")
- createdAt DateTime @default(now()) @map("created_at")
- updatedAt DateTime @updatedAt @map("updated_at")
- base KnowledgeBase @relation(fields: [baseId], references: [id], onDelete: Cascade)
- @@map("knowledge_documents")
+  id        String        @id @default(cuid())
+  baseId    String        @map("base_id")
+  title     String
+  content   String
+  fileName  String        @map("file_name")
+  fileType  String        @map("file_type")
+  fileSize  Int           @map("file_size")
+  status    String        @default("READY")
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+  base      KnowledgeBase @relation(fields: [baseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("knowledge_documents")
+}
+
+enum Role {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  STRIPE
+}
+
+enum ProviderStatus {
+  NOT_CONFIGURED
+  CONFIGURED_UNVERIFIED
+  OPERATIONAL
+  DEGRADED
+  DISABLED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum ComparisonResultStatus {
+  RUNNING
+  SUCCESS
+  ERROR
+}
+
+enum ComparisonResultKind {
+  MODEL
+  SYNTHESIS
 }

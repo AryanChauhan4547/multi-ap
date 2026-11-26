@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ff5200">
+  <meta name="description" content="Explore restaurant menus, build your bag and follow your delivery with DashDish.">
+  <title>Food delivery · Swiggy UI replica</title>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/store.css">
+  <link rel="stylesheet" href="/neighborhood.css">
+  <script src="/vendor/leaflet/leaflet.js" defer></script>
+  <script defer src="/street-map.js"></script>
+  <link rel="stylesheet" href="/delivery-ui.css">
+  <script src="/store.js" defer></script>
+  <script src="/neighborhood.js?v=map2" defer></script>
+  <script defer src="/discovery-ui.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="swiggy-logo" href="/" aria-label="Food delivery home"><img src="/cuisine/swiggy.png" alt="Swiggy"></a>
+      <button class="delivery-location" id="location-button" type="button"><b>Other</b><span id="location-text">Sector 17, Chandigarh</span><span data-icon="chevron"></span></button>
+      <nav class="header-actions" aria-label="Main navigation">
+        <a class="corp-nav" href="https://www.swiggy.com/corporate/" target="_blank" rel="noopener"><span data-icon="briefcase"></span>Swiggy Corporate</a>
+        <button data-nav="search"><span data-icon="search"></span><span>Search</span></button>
+        <button data-nav="offers"><span data-icon="offer"></span><span>Offers <sup>NEW</sup></span></button>
+        <button data-nav="help"><span data-icon="help"></span><span>Help</span></button>
+        <button id="orders-button"><span data-icon="person"></span><span>Account</span></button>
+        <button id="cart-button"><span data-icon="bag"></span><span>Cart</span><span id="cart-count">0</span></button>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="strip cuisine-section" aria-labelledby="cuisine-heading">
+      <div class="strip-head"><h1 id="cuisine-heading">What’s on your mind?</h1><div class="rail-controls" data-controls="cuisine-rail"></div></div>
+      <div class="cuisine-rail" id="cuisine-rail"></div>
+    </section>
+    <section class="strip chains-section" aria-labelledby="chains-title">
+      <div class="strip-head"><h2 id="chains-title">Top restaurant chains</h2><div class="rail-controls" data-controls="chain-rail"></div></div>
+      <div class="chain-rail" id="chain-rail"></div>
+    </section>
+    <section class="catalog-section" id="restaurants" aria-labelledby="restaurants-title">
+      <div class="section-heading">
+        <div><h2 id="restaurants-title">Restaurants with online food delivery</h2></div>
+        <label class="search-box"><span data-icon="search"></span><input type="search" id="search" aria-label="Search restaurants or dishes" placeholder="Search restaurants, dishes…"></label>
+      </div>
+      <div class="filters" id="filters" role="group" aria-label="Filter restaurants"></div>
+      <div class="restaurant-grid" id="restaurant-grid" aria-live="polite"><p>Loading restaurants…</p></div>
+    </section>
+      <section class="neighborhood" id="nearby" aria-labelledby="near-title">
+      <div class="near-heading"><div><h2 id="near-title">Restaurants near you</h2><p id="near-sub">Exploring Sector 17, Chandigarh</p></div>
+        <div class="view-switch" aria-label="Restaurant view"><button type="button" id="list-view" aria-pressed="true"><span data-icon="grid"></span> List</button><button type="button" id="map-view" aria-pressed="false"><span data-icon="pin"></span> Map</button></div>
+      </div>
+      <div class="map-search"><form id="area-search"><label class="address-box"><span data-icon="pin"></span><input id="area-query" aria-label="Delivery address or neighbourhood" placeholder="Enter address or sector" required maxlength="600"></label><button type="submit" aria-label="Find nearby restaurants"><span data-icon="arrow"></span></button></form><button type="button" id="locate-me">◎ Use current location</button><p id="area-feedback" role="status"></p></div>
+      <div id="area-map-wrap" hidden><div id="area-map" aria-label="Map of nearby restaurants and delivery pin"></div><button id="adjust-pin" class="outline-button">Adjust delivery pin</button><span id="pin-hint" role="status"></span></div>
+      <div id="near-list" aria-live="polite"></div>
+      <button type="button" id="more-places" class="outline-button" hidden>Show more restaurants</button>
+      <small class="map-credit">Places © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Straight-line distances</small>
+    </section>
+  </main>
+  <footer class="delivery-footer"><div><img src="/cuisine/swiggy.png" alt="Swiggy"><p>Independent local food-delivery replica</p></div><div><strong>Explore</strong><a href="#restaurants">Restaurants</a><a href="#nearby">Nearby map</a></div><div><strong>Your account</strong><button data-nav="orders">Orders</button><button data-nav="saved">Saved restaurants</button></div><div><strong>Support</strong><button data-nav="help">Help centre</button><button data-nav="offers">Offers</button></div></footer>
+  <nav class="mobile-nav" aria-label="Mobile navigation"><button data-nav="home"><span data-icon="cloche"></span>Food</button><button data-nav="search"><span data-icon="search"></span>Search</button><button data-nav="offers"><span data-icon="offer"></span>Offers</button><button data-nav="account"><span data-icon="person"></span>Account</button></nav>
+  <dialog class="sheet-dialog" id="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-inner">
+      <div class="sheet-head"><h2 id="sheet-title" tabindex="-1"></h2><button id="close-sheet" class="icon-button" aria-label="Close" type="button"><span data-icon="close"></span></button></div>
+      <div class="sheet-body" id="sheet-body"></div>
+    </div>
+  </dialog>
+  <div id="notice" class="toast" role="status" hidden></div>
+  <noscript>Please enable JavaScript to browse menus and order.</noscript>
+</body>
+</html>

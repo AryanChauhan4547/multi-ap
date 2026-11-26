@@ -1,6 +1,7 @@
 import 'server-only'
 import { FreeLLMAPIAdapter } from './freellmapi.ts'
 import { OllamaChatAdapter } from './ollama.ts'
+import { MeshAPIAdapter } from './meshapi.ts'
 import type { TextProviderAdapter, TextProviderKey } from './types.ts'
 import { AnthropicMessagesAdapter } from './anthropic.ts'
 import { GeminiGenerateContentAdapter } from './gemini.ts'
@@ -57,6 +58,8 @@ export async function getTextProvider(providerKey: string, credentialOverride?: 
       return new MoonshotChatCompletionsAdapter(apiKey)
     case 'groq':
       return new GroqChatCompletionsAdapter(apiKey)
+    case 'meshapi':
+      return new MeshAPIAdapter(apiKey)
     default:
       throw new Error('PROVIDER_NOT_SUPPORTED')
   }

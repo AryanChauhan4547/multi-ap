@@ -6,8 +6,8 @@
   --background: #F7F8FA;
   --foreground: #171923;
   --sidebar: #FFFFFF;
-  --primary: #5B5CE2;
-  --secondary: #7C6EE6;
+  --primary: #225bd2;
+  --secondary: #3071de;
   --text-secondary: #737987;
   --border: #E6E8EF;
   --success: #16A36A;
@@ -17,17 +17,18 @@
 }
 
 .dark {
-  --background: #101218;
-  --foreground: #F5F6FA;
-  --sidebar: #151923;
-  --primary: #8585FF;
-  --secondary: #A5A5FF;
-  --text-secondary: #A2A8B5;
-  --border: #303747;
+  color-scheme: dark;
+  --background: #212121;
+  --foreground: #ffffff;
+  --sidebar: #2b2b2b;
+  --primary: #3c83f6;
+  --secondary: #78afff;
+  --text-secondary: #c4c4c4;
+  --border: #454545;
   --success: #22C55E;
   --warning: #F59E0B;
   --error: #EF4444;
-  --card: #1B202B;
+  --card: #303030;
 }
 
 * {

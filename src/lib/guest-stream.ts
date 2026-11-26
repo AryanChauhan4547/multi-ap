@@ -10,6 +10,30 @@ import { isAllowedChatModel, requiresTrainingConsent } from '@/lib/flagship-mode
 import { estimateProviderTokenCost } from '@/lib/provider-cost'
 import type { ProviderUsage, TextProviderKey } from '@/lib/providers/types'
 
+const MAX_CONTEXT_TOKENS = 4096
+
+/** Fetch recent guest messages for context, bounded by token budget. */
+async function fetchGuestContext(db: PrismaClient, sessionId: string, tokenBudget: number) {
+  const recent = await db.guestRequest.findMany({
+    where: { sessionId, prompt: { not: null }, responseText: { not: null }, success: true },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+    select: { prompt: true, responseText: true, inputTokens: true, outputTokens: true },
+  })
+  const messages: Array<{ role: 'user' | 'assistant'; content: string; tokens: number }> = []
+  let used = 0
+  for (const turn of recent.reverse()) {
+    const promptTokens = turn.inputTokens ?? Buffer.byteLength(turn.prompt!, 'utf8') + 8
+    const responseTokens = turn.outputTokens ?? Buffer.byteLength(turn.responseText!, 'utf8') + 8
+    const turnTokens = promptTokens + responseTokens
+    if (used + turnTokens > tokenBudget) break
+    messages.push({ role: 'user', content: turn.prompt!, tokens: promptTokens })
+    messages.push({ role: 'assistant', content: turn.responseText!, tokens: responseTokens })
+    used += turnTokens
+  }
+  return { messages, contextTokens: used }
+}
+
 /** No client history, prices, roles or token counters enter this provider request. */
 export async function streamGuestTurn(db: PrismaClient, identity: { token: string; identity: string; secret: string }, body: unknown, signal?: AbortSignal) {
   const reserved = await prepareGuestTurn(db, identity, body)
@@ -19,7 +43,17 @@ export async function streamGuestTurn(db: PrismaClient, identity: { token: strin
   try {
     if (!isAllowedChatModel(reserved.providerKey, reserved.providerModelId) || requiresTrainingConsent(reserved.providerKey, reserved.providerModelId) || !supportsTextStreaming(reserved.capabilities)) throw new Error('GUEST_MODEL_UNAVAILABLE')
     const adapter = await getTextProvider(reserved.providerKey)
-    response = await adapter.streamText(reserved.providerModelId, [{ role: 'user', content: reserved.prompt }], combined, reserved.maxOutputTokens)
+    // Fetch bounded context for this session from server-side history only.
+    const { messages: contextMessages, contextTokens } = await fetchGuestContext(db, reserved.sessionId, MAX_CONTEXT_TOKENS)
+    const promptTokens = reserved.inputTokens + contextTokens
+    // Ensure context + current prompt fit within the model's context window
+    if (promptTokens > reserved.maxOutputTokens + 500) {
+      // Context too large; reserve full capacity for current turn
+      response = await adapter.streamText(reserved.providerModelId, [{ role: 'user', content: reserved.prompt }], combined, reserved.maxOutputTokens)
+    } else {
+      const allMessages = [...contextMessages, { role: 'user' as const, content: reserved.prompt }]
+      response = await adapter.streamText(reserved.providerModelId, allMessages, combined, reserved.maxOutputTokens)
+    }
     if (!response.ok) {
       // Parse only a normalized code; never relay an upstream response body.
       await getProviderErrorCode(response, reserved.providerKey as TextProviderKey)

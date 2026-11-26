@@ -9,7 +9,7 @@ import { getPrisma } from '@/lib/prisma'
 import { getTextProvider, isTextProviderConfigured } from '@/lib/providers'
 import { getProviderErrorCode } from '@/lib/providers/errors'
 import { consumeProviderEventStream } from '@/lib/providers/sse'
-import { requiresTrainingConsent } from '@/lib/flagship-models'
+import { isAllowedChatModel, requiresTrainingConsent } from '@/lib/flagship-models'
 import { appendBoundedOutput, MAX_PROVIDER_OUTPUT_BYTES } from '@/lib/providers/output-limit'
 import { TEXT_PROVIDER_KEYS, type ProviderUsage, type TextProviderKey } from '@/lib/providers/types'
 import { consumeRateLimit } from '@/lib/rate-limit'
@@ -151,7 +151,7 @@ export async function POST(request: Request) {
       provider: { select: { key: true, name: true, costCurrency: true } },
     },
   })
-  if (selected.length !== parsed.data.modelIds.length) return jsonError('One or more selected models are unavailable.', 404)
+  if (selected.length !== parsed.data.modelIds.length || selected.some(model => !isAllowedChatModel(model.provider.key, model.providerModelId))) return jsonError('One or more selected models are unavailable.', 404)
   if (selected.some((model) => requiresTrainingConsent(model.provider.key, model.providerModelId))) return jsonError('Use manual chat with explicit data-use consent for Kilo free models.', 403)
   if (selected.some((model) => !supportsTextStreaming(model.capabilities))) return jsonError('Every selected model must support text chat.', 400)
   if (selected.some((model) => model.contextWindow !== null && !fitChatContext([], parsed.data.prompt, model.contextWindow, Math.min(parsed.data.maxOutputTokens, model.maxOutputTokens ?? parsed.data.maxOutputTokens)))) {

@@ -1,4 +1,4 @@
-import type { TextProviderKey } from './types'
+import type { TextProviderKey, VideoSearchProviderKey } from './types'
 
 export const PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<TextProviderKey, string> = {
   freellmapi: 'FREELLMAPI_API_KEY',
@@ -17,9 +17,19 @@ export const PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<TextProviderKey, strin
   bedrock: 'AWS_REGION',
   ollama: 'OLLAMA_ENABLED',
   llama: 'LLAMA_ENABLED',
+  replicate: 'REPLICATE_API_KEY',
+  meshapi: 'MESHAPI_API_KEY',
+}
+
+export const VIDEO_SEARCH_PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<VideoSearchProviderKey, string> = {
+  youtube: 'YOUTUBE_API_KEY',
+  vimeo: 'VIMEO_ACCESS_TOKEN',
+  dailymotion: 'DAILYMOTION_API_KEY',
 }
 
 export function hasEnvironmentProviderCredential(providerKey: string, environment: NodeJS.ProcessEnv = process.env): boolean {
   const environmentKey = PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS[providerKey as TextProviderKey]
-  return Boolean(environmentKey && environment[environmentKey]?.trim())
+  if (environmentKey) return Boolean(environment[environmentKey]?.trim())
+  const videoSearchKey = VIDEO_SEARCH_PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS[providerKey as VideoSearchProviderKey]
+  return Boolean(videoSearchKey && environment[videoSearchKey]?.trim())
 }

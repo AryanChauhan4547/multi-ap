@@ -30,6 +30,9 @@ const providerNames: Record<TextProviderKey, string> = {
   groq: 'Groq',
   bedrock: 'Amazon Bedrock',
   ollama: 'Ollama (local)',
+  llama: 'Llama (local)',
+  replicate: 'Replicate',
+  meshapi: 'MeshAPI',
 }
 const bodySchema = z.object({ credential: z.string().min(8).max(4096) }).strict()
 const MAX_BODY_BYTES = 8192

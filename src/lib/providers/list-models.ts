@@ -3,6 +3,7 @@ import type { TextProviderKey } from './types.ts'
 import { getDashScopeBaseUrl } from './alibaba.ts'
 import { readProviderJson } from './bounded-json.ts'
 import { listBedrockModels } from './bedrock.ts'
+import { MeshAPI } from 'meshapi-node-sdk'
 
 export type ListedModel = {
   id: string
@@ -36,6 +37,9 @@ const endpoints: Record<TextProviderKey, string> = {
   groq: 'https://api.groq.com/openai/v1/models',
   bedrock: '',
   ollama: '',
+  replicate: 'https://api.replicate.com/v1/models',
+  llama: '',
+  meshapi: '',
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -64,7 +68,7 @@ function catalogueText(value: unknown): string | undefined {
 }
 
 function metadata(value: Record<string, unknown>, provider: TextProviderKey): Partial<ListedModel> {
-  if (provider === 'freellmapi') return { contextWindow: positiveInteger(value.context_window), maxOutputTokens: value.id === 'dots3-note-preview' ? 65536 : 8192, capabilities: { text: true, streaming: true } }
+  if (provider === 'freellmapi') return { contextWindow: positiveInteger(value.context_window), maxOutputTokens: 8192, capabilities: { text: true, streaming: true } }
   if (provider === 'groq') {
     return {
       ...(positiveInteger(value.context_window) ? { contextWindow: positiveInteger(value.context_window) } : {}),
@@ -138,6 +142,53 @@ function metadata(value: Record<string, unknown>, provider: TextProviderKey): Pa
       },
     }
   }
+  if (provider === 'meshapi') {
+    // MeshAPI models have a different structure
+    if (!('id' in value || 'name' in value || 'context_length' in value || 'pricing' in value || 'is_free' in value)) return {}
+    const pricing = asRecord(value.pricing)
+    const inputModalities = Array.isArray(value.input_modalities)
+      ? value.input_modalities.filter((item): item is string => typeof item === 'string')
+      : []
+    const outputModalities = Array.isArray(value.output_modalities)
+      ? value.output_modalities.filter((item): item is string => typeof item === 'string')
+      : []
+    const capabilities: Record<string, unknown> = {
+      streaming: value.supports_completions_api === true,
+      toolCalling: value.supports_tools === true,
+      structuredOutput: value.supports_structured_output === true,
+      reasoning: value.supports_thinking === true,
+      modalities: { input: inputModalities, output: outputModalities },
+    }
+    // Add image/audio/video capabilities based on modalities
+    if (inputModalities.includes('image') || outputModalities.includes('image')) {
+      capabilities.imageInput = true
+      capabilities.imageOutput = true
+    }
+    if (inputModalities.includes('audio') || outputModalities.includes('audio')) {
+      capabilities.audioInput = true
+      capabilities.audioOutput = true
+    }
+    if (outputModalities.includes('video')) {
+      capabilities.videoGeneration = true
+    }
+    if (value.supports_embeddings === true) {
+      capabilities.embeddings = true
+    }
+    if (value.supports_realtime === true) {
+      capabilities.realtime = true
+    }
+    if (value.supports_batching === true) {
+      capabilities.batching = true
+    }
+    return {
+      ...(catalogueText(value.description) ? { description: catalogueText(value.description) } : {}),
+      ...(positiveInteger(value.context_length) ? { contextWindow: positiveInteger(value.context_length) } : {}),
+      ...(positiveInteger(value.standard_context_threshold) ? { maxOutputTokens: positiveInteger(value.standard_context_threshold) } : {}),
+      ...(pricing?.prompt_usd_per_1m !== undefined ? { inputPricePerMTok: directPricePerMTok(pricing.prompt_usd_per_1m) } : {}),
+      ...(pricing?.completion_usd_per_1m !== undefined ? { outputPricePerMTok: directPricePerMTok(pricing.completion_usd_per_1m) } : {}),
+      capabilities,
+    }
+  }
   if (provider === 'alibaba') {
     if (!('model_info' in value || 'inference_metadata' in value || 'features' in value || 'capabilities' in value || 'prices' in value || 'description' in value)) return {}
     const modelInfo = asRecord(value.model_info)
@@ -191,12 +242,12 @@ function modelList(payload: unknown, provider: TextProviderKey): ListedModel[] {
   const rows = provider === 'mistral' && Array.isArray(payload)
     ? payload
     : provider === 'cohere' ? data?.models
-    : provider === 'alibaba' ? output?.models : provider === 'gemini' || provider === 'xai' ? data?.models : data?.data
+    : provider === 'alibaba' ? output?.models : provider === 'meshapi' ? data?.data : provider === 'gemini' || provider === 'xai' ? data?.models : data?.data
   if (!Array.isArray(rows)) return []
   return rows.flatMap((row): ListedModel[] => {
     const value = asRecord(row)
     if (!value) return []
-    if (provider === 'freellmapi' && (!['qwen3.5-397b', 'dots3-note-preview'].includes(String(value.id)) || value.available !== true)) return []
+    if (provider === 'freellmapi' && (!['qwen3.5-397b', 'qwen3.5-9b', 'qwen3.5-4b'].includes(value.id as string) || value.available !== true)) return []
     if (provider === 'groq' && value.active === false) return []
     if (provider === 'cohere' && (value.is_deprecated === true || !Array.isArray(value.endpoints) || !value.endpoints.includes('chat'))) return []
     if (provider === 'mistral' && (asRecord(value.capabilities)?.completion_chat === false || value.archived === true)) return []
@@ -263,7 +314,75 @@ export async function listProviderModels(provider: TextProviderKey, signal?: Abo
   if (provider === 'ollama') throw new Error('PROVIDER_MODEL_DISCOVERY_UNSUPPORTED')
   if (provider === 'bedrock') return listBedrockModels(signal)
   if (provider === 'perplexity') throw new Error('PROVIDER_MODEL_DISCOVERY_UNSUPPORTED')
-  const keyName = { freellmapi: 'FREELLMAPI_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', xai: 'XAI_API_KEY', deepseek: 'DEEPSEEK_API_KEY', alibaba: 'DASHSCOPE_API_KEY', openrouter: 'OPENROUTER_API_KEY', mistral: 'MISTRAL_API_KEY', cohere: 'COHERE_API_KEY', moonshot: 'MOONSHOT_API_KEY', groq: 'GROQ_API_KEY', bedrock: 'AWS_REGION' }[provider]
+  if (provider === 'replicate') {
+    // Replicate doesn't have a simple models list endpoint that works the same way
+    // We'll return a static list of known video models
+    return {
+      models: [
+        {
+          id: 'lightricks/ltx-2.5-fast',
+          displayName: 'LTX-2.5 Fast',
+          description: 'Fast video generation model from Lightricks',
+          capabilities: { videoGeneration: true, streaming: false }
+        }
+      ],
+      truncated: false
+    }
+  }
+  if (provider === 'meshapi') {
+    const apiKey = credential ?? process.env.MESHAPI_API_KEY?.trim()
+    if (!apiKey) throw new Error('PROVIDER_NOT_CONFIGURED')
+    const client = new MeshAPI({ baseUrl: 'https://api.meshapi.ai', token: apiKey, timeoutMs: 30_000 })
+    try {
+      // Fetch all models using the SDK
+      const allModels = await client.models.list({}, { signal })
+      const freeModels = await client.models.free({ signal })
+      const paidModels = await client.models.paid({ signal })
+      
+      // Create sets for quick lookup
+      const freeIds = new Set(freeModels.map(m => m.id))
+      const paidIds = new Set(paidModels.map(m => m.id))
+      
+      const models: ListedModel[] = allModels.map(model => {
+        const isFree = freeIds.has(model.id)
+        const isPaid = paidIds.has(model.id) || !isFree
+
+        return {
+          id: model.id,
+          displayName: model.name,
+          description: model.description ?? undefined,
+          contextWindow: model.context_length ?? model.context_window ?? undefined,
+          maxOutputTokens: model.standard_context_threshold ?? undefined,
+          inputPricePerMTok: model.pricing?.prompt_usd_per_1m ?? undefined,
+          outputPricePerMTok: model.pricing?.completion_usd_per_1m ?? undefined,
+          capabilities: {
+            streaming: model.supports_completions_api === true,
+            toolCalling: model.supports_tools === true,
+            structuredOutput: model.supports_structured_output === true,
+            reasoning: model.supports_thinking === true,
+            embeddings: model.supports_embeddings === true,
+            realtime: model.supports_realtime === true,
+            batching: model.supports_batching === true,
+            videoGeneration: model.supports_video_generation === true,
+            imageGeneration: model.supports_image_edit || model.supports_image_inpaint || model.supports_image_outpaint || model.supports_image_mix || model.supports_image_reframe || model.supports_image_upscale || model.supports_image_remove_background || model.supports_image_reference,
+            isFree,
+            isPaid,
+            brand: model.brand ?? model.provider ?? undefined,
+            inputModalities: model.input_modalities,
+            outputModalities: model.output_modalities,
+            modelType: model.model_type,
+          },
+        }
+      })
+      return { models, truncated: false }
+    } catch (error) {
+      if (error instanceof Error) {
+        throw new Error(`MESHAPI_MODEL_LIST_FAILED: ${error.message}`)
+      }
+      throw new Error('MESHAPI_MODEL_LIST_FAILED')
+    }
+  }
+  const keyName = { freellmapi: 'FREELLMAPI_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', xai: 'XAI_API_KEY', deepseek: 'DEEPSEEK_API_KEY', alibaba: 'DASHSCOPE_API_KEY', openrouter: 'OPENROUTER_API_KEY', mistral: 'MISTRAL_API_KEY', cohere: 'COHERE_API_KEY', moonshot: 'MOONSHOT_API_KEY', groq: 'GROQ_API_KEY', bedrock: 'AWS_REGION', replicate: 'REPLICATE_API_KEY', llama: 'LLAMA_ENABLED' }[provider]
   const apiKey = credential ?? process.env[keyName]?.trim()
   if (!apiKey) throw new Error('PROVIDER_NOT_CONFIGURED')
   const controller = new AbortController()

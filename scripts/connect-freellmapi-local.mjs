@@ -10,7 +10,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../src/generated/prisma/client.ts'
 import { encryptProviderCredential, decryptProviderCredential } from '../src/lib/providers/credential-crypto.ts'
 const selectedId = process.env.FREELLMAPI_MODEL ?? 'qwen3.5-397b'
-const selected = selectedId === 'qwen3.5-397b' ? { id: selectedId, label: 'Qwen 3.5 397B · FreeLLMAPI', context: 262144, output: 8192 } : selectedId === 'dots3-note-preview' ? { id: selectedId, label: 'Dots3 Note Preview · Free via Kilo', context: 512000, output: 65536 } : null
+const selected = selectedId === 'qwen3.5-397b' ? { id: selectedId, label: 'Qwen 3.5 397B · FreeLLMAPI', context: 262144, output: 8192 } : null
 if (!selected) throw new Error('Unsupported curated gateway model')
 const url = process.env.DATABASE_URL
 if (!url || new URL(url).pathname !== '/omniai_development') throw new Error('Local development database required')
@@ -44,7 +44,7 @@ try {
   await db.$transaction(async (tx) => {
     const current = await tx.provider.findUniqueOrThrow({ where: { id: provider.id } })
     if (current.encryptedCredential !== encryptedCredential) throw new Error('GATEWAY_CONFIGURATION_CHANGED')
-    const modelData = { displayName: selected.label, status: 'OPERATIONAL', lastVerifiedAt: new Date(), contextWindow: selected.context, maxOutputTokens: selected.output, capabilities: { text: true, streaming: true }, ...(selected.id === 'dots3-note-preview' ? { inputPricePerMTok: '0', outputPricePerMTok: '0' } : {}) }
+    const modelData = { displayName: selected.label, status: 'OPERATIONAL', lastVerifiedAt: new Date(), contextWindow: selected.context, maxOutputTokens: selected.output, capabilities: { text: true, streaming: true } }
     const model = await tx.aIModel.upsert({ where: { providerId_providerModelId: { providerId: provider.id, providerModelId: selected.id } }, create: { providerId: provider.id, providerModelId: selected.id, ...modelData }, update: modelData })
     await tx.provider.update({ where: { id: provider.id }, data: { name: 'FreeLLMAPI · Free routes', status: 'OPERATIONAL', lastVerifiedAt: new Date() } })
     await tx.usageRecord.create({ data: { requestId: randomUUID(), userId: owner.id, modelId: model.id, providerKey: 'freellmapi', providerModelId: model.providerModelId, inputTokens: BigInt(result.usage?.inputTokens ?? 5), outputTokens: BigInt(result.usage?.outputTokens ?? Math.ceil(result.text.length / 4)), tokenCountsEstimated: !result.usage, platformBillingExempt: true, billableUnits: 0n, success: true, latencyMs: Date.now() - startedAt } })

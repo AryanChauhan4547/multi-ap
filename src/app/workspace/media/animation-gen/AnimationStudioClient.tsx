@@ -1,5 +1,9 @@
 'use client'
 
+import { LocalMotionResolution } from '@/components/local-motion-resolution'
+import { LOCAL_MOTION_DEFAULT_SIZE, type LocalMotionSize } from '@/lib/local-motion-options'
+import { consumeMediaStream } from '@/lib/media-stream'
+
 import { useState, useRef, useEffect } from 'react'
 import { SparklesIcon, FilmIcon, ChevronLeftIcon, ChevronRightIcon, ArrowDownTrayIcon, LinkIcon, DocumentDuplicateIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { Button } from '@/components/ui/button'
@@ -30,41 +34,50 @@ const stylePresets = [
 export function AnimationStudioClient({ initialModels, canAnimation, viewer }: AnimationStudioClientProps) {
   const [prompt, setPrompt] = useState('')
   const [modelId, setModelId] = useState('')
+  const localWan = (initialModels.find(model => model.id === modelId) ?? (initialModels.length === 1 ? initialModels[0] : undefined))?.provider.key === 'local-wan'
   const [duration, setDuration] = useState(10)
   const [fps, setFps] = useState(30)
   const [resolution, setResolution] = useState<'720p' | '1080p' | '4k'>('1080p')
   const [style, setStyle] = useState<'photorealistic' | 'anime' | '3d' | '2d' | 'motion-graphics' | 'cinematic'>('photorealistic')
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16' | '1:1' | '4:3' | '21:9'>('16:9')
+  const [localSize, setLocalSize] = useState<LocalMotionSize>(LOCAL_MOTION_DEFAULT_SIZE)
   const [seed, setSeed] = useState<number | ''>('')
   const [n, setN] = useState(1)
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState<AnimationGenerateResponse | null>(null)
   const [error, setError] = useState('')
-  const [showHistory, setShowHistory] = useState(false)
+  const [showHistory, setShowHistory] = useState<boolean>(() => {
+    try {
+      const stored = localStorage.getItem('omniai-animation-history')
+      if (stored) return true
+    } catch {}
+    return false
+  })
+  const [history, setHistory] = useState<any[]>(() => {
+    try {
+      const stored = localStorage.getItem('omniai-animation-history')
+      if (stored) return JSON.parse(stored)
+    } catch {}
+    return []
+  })
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0)
   const abortControllerRef = useRef<AbortController | null>(null)
 
   useEffect(() => () => abortControllerRef.current?.abort(), [])
 
-  // Load history from localStorage
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem('omniai-animation-history')
-      if (stored) setShowHistory(JSON.parse(stored))
-    } catch {}
-  }, [])
-
   // Save history to localStorage
   useEffect(() => {
-    if (results) {
-      try {
-        const stored = localStorage.getItem('omniai-animation-history')
-        const history = stored ? JSON.parse(stored) : []
-        const newEntry = { prompt, style, duration, fps, resolution, aspectRatio, seed, n, urls: results.urls, timestamp: Date.now() }
-        localStorage.setItem('omniai-animation-history', JSON.stringify([newEntry, ...history].slice(0, 50)))
-      } catch {}
-    }
-  }, [results])
+    if (!results) return
+    try {
+      const newEntry = { prompt, style, duration, fps, resolution, aspectRatio, seed, n, urls: results.urls, timestamp: Date.now() }
+      const prevStored = localStorage.getItem('omniai-animation-history')
+      const prevHistory = prevStored ? JSON.parse(prevStored) : []
+      const updated = [newEntry, ...prevHistory].slice(0, 50)
+      localStorage.setItem('omniai-animation-history', JSON.stringify(updated))
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHistory(updated)
+    } catch {}
+  }, [results, prompt, style, duration, fps, resolution, aspectRatio, seed, n])
 
   const abortGeneration = () => {
     if (abortControllerRef.current) {
@@ -99,13 +112,10 @@ export function AnimationStudioClient({ initialModels, canAnimation, viewer }: A
         body: JSON.stringify({
           prompt: prompt.trim(),
           modelId: modelId || undefined,
-          duration,
-          fps,
-          resolution,
+          ...(!localWan && { duration, fps: String(fps), resolution, aspectRatio, n }),
           style,
-          aspectRatio,
+          ...(localWan && { localSize }),
           seed: seed !== '' ? Number(seed) : undefined,
-          n,
         }),
       })
 
@@ -114,35 +124,13 @@ export function AnimationStudioClient({ initialModels, canAnimation, viewer }: A
         throw new Error(err.error || 'Generation request failed')
       }
 
-      const reader = response.body?.getReader()
-      const decoder = new TextDecoder()
-
-      if (!reader) throw new Error('No response body')
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        const text = decoder.decode(value, { stream: true })
-        const lines = text.split('\n\n')
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6))
-              if (data.type === 'complete') {
-                setResults({
-                  urls: data.urls,
-                  revisedPrompt: data.revisedPrompt,
-                  metadata: data.metadata,
-                })
-              } else if (data.type === 'error') {
-                throw new Error(data.message)
-              }
-            } catch {
-              // Ignore parse errors
-            }
-          }
-        }
-      }
+      await consumeMediaStream(response, data => {
+        if (data.type === 'complete') setResults({
+          urls: data.urls,
+          revisedPrompt: data.revisedPrompt,
+          metadata: data.metadata,
+        })
+      })
     } catch (error) {
       if (controller.signal.aborted) return
       setError(error instanceof Error ? error.message : 'Animation generation failed')
@@ -161,13 +149,12 @@ export function AnimationStudioClient({ initialModels, canAnimation, viewer }: A
 
   const downloadVideo = async (url: string, index: number) => {
     try {
-      const response = await fetch(url)
-      const blob = await response.blob()
+      const local = url.startsWith('data:video/mp4;')
       const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
+      link.href = local ? url : URL.createObjectURL(await (await fetch(url)).blob())
       link.download = `omniai-animation-${Date.now()}-${index}.mp4`
       link.click()
-      URL.revokeObjectURL(link.href)
+      if (!local) URL.revokeObjectURL(link.href)
     } catch {
       // Only open HTTPS URLs as fallback
       try {
@@ -219,6 +206,12 @@ export function AnimationStudioClient({ initialModels, canAnimation, viewer }: A
                 <p className="text-text-secondary mb-6">An active subscription with animation generation entitlement is required.</p>
               </div>
             </div>
+          )}
+
+          {canAnimation && initialModels.length === 0 && (
+            <p role="status" className="mb-4 rounded-lg border border-border p-3 text-sm text-text-secondary">
+              Animation generation is unavailable until this server has a working animation provider and model.
+            </p>
           )}
 
           {canAnimation && (
@@ -281,65 +274,71 @@ export function AnimationStudioClient({ initialModels, canAnimation, viewer }: A
                 />
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <label className="block text-sm font-medium text-text-primary mb-2">Duration</label>
-                  <select
-                    value={duration}
-                    onChange={(e) => setDuration(Number(e.target.value))}
-                    disabled={isGenerating}
-                    className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                  >
-                    <option value={3}>3 seconds</option>
-                    <option value={5}>5 seconds</option>
-                    <option value={10}>10 seconds</option>
-                    <option value={15}>15 seconds</option>
-                    <option value={30}>30 seconds</option>
-                    <option value={60}>60 seconds</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-primary mb-2">FPS</label>
-                  <select
-                    value={fps}
-                    onChange={(e) => setFps(Number(e.target.value))}
-                    disabled={isGenerating}
-                    className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                  >
-                    <option value={24}>24 fps</option>
-                    <option value={30}>30 fps</option>
-                    <option value={60}>60 fps</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-primary mb-2">Resolution</label>
-                  <select
-                    value={resolution}
-                    onChange={(e) => setResolution(e.target.value as typeof resolution)}
-                    disabled={isGenerating}
-                    className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                  >
-                    <option value="720p">720p</option>
-                    <option value="1080p">1080p</option>
-                    <option value="4k">4K</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-primary mb-2">Aspect Ratio</label>
-                  <select
-                    value={aspectRatio}
-                    onChange={(e) => setAspectRatio(e.target.value as typeof aspectRatio)}
-                    disabled={isGenerating}
-                    className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                  >
-                    <option value="16:9">16:9</option>
-                    <option value="9:16">9:16</option>
-                    <option value="1:1">1:1</option>
-                    <option value="4:3">4:3</option>
-                    <option value="21:9">21:9</option>
-                  </select>
-                </div>
-              </div>
+              {localWan ? (
+                <LocalMotionResolution value={localSize} onChange={setLocalSize} disabled={isGenerating} />
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <label className="block text-sm font-medium text-text-primary mb-2">Duration</label>
+                      <select
+                        value={duration}
+                        onChange={(e) => setDuration(Number(e.target.value))}
+                        disabled={isGenerating}
+                        className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      >
+                        <option value={3}>3 seconds</option>
+                        <option value={5}>5 seconds</option>
+                        <option value={10}>10 seconds</option>
+                        <option value={15}>15 seconds</option>
+                        <option value={30}>30 seconds</option>
+                        <option value={60}>60 seconds</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-text-primary mb-2">FPS</label>
+                      <select
+                        value={fps}
+                        onChange={(e) => setFps(Number(e.target.value))}
+                        disabled={isGenerating}
+                        className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      >
+                        <option value={24}>24 fps</option>
+                        <option value={30}>30 fps</option>
+                        <option value={60}>60 fps</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-text-primary mb-2">Resolution</label>
+                      <select
+                        value={resolution}
+                        onChange={(e) => setResolution(e.target.value as typeof resolution)}
+                        disabled={isGenerating}
+                        className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      >
+                        <option value="720p">720p</option>
+                        <option value="1080p">1080p</option>
+                        <option value="4k">4K</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-text-primary mb-2">Aspect Ratio</label>
+                      <select
+                        value={aspectRatio}
+                        onChange={(e) => setAspectRatio(e.target.value as typeof aspectRatio)}
+                        disabled={isGenerating}
+                        className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      >
+                        <option value="16:9">16:9</option>
+                        <option value="9:16">9:16</option>
+                        <option value="1:1">1:1</option>
+                        <option value="4:3">4:3</option>
+                        <option value="21:9">21:9</option>
+                      </select>
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -356,20 +355,22 @@ export function AnimationStudioClient({ initialModels, canAnimation, viewer }: A
                   />
                   <p className="mt-1 text-xs text-text-tertiary">Leave empty for random seed</p>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-primary mb-2 flex items-center justify-between">
-                    Variations <span className="text-xs text-text-tertiary">{n}</span>
-                  </label>
-                  <input
-                    type="range"
-                    min="1"
-                    max="4"
-                    value={n}
-                    onChange={(e) => setN(Number(e.target.value))}
-                    disabled={isGenerating}
-                    className="w-full h-2 bg-background rounded-lg appearance-none accent-primary"
-                  />
-                </div>
+                {!localWan && (
+                  <div>
+                    <label className="block text-sm font-medium text-text-primary mb-2 flex items-center justify-between">
+                      Variations <span className="text-xs text-text-tertiary">{n}</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="1"
+                      max="4"
+                      value={n}
+                      onChange={(e) => setN(Number(e.target.value))}
+                      disabled={isGenerating}
+                      className="w-full h-2 bg-background rounded-lg appearance-none accent-primary"
+                    />
+                  </div>
+                )}
               </div>
 
               {error && (
@@ -524,8 +525,20 @@ export function AnimationStudioClient({ initialModels, canAnimation, viewer }: A
 
             {showHistory && (
               <div className="mt-4 max-h-60 overflow-y-auto">
-                {/* History would be loaded from localStorage */}
-                <p className="text-sm text-text-secondary text-center py-4">History loaded from local storage on page load</p>
+                {history.length > 0 ? (
+                  <ul className="space-y-2">
+                    {history.map((entry, index) => (
+                      <li key={index} className="rounded-lg border border-border bg-background p-3 text-sm">
+                        <p className="font-medium">{entry.prompt}</p>
+                        <p className="text-text-secondary text-xs mt-1">
+                          {entry.style} • {entry.resolution} • {entry.duration}s • {new Date(entry.timestamp).toLocaleString()}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-text-secondary text-center py-4">No history yet</p>
+                )}
               </div>
             )}
           </div>

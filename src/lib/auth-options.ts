@@ -1,4 +1,4 @@
-import type { NextAuthConfig, User } from 'next-auth'
+import { CredentialsSignin, type NextAuthConfig, type User } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import GoogleProvider from 'next-auth/providers/google'
 import { PrismaAdapter } from '@auth/prisma-adapter'
@@ -20,6 +20,10 @@ const credentialsSchema = z.object({
 // This is only a timing equalizer; it is not a credential and grants no access.
 const DUMMY_PASSWORD_HASH = '$2b$12$/j37TyHKN7mfChhQINU7o.9CSQ9E5.5TOzEpJg34o1DYfeoP9E4MS'
 
+class LoginRateLimited extends CredentialsSignin {
+  code = 'login_rate_limited'
+}
+
 const providers: NextAuthConfig['providers'] = [
   CredentialsProvider({
     name: 'Email and password',
@@ -29,13 +33,19 @@ const providers: NextAuthConfig['providers'] = [
     },
     async authorize(credentials, request) {
       const parsed = credentialsSchema.safeParse(credentials)
-      if (!parsed.success) return null
+      console.log('[auth] Credentials parse result:', { success: !!parsed.success });
+      if (!parsed.success) {
+        console.log('[auth] Credentials parse failed');
+        return null
+      }
 
       const email = parsed.data.email.toLowerCase()
+      console.log('[auth] Login attempt email:', email);
       const address = getClientAddress(request.headers ?? {})
       const ipAllowed = address ? await consumeRateLimit('login-ip', address, 8, 600) : true
       const emailAllowed = await consumeRateLimit('login-email', email, 8, 600)
-      if (!ipAllowed || !emailAllowed) return null
+      console.log('[auth] Rate limit check:', { ipAllowed, emailAllowed });
+      if (!ipAllowed || !emailAllowed) throw new LoginRateLimited()
       const user = await getPrisma().user.findUnique({
         where: { email },
         select: {
@@ -50,7 +60,11 @@ const providers: NextAuthConfig['providers'] = [
       })
 
       const passwordMatches = await compare(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH)
-      if (!user?.isActive || !user.emailVerified || !user.passwordHash || !passwordMatches) return null
+      console.log('[auth] Password check:', { passwordMatches, userFound: !!user, isActive: user?.isActive, emailVerified: !!user?.emailVerified, hasPasswordHash: !!user?.passwordHash });
+      if (!user?.isActive || !user.emailVerified || !user.passwordHash || !passwordMatches) {
+        console.log('[auth] Login rejected:', { reason: !user?.isActive ? 'inactive' : !user.emailVerified ? 'not verified' : !user.passwordHash ? 'no hash' : 'password mismatch' });
+        return null
+      }
 
       return {
         id: user.id,
@@ -132,9 +146,12 @@ export const authOptions: NextAuthConfig = {
     },
   },
   logger: {
-    error(code) {
+    error(error: Error) {
       // Do not log credentials, tokens, provider payloads, or adapter error details.
-      console.error('[auth] Authentication error')
+      console.error('[auth] Authentication error', {
+        name: error.name,
+        message: error.message,
+      })
     },
   },
 }

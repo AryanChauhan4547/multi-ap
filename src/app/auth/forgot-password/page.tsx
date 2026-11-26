@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import RequestPasswordResetForm from '@/components/request-password-reset-form'
+import { isEmailDeliveryConfigured } from '@/lib/email'
 
 export const dynamic = 'force-dynamic'
 
 export default function ForgotPasswordPage() {
-  const configured = Boolean(process.env.DATABASE_URL && (process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET) && process.env.AUTH_TRUST_HOST === 'true' && process.env.RESEND_API_KEY && process.env.RESEND_FROM && process.env.NEXTAUTH_URL)
+  const configured = Boolean(process.env.DATABASE_URL && (process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET) && process.env.AUTH_TRUST_HOST === 'true' && isEmailDeliveryConfigured())
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-5 py-12 text-[var(--foreground)]">
       <div className="w-full max-w-md">

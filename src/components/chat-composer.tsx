@@ -1,25 +1,26 @@
 'use client'
 
-import { ClipboardEvent, FormEvent, KeyboardEvent, useRef, useState } from 'react'
+import { ClipboardEvent, FormEvent, KeyboardEvent, type ReactNode } from 'react'
 import { AttachmentButtons, AttachmentCards, type DisplayAttachment } from '@/components/chat-attachments'
 import { type ChatAttachment, MAX_MESSAGE_CHARS } from '@/lib/chat-attachments'
+import { VoiceInput } from '@/components/VoiceInput'
 import ChatGenerationControls from '@/components/chat-generation-controls'
 
 interface ChatComposerProps {
+  modelControls: ReactNode
+  onTranscript: (text: string) => void
+  readingFiles: boolean
   prompt: string
   setPrompt: (p: string) => void
   attachments: ChatAttachment[]
   setAttachments: React.Dispatch<React.SetStateAction<ChatAttachment[]>>
   busy: boolean
   recommending: boolean
-  pausePending: boolean
-  onSend: (event?: FormEvent<HTMLFormElement>, explicitModelId?: string, continuation?: any) => void
-  onPause: () => void
-  onResume: () => void
+  onSend: (event: FormEvent<HTMLFormElement>) => void
   modelId: string
   selectedNeedsConsent: boolean
   trainingConsent: boolean
-  setTrainingConsent: (b: boolean) => void
+  videoEnabled: boolean
   imageEnabled: boolean
   onFiles: (files: File[]) => void
   onKeyDown: (e: KeyboardEvent<HTMLFormElement>) => void
@@ -31,20 +32,20 @@ interface ChatComposerProps {
 }
 
 export function ChatComposer({
+  modelControls,
+  onTranscript,
+  readingFiles,
   prompt,
   setPrompt,
   attachments,
   setAttachments,
   busy,
   recommending,
-  pausePending,
   onSend,
-  onPause,
-  onResume,
   modelId,
   selectedNeedsConsent,
   trainingConsent,
-  setTrainingConsent,
+  videoEnabled,
   imageEnabled,
   onFiles,
   onKeyDown,
@@ -54,10 +55,6 @@ export function ChatComposer({
   onDrop,
   dragging,
 }: ChatComposerProps) {
-  const [readingFiles, setReadingFiles] = useState(false)
-  const [fileProgress, setFileProgress] = useState('')
-  const filesAbortRef = useRef<AbortController | null>(null)
-
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); onSend(e) }}
@@ -66,7 +63,7 @@ export function ChatComposer({
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
-      className={`mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border bg-[var(--background)] p-3 focus-within:ring-2 focus-within:ring-[var(--primary)]/30 ${dragging ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/30' : 'border-[var(--border)]'}`}
+      className={`mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border bg-sidebar p-3 shadow-sm focus-within:border-primary/60 ${dragging ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/30' : 'border-[var(--border)]'}`}
     >
       {!!attachments.length && (
         <AttachmentCards
@@ -76,45 +73,39 @@ export function ChatComposer({
         />
       )}
       <textarea
-        className="min-h-24 w-full resize-y bg-transparent px-2 py-1 text-sm leading-6 outline-none placeholder:text-[var(--text-secondary)]"
+        className="min-h-14 max-h-48 w-full resize-none [field-sizing:content] bg-transparent px-1 py-1 text-[15px] leading-6 outline-none placeholder:text-[var(--text-secondary)]"
         placeholder={!modelId ? 'Select a model…' : 'Message OmniAI Studio…'}
         value={prompt}
         onChange={(e) => { setPrompt(e.target.value) }}
         maxLength={MAX_MESSAGE_CHARS}
-        disabled={busy || recommending}
+        disabled={busy || recommending || readingFiles}
         aria-label="Message"
+        aria-describedby="chat-composer-help"
+        rows={2}
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex items-end gap-1.5 sm:gap-2">
+        <div className="shrink-0">
           <AttachmentButtons
             disabled={busy || recommending || readingFiles}
             imageEnabled={imageEnabled}
+            videoEnabled={videoEnabled}
             onFiles={onFiles}
           />
-          <span className="text-[10px] text-[var(--text-secondary)]">
-            {readingFiles ? 'Reading files…' : 'Enter to send · Shift+Enter for newline'}
-          </span>
         </div>
+        <div className="ml-auto min-w-0">{modelControls}</div>
+        <VoiceInput onTranscript={onTranscript} disabled={busy || recommending || readingFiles} />
         <ChatGenerationControls
           busy={busy}
-          pausePending={pausePending}
-          pauseDisabled={recommending || readingFiles}
-          resumeDisabled={false}
           sendDisabled={!modelId || (selectedNeedsConsent && !trainingConsent) || (!prompt.trim() && !attachments.length) || recommending || readingFiles}
           sendLabel={recommending ? 'Choosing model…' : 'Send'}
-          onPause={onPause}
-          onResume={onResume}
         />
       </div>
-      <div className="flex items-center justify-between px-2 text-[10px] text-[var(--text-secondary)]">
-        <span>PDF·Word·PowerPoint·Excel·OpenDocument·RTF·EPUB·Text/code</span>
-        <span aria-live="polite">{prompt.length.toLocaleString()} / {MAX_MESSAGE_CHARS.toLocaleString()} characters</span>
+      <div id="chat-composer-help" className="sr-only">
+        <span>Enter to send · Shift+Enter for a new line</span>
+
       </div>
-      {readingFiles && (
-        <div className="flex items-center justify-between px-2 text-xs text-[var(--primary)]">
-          <p role="status">{fileProgress}</p>
-          <button type="button" onClick={() => filesAbortRef.current?.abort()} className="underline">Cancel</button>
-        </div>
+      {prompt.length >= MAX_MESSAGE_CHARS * 0.9 && (
+        <p className="text-right text-xs text-text-secondary">{prompt.length.toLocaleString()} / {MAX_MESSAGE_CHARS.toLocaleString()} characters</p>
       )}
     </form>
   )

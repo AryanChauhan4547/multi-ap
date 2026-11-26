@@ -10,7 +10,7 @@ import { getPrisma } from '@/lib/prisma'
 import { getTextProvider, isTextProviderConfigured } from '@/lib/providers'
 import { getProviderErrorCode } from '@/lib/providers/errors'
 import { consumeProviderEventStream } from '@/lib/providers/sse'
-import { requiresTrainingConsent } from '@/lib/flagship-models'
+import { isAllowedChatModel, requiresTrainingConsent } from '@/lib/flagship-models'
 import { appendBoundedOutput, MAX_PROVIDER_OUTPUT_BYTES } from '@/lib/providers/output-limit'
 import { TEXT_PROVIDER_KEYS, type ProviderUsage, type TextProviderKey } from '@/lib/providers/types'
 import { consumeRateLimit } from '@/lib/rate-limit'
@@ -67,7 +67,7 @@ export async function POST(request: Request, context: { params: Promise<{ compar
     where: { id: parsed.data.modelId, status: 'OPERATIONAL', provider: { status: 'OPERATIONAL', key: { in: [...TEXT_PROVIDER_KEYS] } } },
     select: { id: true, providerModelId: true, displayName: true, contextWindow: true, maxOutputTokens: true, inputPricePerMTok: true, outputPricePerMTok: true, provider: { select: { key: true, name: true, costCurrency: true } } },
   })
-  if (!model) return jsonError('The selected synthesis model is unavailable.', 404)
+  if (!model || !isAllowedChatModel(model.provider.key, model.providerModelId)) return jsonError('The selected synthesis model is unavailable.', 404)
   if (requiresTrainingConsent(model.provider.key, model.providerModelId)) return jsonError('Use manual chat with explicit data-use consent for Kilo free models.', 403)
   if (run.results.some((result) => result.modelId === model.id)) return jsonError('Choose a synthesis model that was not used for the source answers.', 400)
   if (!isOwnerAccount(user) && (!hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'compare') || !isChatModelEntitled(user.subscriptions[0]?.plan.featureEntitlements, `${model.provider.key}:${model.providerModelId}`))) {

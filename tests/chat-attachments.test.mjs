@@ -66,7 +66,7 @@ test('attached text and images survive saved conversation context, while images 
   assert.ok(fitChatContext([], 'image', 8192, 1024, IMAGE_TOKEN_RESERVE))
 })
 
-test('Gemini sends current and historical images as real inline image parts', async () => {
+test('Gemini sends current and historical media as inline parts', async () => {
   const original = globalThis.fetch
   let body
   globalThis.fetch = async (_url, init) => { body = JSON.parse(init.body); return new Response('ok') }
@@ -81,5 +81,42 @@ test('Gemini sends current and historical images as real inline image parts', as
     assert.deepEqual(body.contents[2].parts, [{ text: 'Explain more.' }])
     await new GeminiGenerateContentAdapter('test-secret').streamText('gemini-test', [{ role: 'user', content: '', images: [{ mimeType: 'image/jpeg', data: 'YWJj' }] }])
     assert.deepEqual(body.contents[0].parts, [{ inlineData: { mimeType: 'image/jpeg', data: 'YWJj' } }])
+    await new GeminiGenerateContentAdapter('test-secret').streamText('gemini-test', [
+      { role: 'user', content: 'Describe the clip.', videos: [{ mimeType: 'video/mp4', data: 'YWJj' }] },
+    ])
+    assert.deepEqual(body.contents[0].parts, [
+      { text: 'Describe the clip.' },
+      { inlineData: { mimeType: 'video/mp4', data: 'YWJj' } },
+    ])
   } finally { globalThis.fetch = original }
+})
+
+test('video attachments are validated and retained as Gemini inline media', async () => {
+  function box(type, payload) {
+    const header = Buffer.alloc(8)
+    header.writeUInt32BE(payload.length + 8)
+    header.write(type, 4)
+    return Buffer.concat([header, payload])
+  }
+  function video(seconds) {
+    const header = Buffer.alloc(20)
+    header.writeUInt32BE(1000, 12)
+    header.writeUInt32BE(seconds * 1000, 16)
+    const bytes = Buffer.concat([
+      box('ftyp', Buffer.from('isom')),
+      box('moov', box('mvhd', header)),
+      box('mdat', Buffer.from([0])),
+    ])
+    return { kind: 'video', name: 'clip.mp4', mimeType: 'video/mp4', data: bytes.toString('base64') }
+  }
+  const clip = video(30)
+  assert.deepEqual(await normalizeChatAttachments([clip]), [clip])
+  await assert.rejects(normalizeChatAttachments([video(31)]), /30 seconds/)
+  await assert.rejects(normalizeChatAttachments([clip, clip]), /one video/)
+  await assert.rejects(normalizeChatAttachments([{ ...clip, data: 'YWJj' }]), /standard MP4/)
+  const history = selectConversationHistory([
+    { id: 'video', role: 'USER', content: 'Describe this', createdAt: new Date(), isComplete: true, attachments: [clip] },
+  ])
+  assert.deepEqual(history[0].videos, [{ mimeType: clip.mimeType, data: clip.data }])
+  assert.equal(fitChatContext(history, 'Follow up', 8192, 1024).droppedMessages, 1)
 })

@@ -6,12 +6,13 @@ import { Input } from '@/components/ui/input'
 
 type Conversation = { id: string; title: string; pinned: boolean; archived: boolean }
 
-export default function ConversationLibrary() {
+export default function ConversationLibrary({ activeId, busy, onDelete }: { activeId: string; busy: boolean; onDelete: (id: string) => void }) {
   const [archived, setArchived] = useState(false)
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
+  const [confirmingDelete, setConfirmingDelete] = useState('')
   const [editing, setEditing] = useState('')
   const [title, setTitle] = useState('')
   const [nextCursor, setNextCursor] = useState<string | null>(null)
@@ -59,12 +60,35 @@ export default function ConversationLibrary() {
     }
   }
 
+  async function deleteConversation(id: string) {
+    setSaving(true)
+    setNotice('')
+    try {
+      const response = await fetch('/api/conversations', {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Conversation could not be deleted.')
+      setConfirmingDelete('')
+      setEditing('')
+      setConversations((current) => current.filter((conversation) => conversation.id !== id))
+      onDelete(id)
+      await load()
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Conversation could not be deleted.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <section className="border-b border-[var(--border)] bg-[var(--sidebar)] px-4 py-3 sm:px-7" aria-label="Saved chats">
       <details onToggle={(event) => { if (event.currentTarget.open) { setLoading(true); void load() } }}>
         <summary className="cursor-pointer text-sm font-medium">Saved chats</summary>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={archived} disabled={saving} onChange={(event) => { setConversations([]); setNextCursor(null); setLoading(true); setNotice(''); setEditing(''); setArchived(event.target.checked); void load(event.target.checked) }} /> Show archived chats</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={archived} disabled={saving} onChange={(event) => { setConversations([]); setNextCursor(null); setLoading(true); setNotice(''); setEditing(''); setConfirmingDelete(''); setArchived(event.target.checked); void load(event.target.checked) }} /> Show archived chats</label>
           <Button variant="ghost" size="sm" disabled={loading || saving} onClick={() => { setLoading(true); void load() }}>Refresh</Button>
         </div>
         {notice && <p role="alert" className="mt-3 text-sm text-[var(--error)]">{notice}</p>}
@@ -82,10 +106,18 @@ export default function ConversationLibrary() {
                   <a href={`/workspace/chat?id=${encodeURIComponent(conversation.id)}`} className="min-w-0 flex-1 truncate text-primary hover:underline" title={conversation.title}>{conversation.pinned ? '★ ' : ''}{conversation.title}</a>
                 )}
                 <div className="flex flex-wrap gap-1">
-                  <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" disabled={saving} onClick={() => { setEditing(conversation.id); setTitle(conversation.title) }} aria-label={`Rename ${conversation.title}`}>Rename</Button>
+                  <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" disabled={saving} onClick={() => { setConfirmingDelete(''); setEditing(conversation.id); setTitle(conversation.title) }} aria-label={`Rename ${conversation.title}`}>Rename</Button>
                   <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" disabled={saving} onClick={() => void update(conversation.id, { pinned: !conversation.pinned })} aria-label={`${conversation.pinned ? 'Unpin' : 'Pin'} ${conversation.title}`}>{conversation.pinned ? 'Unpin' : 'Pin'}</Button>
                   <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" disabled={saving} onClick={() => void update(conversation.id, { archived: !conversation.archived })} aria-label={`${conversation.archived ? 'Restore' : 'Archive'} ${conversation.title}`}>{conversation.archived ? 'Restore' : 'Archive'}</Button>
+                  <Button type="button" variant="ghost" size="sm" className="h-7 text-xs text-[var(--error)]" disabled={saving || (busy && activeId === conversation.id)} onClick={() => { setEditing(''); setConfirmingDelete(conversation.id) }} aria-label={`Delete ${conversation.title}`}>Delete</Button>
                 </div>
+                {confirmingDelete === conversation.id && (
+                  <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] p-2">
+                    <p className="min-w-0 flex-1 break-words">Delete “{conversation.title}” from your chat history?</p>
+                    <Button type="button" variant="outline" size="sm" className="text-[var(--error)]" disabled={saving || (busy && activeId === conversation.id)} onClick={() => void deleteConversation(conversation.id)}>Confirm delete</Button>
+                    <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setConfirmingDelete('')}>Cancel</Button>
+                  </div>
+                )}
               </li>
             ))}
             {!conversations.length && <li className="py-4 text-sm text-[var(--text-secondary)]">{archived ? 'No archived chats.' : 'No saved chats yet.'}</li>}

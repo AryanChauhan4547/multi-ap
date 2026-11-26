@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#ff5200">
+  <title>Delivery tracking · DashDish</title>
+  <link rel="stylesheet" href="/store.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/neighborhood.css">
+  <link rel="stylesheet" href="/track.css">
+  <link rel="stylesheet" href="/delivery-ui.css">
+  <script defer src="/vendor/leaflet/leaflet.js"></script>
+  <script defer src="/street-map.js"></script>
+  <script defer src="/courier-map.js?v=map2"></script>
+  <script defer src="/track.js?v=map2"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="swiggy-logo" href="/" aria-label="Food delivery home"><img src="/cuisine/swiggy.png" alt="Swiggy"></a>
+    <strong>Order tracking</strong>
+    <a class="back" href="/">Browse restaurants</a>
+  </div>
+</header>
+<main class="track-shell">
+  <p id="network" role="status">Loading delivery details…</p>
+  <div id="order" hidden>
+    <header class="track-title">
+      <p id="order-ref"></p>
+      <h1 id="title">Track your delivery</h1>
+    </header>
+    <div class="track-grid">
+      <div id="tracking-main">
+        <section class="journey">
+          <h2 id="progress-title"></h2>
+          <p id="progress-body"></p>
+          <ol id="steps" aria-label="Order progress"></ol>
+          <div id="actions" hidden>
+            <button class="action-button light" id="next" type="button"></button>
+            <p id="action-error" role="status"></p>
+          </div>
+        </section>
+        <section class="gps card">
+          <h2 id="map-heading">Courier location</h2>
+          <p id="location-state"></p>
+          <div id="map-panel" hidden>
+            <div id="map-box" role="region" aria-label="Interactive courier location map"></div>
+            <div id="map-waiting" hidden>Awaiting courier GPS</div>
+            <button id="map-recenter" type="button" aria-label="Recenter map on courier">Recenter</button>
+            <p id="map-error" role="status"></p>
+          </div>
+          <div id="location" hidden>
+            <p id="coordinates"></p>
+            <small id="timestamp"></small>
+          </div>
+          <button id="map-toggle" class="map-link" type="button" hidden>Show map</button>
+          <p id="route-caption"></p>
+          <details id="route-editor" hidden>
+            <summary>Set restaurant and delivery pins</summary>
+            <p>Tap the pickup restaurant on the map, then the delivery address from the order summary. Drag either pin to adjust it.</p>
+            <div id="pin-map" style="height:300px;margin:12px 0"></div>
+            <button type="button" id="save-road" class="action-button" disabled>Calculate and save road route</button>
+            <p id="road-feedback" role="status">Select the restaurant first. Routing shares both pins with OSRM.</p>
+          </details>
+          <div id="driver-gps" hidden>
+            <p>Share this device’s GPS with your customer. Their live map uses OpenStreetMap. Keep this page open during the delivery.</p>
+            <button type="button" class="action-button" id="share">Share my location</button>
+            <p id="share-status" role="status"></p>
+          </div>
+        </section>
+      </div>
+      <aside class="card receipt">
+        <h2>Order summary</h2>
+        <ul id="lines"></ul>
+        <p class="receipt-savings" id="receipt-savings" hidden></p>
+        <div class="total"><span>Total</span><strong id="total"></strong></div>
+        <h3>Deliver to</h3><strong id="customer"></strong><p id="address"></p>
+      </aside>
+    </div>
+  </div>
+</main>
+<script defer src="/route-editor.js?v=map2"></script>
+</body>
+</html>

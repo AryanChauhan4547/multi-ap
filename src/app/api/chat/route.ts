@@ -12,7 +12,7 @@ import { getTextProvider, isTextProviderConfigured } from '@/lib/providers'
 import { supportsTextStreaming } from '@/lib/model-capabilities'
 import { estimateProviderTokenCost } from '@/lib/provider-cost'
 import { consumeProviderEventStream } from '@/lib/providers/sse'
-import { requiresTrainingConsent } from '@/lib/flagship-models'
+import { isAllowedChatModel, requiresTrainingConsent } from '@/lib/flagship-models'
 import { appendBoundedOutput } from '@/lib/providers/output-limit'
 import { TEXT_PROVIDER_KEYS, type TextProviderKey } from '@/lib/providers/types'
 import { consumeRateLimit } from '@/lib/rate-limit'
@@ -36,6 +36,7 @@ export const dynamic = 'force-dynamic'
 
 const MAX_REQUEST_BYTES = MAX_CHAT_REQUEST_BYTES
 const zodInput = z.object({
+  agentId: z.string().max(64).optional(),
   requestId: z.string().uuid(),
   modelId: z.string().min(1).max(128),
   conversationId: z.string().min(1).max(64).optional(),
@@ -71,6 +72,11 @@ export async function POST(request: Request) {
   const parsed = zodInput.safeParse(body.value)
   if (!parsed.success) return jsonError('Provide a valid model/request ID, a message up to 1,000,000 characters, valid attachments, and a reply budget from 1 to 65,536 tokens.', 400)
   if (!parsed.data.message.trim() && !parsed.data.attachments.length && !parsed.data.continuationMessageId) return jsonError('Write a message or attach a file.', 400)
+  if (parsed.data.agentId) {
+    const agent = await getPrisma().expert.findFirst({where:{id:parsed.data.agentId,userId:user.id},select:{systemPrompt:true}})
+    if (!agent) return jsonError('Agent not found.',404)
+    parsed.data.message = `[Assistant instructions]\n${agent.systemPrompt}\n[User message]\n${parsed.data.message}`
+  }
   let attachments
   try {
     attachments = await normalizeChatAttachments(parsed.data.attachments)
@@ -83,7 +89,7 @@ export async function POST(request: Request) {
     where: { id: modelId, status: 'OPERATIONAL', provider: { key: { in: [...TEXT_PROVIDER_KEYS] }, status: 'OPERATIONAL' } },
     select: { id: true, providerModelId: true, capabilities: true, provider: { select: { key: true } } },
   })
-  if (!selectedModel) return jsonError('The selected model is unavailable.', 404)
+  if (!selectedModel || !isAllowedChatModel(selectedModel.provider.key, selectedModel.providerModelId)) return jsonError('The selected model is unavailable.', 404)
   if (requiresTrainingConsent(selectedModel.provider.key, selectedModel.providerModelId) && parsed.data.allowProviderDataUse !== true) return jsonError('This free Kilo route may use prompts, files and conversation history for training. Explicit consent is required.', 403)
   if (!supportsTextStreaming(selectedModel.capabilities)) return jsonError('The selected model does not support text chat.', 400)
   if (!(await isTextProviderConfigured(selectedModel.provider.key))) return jsonError('The selected provider is not configured on this server.', 503)
@@ -116,11 +122,11 @@ export async function POST(request: Request) {
   const owner = reserved.owner
   const messages = [
     ...reserved.history,
-    { role: 'user' as const, content: reserved.prompt, ...(reserved.images.length ? { images: reserved.images } : {}) },
+    { role: 'user' as const, content: reserved.prompt, ...(reserved.images.length ? { images: reserved.images } : {}), ...(reserved.videos.length ? { videos: reserved.videos } : {}) },
   ]
   const promptText = messages.map((item) => item.content).join('\n')
   const failedStartupUsage = estimateFailedRequestUsage(promptText)
-  failedStartupUsage.inputTokens += BigInt(reserved.imageTokens)
+  failedStartupUsage.inputTokens += BigInt(reserved.mediaTokens)
   const startedAt = Date.now()
   const db = getPrisma()
   const abortController = new AbortController()
@@ -219,7 +225,7 @@ export async function POST(request: Request) {
       if (!streamFailure && !content.trim()) streamFailure = new Error('PROVIDER_EMPTY_RESPONSE')
 
       const accounting = resolveChatUsage(promptText, content, providerUsage)
-      if (accounting.estimated) accounting.inputTokens += BigInt(reserved.imageTokens)
+      if (accounting.estimated) accounting.inputTokens += BigInt(reserved.mediaTokens)
       const { inputTokens, outputTokens } = accounting
       const cost = calculateProviderCost(reserved.model, providerUsage)
 

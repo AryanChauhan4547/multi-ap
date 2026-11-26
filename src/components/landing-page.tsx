@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useTheme } from '@/hooks/use-theme'
 import {
   ArrowRightIcon,
   Bars3Icon,
@@ -33,7 +34,7 @@ const featureCards = [
     eyebrow: 'Compare clearly',
     title: 'See more than one answer at a time.',
     description: 'Run a prompt across the models you choose and compare latency, usage, and output in one focused workspace.',
-    accent: 'indigo',
+    accent: 'blue',
   },
   {
     icon: BoltIcon,
@@ -65,7 +66,7 @@ const plans = [
 
 function LogoMark() {
   return (
-    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40" aria-hidden="true">
+    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-lg shadow-blue-200 dark:shadow-blue-950/40" aria-hidden="true">
       <SparklesIcon className="h-5 w-5" />
     </span>
   )
@@ -73,17 +74,12 @@ function LogoMark() {
 
 export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [darkMode, setDarkMode] = useState(false)
-
-  function toggleTheme() {
-    const nextMode = !darkMode
-    setDarkMode(nextMode)
-    document.documentElement.classList.toggle('dark', nextMode)
-  }
+  const { theme, toggleTheme } = useTheme()
+  const darkMode = theme === 'dark'
 
   return (
     <main className="min-h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
-      <div className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[640px] bg-[radial-gradient(circle_at_70%_10%,rgba(91,92,226,0.16),transparent_42%),radial-gradient(circle_at_10%_30%,rgba(124,110,230,0.09),transparent_34%)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[640px] bg-[radial-gradient(circle_at_70%_10%,rgba(44,110,237,0.16),transparent_42%),radial-gradient(circle_at_10%_30%,rgba(32,87,193,0.09),transparent_34%)]" />
 
       <header className="relative z-20 border-b border-[var(--border)]/70 bg-[var(--background)]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
@@ -140,14 +136,14 @@ export default function LandingPage() {
         </div>
 
         <div className="relative mx-auto w-full max-w-[560px] lg:ml-auto">
-          <div className="absolute -inset-5 rounded-[32px] bg-indigo-200/25 blur-3xl dark:bg-indigo-950/25" />
-          <div className="relative rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-2 shadow-2xl shadow-indigo-900/10">
+          <div className="absolute -inset-5 rounded-[32px] bg-blue-200/25 blur-3xl dark:bg-blue-950/25" />
+          <div className="relative rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-2 shadow-2xl shadow-blue-900/10">
             <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
               <div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[var(--success)]" /><span className="text-xs font-medium">Comparison workspace</span></div>
               <span className="rounded-md bg-[var(--background)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">Draft</span>
             </div>
             <div className="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3">
-              {['Model A', 'Model B', 'Model C'].map((model, index) => <div key={model} className={`rounded-xl border border-[var(--border)] p-3 ${index === 0 ? 'bg-indigo-50/70 dark:bg-indigo-950/20' : 'bg-[var(--background)]'}`}><div className="mb-4 flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">{model}</span><span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" /></div><div className="space-y-2"><div className="h-2 w-4/5 rounded bg-[var(--border)]" /><div className="h-2 w-full rounded bg-[var(--border)]" /><div className="h-2 w-3/5 rounded bg-[var(--border)]" /></div><div className="mt-8 flex justify-between text-[9px] text-[var(--text-secondary)]"><span>Ready</span><span>—</span></div></div>)}
+              {['Model A', 'Model B', 'Model C'].map((model, index) => <div key={model} className={`rounded-xl border border-[var(--border)] p-3 ${index === 0 ? 'bg-blue-50/70 dark:bg-blue-950/20' : 'bg-[var(--background)]'}`}><div className="mb-4 flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">{model}</span><span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" /></div><div className="space-y-2"><div className="h-2 w-4/5 rounded bg-[var(--border)]" /><div className="h-2 w-full rounded bg-[var(--border)]" /><div className="h-2 w-3/5 rounded bg-[var(--border)]" /></div><div className="mt-8 flex justify-between text-[9px] text-[var(--text-secondary)]"><span>Ready</span><span>—</span></div></div>)}
             </div>
             <div className="m-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)] p-4"><div className="flex items-center gap-2 text-xs font-medium"><CommandLineIcon className="h-4 w-4 text-[var(--primary)]" /> Add a prompt to compare selected models</div><div className="mt-3 h-9 rounded-lg border border-[var(--border)] bg-[var(--sidebar)]" /></div>
           </div>
@@ -158,7 +154,7 @@ export default function LandingPage() {
       <section id="product" className="border-y border-[var(--border)] bg-[var(--sidebar)] py-20 sm:py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="max-w-2xl"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">Designed for signal</p><h2 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">AI gets more useful when the system around it is clear.</h2><p className="mt-4 text-base leading-7 text-[var(--text-secondary)]">OmniAI Studio gives every interaction a home, every provider a boundary, and every decision enough context to be understood.</p></div>
-          <div className="mt-12 grid gap-4 lg:grid-cols-3">{featureCards.map((feature) => { const Icon = feature.icon; return <article key={feature.title} className="group rounded-2xl border border-[var(--border)] bg-[var(--background)] p-6 transition-transform hover:-translate-y-1"><div className={`flex h-11 w-11 items-center justify-center rounded-xl ${feature.accent === 'indigo' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' : feature.accent === 'amber' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'}`}><Icon className="h-5 w-5" /></div><p className="mt-8 text-xs font-semibold uppercase tracking-[0.13em] text-[var(--text-secondary)]">{feature.eyebrow}</p><h3 className="mt-3 text-xl font-semibold tracking-[-0.025em]">{feature.title}</h3><p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">{feature.description}</p><a href="#how-it-works" className="mt-6 inline-flex items-center text-sm font-medium text-[var(--primary)]">Explore the workflow <ArrowRightIcon className="ml-1.5 h-4 w-4 transition-transform group-hover:translate-x-1" /></a></article> })}</div>
+          <div className="mt-12 grid gap-4 lg:grid-cols-3">{featureCards.map((feature) => { const Icon = feature.icon; return <article key={feature.title} className="group rounded-2xl border border-[var(--border)] bg-[var(--background)] p-6 transition-transform hover:-translate-y-1"><div className={`flex h-11 w-11 items-center justify-center rounded-xl ${feature.accent === 'blue' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : feature.accent === 'amber' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'}`}><Icon className="h-5 w-5" /></div><p className="mt-8 text-xs font-semibold uppercase tracking-[0.13em] text-[var(--text-secondary)]">{feature.eyebrow}</p><h3 className="mt-3 text-xl font-semibold tracking-[-0.025em]">{feature.title}</h3><p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">{feature.description}</p><a href="#how-it-works" className="mt-6 inline-flex items-center text-sm font-medium text-[var(--primary)]">Explore the workflow <ArrowRightIcon className="ml-1.5 h-4 w-4 transition-transform group-hover:translate-x-1" /></a></article> })}</div>
         </div>
       </section>
 
@@ -166,7 +162,7 @@ export default function LandingPage() {
 
       <section id="security" className="border-y border-[var(--border)] bg-[var(--sidebar)] py-16 sm:py-20"><div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-10"><div className="flex max-w-2xl gap-4"><ShieldCheckIcon className="mt-1 h-7 w-7 shrink-0 text-[var(--primary)]" /><div><h2 className="text-2xl font-semibold tracking-[-0.03em]">Built for control, not mystery.</h2><p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">Provider credentials stay separated from workspace content. Usage is visible. Sensitive actions can require approval. The foundation is designed to make responsible AI operations easier to audit.</p></div></div><Link href="/workspace" className="btn-outline shrink-0">View workspace <ArrowRightIcon className="ml-2 h-4 w-4" /></Link></div></section>
 
-      <section id="pricing" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10"><div className="text-center"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">Simple starting points</p><h2 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Choose the shape of your workspace.</h2><p className="mx-auto mt-4 max-w-xl text-base text-[var(--text-secondary)]">Plans are designed around how much structure and collaboration you need. Upgrade when the work asks for it.</p></div><div className="mx-auto mt-12 grid max-w-5xl gap-4 lg:grid-cols-3">{plans.map((plan) => <article key={plan.name} className={`relative rounded-2xl border p-6 ${plan.featured ? 'border-[var(--primary)] bg-indigo-50/50 shadow-xl shadow-indigo-900/10 dark:bg-indigo-950/20' : 'border-[var(--border)] bg-[var(--sidebar)]'}`}>{plan.featured && <span className="absolute -top-3 left-6 rounded-full bg-[var(--primary)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white">Most popular</span>}<h3 className="font-semibold">{plan.name}</h3><p className="mt-3 text-sm text-[var(--text-secondary)]">{plan.description}</p><p className="mt-6 text-3xl font-semibold tracking-[-0.04em]">{plan.price}{plan.price.startsWith('$') && <span className="text-sm font-normal text-[var(--text-secondary)]"> / month</span>}</p><ul className="mt-6 space-y-3 border-t border-[var(--border)] pt-6">{plan.features.map((feature) => <li key={feature} className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"><CheckIcon className="h-4 w-4 text-[var(--success)]" />{feature}</li>)}</ul><Link href="/workspace" className={plan.featured ? 'btn-primary mt-8 w-full' : 'btn-outline mt-8 w-full'}>{plan.action}</Link></article>)}</div></section>
+      <section id="pricing" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10"><div className="text-center"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">Simple starting points</p><h2 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Choose the shape of your workspace.</h2><p className="mx-auto mt-4 max-w-xl text-base text-[var(--text-secondary)]">Plans are designed around how much structure and collaboration you need. Upgrade when the work asks for it.</p></div><div className="mx-auto mt-12 grid max-w-5xl gap-4 lg:grid-cols-3">{plans.map((plan) => <article key={plan.name} className={`relative rounded-2xl border p-6 ${plan.featured ? 'border-[var(--primary)] bg-blue-50/50 shadow-xl shadow-blue-900/10 dark:bg-blue-950/20' : 'border-[var(--border)] bg-[var(--sidebar)]'}`}>{plan.featured && <span className="absolute -top-3 left-6 rounded-full bg-[var(--primary)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white">Most popular</span>}<h3 className="font-semibold">{plan.name}</h3><p className="mt-3 text-sm text-[var(--text-secondary)]">{plan.description}</p><p className="mt-6 text-3xl font-semibold tracking-[-0.04em]">{plan.price}{plan.price.startsWith('$') && <span className="text-sm font-normal text-[var(--text-secondary)]"> / month</span>}</p><ul className="mt-6 space-y-3 border-t border-[var(--border)] pt-6">{plan.features.map((feature) => <li key={feature} className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"><CheckIcon className="h-4 w-4 text-[var(--success)]" />{feature}</li>)}</ul><Link href="/workspace" className={plan.featured ? 'btn-primary mt-8 w-full' : 'btn-outline mt-8 w-full'}>{plan.action}</Link></article>)}</div></section>
 
       <footer className="border-t border-[var(--border)]"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10"><div className="flex items-center gap-2"><LogoMark /><span>© 2026 OmniAI Studio</span></div><div className="flex flex-wrap gap-5"><a href="#product" className="hover:text-[var(--foreground)]">Product</a><a href="#security" className="hover:text-[var(--foreground)]">Security</a><a href="#pricing" className="hover:text-[var(--foreground)]">Pricing</a><Link href="/workspace" className="hover:text-[var(--foreground)]">Workspace</Link></div></div></footer>
     </main>

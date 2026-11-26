@@ -34,6 +34,7 @@ export function VideoSearchClient({ viewer }: VideoSearchClientProps) {
   const [showAgeModal, setShowAgeModal] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [safeSearch, setSafeSearch] = useState<'strict' | 'moderate' | 'off'>(viewer.isOwner ? 'off' : 'moderate')
+  const [source, setSource] = useState<'all' | 'youtube' | 'vimeo' | 'dailymotion'>('all')
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -43,7 +44,7 @@ export function VideoSearchClient({ viewer }: VideoSearchClientProps) {
       const response = await fetch('/api/media/video-search', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query: query.trim(), safeSearch }),
+        body: JSON.stringify({ query: query.trim(), safeSearch, source }),
       })
       const data = await response.json()
       if (response.ok) {
@@ -129,9 +130,10 @@ export function VideoSearchClient({ viewer }: VideoSearchClientProps) {
             <div className="flex items-center gap-2">
               <label className="text-text-secondary">Source:</label>
               <select
-                value="all"
-                onChange={() => {}}
-                className="px-3 py-2 bg-background border-border rounded-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                value={source}
+                onChange={(e) => setSource(e.target.value as any)}
+                disabled={loading}
+                className="px-3 py-2 bg-background border-border rounded-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
               >
                 <option value="all">All</option>
                 <option value="youtube">YouTube</option>
@@ -197,7 +199,7 @@ export function VideoSearchClient({ viewer }: VideoSearchClientProps) {
         {results.length === 0 && !loading && query && (
           <div className="text-center py-12 text-text-secondary">
             <MagnifyingGlassIcon className="mx-auto h-12 w-12 mb-4 opacity-50" />
-            <p>No videos found for "{query}"</p>
+            <p>No videos found for &ldquo;{query}&rdquo;</p>
           </div>
         )}
 

@@ -1,3 +1,4 @@
+import { LocalYue2Provider } from './local-yue2'
 import { AudioProvider, AudioGenerateRequest, AudioGenerateResponse } from './types'
 
 // Suno provider
@@ -45,6 +46,7 @@ export class MubertProvider implements AudioProvider {
 }
 
 export const audioProviders: AudioProvider[] = [
+  new LocalYue2Provider(),
   new SunoProvider(),
   new UdioProvider(),
   new ElevenLabsProvider(),

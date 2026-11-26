@@ -1,3 +1,4 @@
+import WorkspaceVideoSearch from '../video/search/WorkspaceVideoSearch'
 import { getPrisma } from '@/lib/prisma'
 import { isImageProviderConfigured } from '@/lib/image-providers'
 import { isModelEntitled } from '@/lib/access-control'
@@ -8,9 +9,12 @@ import { getCurrentUser } from '@/lib/current-user'
 
 export const dynamic = 'force-dynamic'
 
-export default async function MediaPage() {
+export default async function MediaPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[]; q?: string | string[]; page?: string | string[]; sort?: string | string[] }> }) {
+  const { tab, q, page, sort } = await searchParams
+  const activeTab = tab === 'video-gen' || tab === 'audio-gen' || tab === 'animation-gen' ||
+    tab === 'image-gen' || tab === 'prompt-gen' ? tab : 'video-search'
   const user = await getCurrentUser()
-  if (!user) redirect('/auth/signin?callbackUrl=/workspace/media')
+  if (!user) redirect('/auth/signin?callbackUrl=' + encodeURIComponent('/workspace/media?tab=' + activeTab))
 
   const canVideo = isOwnerAccount(user) || (hasPlatformAccess(user) && hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'video'))
   const canAudio = isOwnerAccount(user) || (hasPlatformAccess(user) && hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'audio'))
@@ -19,19 +23,19 @@ export default async function MediaPage() {
 
   // Load models for each type
   const [videoModels, audioModels, animationModels, imageModels] = await Promise.all([
-    canVideo ? getPrisma().aIModel.findMany({
+    canVideo && activeTab === 'video-gen' ? getPrisma().aIModel.findMany({
       where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' }, capabilities: { path: ['videoGeneration'], equals: true } },
       select: { id: true, displayName: true, providerModelId: true, capabilities: true, provider: { select: { key: true, name: true, costCurrency: true } } },
     }) : Promise.resolve([]),
-    canAudio ? getPrisma().aIModel.findMany({
+    canAudio && activeTab === 'audio-gen' ? getPrisma().aIModel.findMany({
       where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' }, capabilities: { path: ['audioGeneration'], equals: true } },
       select: { id: true, displayName: true, providerModelId: true, capabilities: true, provider: { select: { key: true, name: true, costCurrency: true } } },
     }) : Promise.resolve([]),
-    canAnimation ? getPrisma().aIModel.findMany({
+    canAnimation && activeTab === 'animation-gen' ? getPrisma().aIModel.findMany({
       where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' }, capabilities: { path: ['animationGeneration'], equals: true } },
       select: { id: true, displayName: true, providerModelId: true, capabilities: true, provider: { select: { key: true, name: true, costCurrency: true } } },
     }) : Promise.resolve([]),
-    canImage ? getPrisma().aIModel.findMany({
+    canImage && activeTab === 'image-gen' ? getPrisma().aIModel.findMany({
       where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' }, capabilities: { path: ['imageGeneration'], equals: true } },
       select: { id: true, displayName: true, providerModelId: true, capabilities: true, provider: { select: { key: true, name: true, costCurrency: true } } },
     }) : Promise.resolve([]),
@@ -50,5 +54,5 @@ export default async function MediaPage() {
     image: await filterConfigured(imageModels),
   }
 
-  return <MediaStudioClient initialModels={initialModels} canVideo={canVideo} canAudio={canAudio} canAnimation={canAnimation} canImage={canImage} />
+  return <MediaStudioClient activeTab={activeTab} videoSearch={activeTab === 'video-search' ? <WorkspaceVideoSearch user={user} query={q} pageParam={page} sortParam={sort} mediaTab /> : null} initialModels={initialModels} canVideo={canVideo} canAudio={canAudio} canAnimation={canAnimation} canImage={canImage} />
 }

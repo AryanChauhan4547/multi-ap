@@ -1,0 +1,23 @@
+.studio { min-height: 100dvh; }
+.navigation { background: #191a19; color: #f2f2ef; padding: 18px 12px; }
+.brand { display: block; font-weight: 650; padding: 10px; letter-spacing: -.04em; }
+.links { display: flex; flex-direction: column; gap: 3px; margin-top: 20px; }
+.links a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; font-size: 14px; white-space: nowrap; color: #cfceca; }
+.links a:hover, .links a[aria-current] { color: white; background: #323331; }
+.links a:focus-visible { outline: 2px solid #8fd7d3; outline-offset: -2px; }
+.content { min-width: 0; }
+@media (min-width: 900px) {
+  .studio { display: grid; grid-template-columns: 188px minmax(0,1fr); }
+  .navigation { position: sticky; top: 0; height: 100dvh; overflow-y: auto; }
+}
+@media (max-width: 899px) {
+  .navigation { padding: 4px 8px; }
+  .brand { padding: 4px 8px; font-size: 14px; }
+  .links { flex-direction: row; margin: 0; overflow-x: auto; }
+}
+.compare { min-height: 100dvh; background: #191a19; color: #f6f5f2; color-scheme: dark;
+  --background: #202120; --sidebar: #282927; --border: #41423f; --text-secondary: #bcbdb7; --primary: #98d7d4; --foreground: #f6f5f2;
+}
+.compare button:global(.btn-primary) { background: #ace3df; color: #132a29; }
+.answers { display: grid; grid-auto-flow: column; grid-auto-columns: min(85%, 28rem); gap: 12px; overflow-x: auto; padding-bottom: 10px; scroll-snap-type: x proximity; }
+.answers article { scroll-snap-align: start; }

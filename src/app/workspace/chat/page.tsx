@@ -5,11 +5,12 @@ import { getCurrentUser } from '@/lib/current-user'
 
 export const dynamic = 'force-dynamic'
 
-export default async function ChatPage() {
+export default async function ChatPage({ searchParams }: { searchParams: Promise<{ agentId?: string }> }) {
+  const { agentId } = await searchParams
   const user = await getCurrentUser()
   if (!user) redirect('/auth/signin?callbackUrl=/workspace/chat')
   const canChat = isOwnerAccount(user) || (
     hasPlatformAccess(user) && hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'chat')
   )
-  return <ChatWorkspace canChat={canChat} />
+  return <ChatWorkspace canChat={canChat} agentId={agentId} />
 }

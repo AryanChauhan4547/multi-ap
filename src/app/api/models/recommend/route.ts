@@ -10,25 +10,20 @@ import { isTextProviderConfigured } from '@/lib/providers'
 import { TEXT_PROVIDER_KEYS } from '@/lib/providers/types'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
-import { rankAutoCandidates, type AutoBudget, type AutoProfile } from '@/lib/auto-router'
+import { rankAutoCandidates, type AutoProfile } from '@/lib/auto-router'
 import { selectConversationHistory } from '@/lib/chat-history'
 import { supportsTextStreaming } from '@/lib/model-capabilities'
-import { requiresTrainingConsent } from '@/lib/flagship-models'
+import { isAllowedChatModel } from '@/lib/flagship-models'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const budgetSchema = z.object({
-  amount: z.string().regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,6})?$/),
-  currency: z.string().regex(/^[A-Z]{3}$/),
-}).strict().optional()
 const schema = z.object({
   prompt: z.string().trim().min(1).max(MAX_COMPOSED_PROMPT_CHARS),
   profile: z.enum(['BALANCED', 'INTELLIGENCE', 'BUDGET', 'FASTEST', 'CODING']),
   preferredModelId: z.string().min(1).max(64).optional(),
   conversationId: z.string().min(1).max(64).optional(),
   maxOutputTokens: z.number().int().min(1).max(MAX_REPLY_TOKENS).default(DEFAULT_REPLY_TOKENS),
-  budget: budgetSchema,
 }).strict()
 
 export async function POST(request: Request) {
@@ -46,7 +41,7 @@ export async function POST(request: Request) {
   let history: ReturnType<typeof selectConversationHistory> = []
   if (parsed.data.conversationId) {
     const conversation = await db.conversation.findFirst({
-      where: { id: parsed.data.conversationId, userId: user.id },
+      where: { id: parsed.data.conversationId, userId: user.id, deletedAt: null },
       select: { messages: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 39, select: { id: true, role: true, content: true, attachments: true, continuationOfId: true, createdAt: true, isComplete: true } } },
     })
     if (!conversation) return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 })
@@ -62,12 +57,8 @@ export async function POST(request: Request) {
     },
   })
   const configuredKeys = new Set((await Promise.all([...new Set(rows.map((row) => row.provider.key))].map(async (key) => await isTextProviderConfigured(key) ? key : null))).filter((key): key is string => key !== null))
-  const eligible = rows.filter((row) => !requiresTrainingConsent(row.provider.key, row.providerModelId) && supportsTextStreaming(row.capabilities) && configuredKeys.has(row.provider.key) && (isOwnerAccount(user) || isChatModelEntitled(user.subscriptions[0]?.plan.featureEntitlements, `${row.provider.key}:${row.providerModelId}`)))
+  const eligible = rows.filter((row) => isAllowedChatModel(row.provider.key, row.providerModelId) && supportsTextStreaming(row.capabilities) && configuredKeys.has(row.provider.key) && (isOwnerAccount(user) || isChatModelEntitled(user.subscriptions[0]?.plan.featureEntitlements, `${row.provider.key}:${row.providerModelId}`)))
   if (!eligible.length) return NextResponse.json({ error: 'No configured operational models are available for this account.' }, { status: 404 })
-  const budget: AutoBudget = parsed.data.budget ? { amount: Number(parsed.data.budget.amount), currency: parsed.data.budget.currency } : null
-  if (parsed.data.profile === 'BUDGET' && !budget && new Set(eligible.map((model) => model.provider.costCurrency.toUpperCase())).size > 1) {
-    return NextResponse.json({ error: 'Set a maximum cost and currency because eligible providers use different currencies.' }, { status: 400 })
-  }
 
   const recent = await db.usageRecord.groupBy({
     by: ['modelId'],
@@ -82,9 +73,9 @@ export async function POST(request: Request) {
     outputPricePerMTok: model.outputPricePerMTok?.toString() ?? null,
     averageLatencyMs: latencyByModel.get(model.id) ?? null,
   }))
-  const ranked = rankAutoCandidates(candidates, parsed.data.prompt, parsed.data.profile as AutoProfile, parsed.data.maxOutputTokens, budget, history)
+  const ranked = rankAutoCandidates(candidates, parsed.data.prompt, parsed.data.profile as AutoProfile, parsed.data.maxOutputTokens, history)
   if (!ranked.length) {
-    return NextResponse.json({ error: budget ? `No entitled, context-compatible model has known pricing within ${budget.amount} ${budget.currency} for this request.` : 'No eligible model has enough known context for this prompt.' }, { status: 422 })
+    return NextResponse.json({ error: 'No eligible model has enough known context for this prompt.' }, { status: 422 })
   }
   const preferred = parsed.data.preferredModelId
   const preferredCandidate = preferred ? ranked.find((item) => item.candidate.id === preferred) : undefined

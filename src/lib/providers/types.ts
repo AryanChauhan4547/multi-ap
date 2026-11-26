@@ -1,9 +1,13 @@
-export const TEXT_PROVIDER_KEYS = ['freellmapi', 'openai', 'anthropic', 'gemini', 'xai', 'deepseek', 'alibaba', 'openrouter', 'mistral', 'cohere', 'perplexity', 'moonshot', 'groq', 'bedrock', 'ollama'] as const
+export const TEXT_PROVIDER_KEYS = ['freellmapi', 'openai', 'anthropic', 'gemini', 'xai', 'deepseek', 'alibaba', 'openrouter', 'mistral', 'cohere', 'perplexity', 'moonshot', 'groq', 'bedrock', 'ollama', 'llama', 'replicate', 'meshapi'] as const
 export type TextProviderKey = typeof TEXT_PROVIDER_KEYS[number]
+
+export const VIDEO_SEARCH_PROVIDER_KEYS = ['youtube', 'vimeo', 'dailymotion'] as const
+export type VideoSearchProviderKey = typeof VIDEO_SEARCH_PROVIDER_KEYS[number]
 
 export type ChatInputMessage = {
   role: 'user' | 'assistant' | 'system'
   content: string
+  videos?: Array<{ mimeType: string; data: string }>
   images?: Array<{ mimeType: string; data: string }>
 }
 
