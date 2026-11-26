@@ -22,7 +22,8 @@ export async function POST(request: Request) {
   if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
 
   const rateLimitResult = await consumeRateLimit('age-verify', user.id, 5, 60)
-  if (!rateLimitResult) return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+  if (rateLimitResult.status === 'unavailable') return NextResponse.json({ error: 'Age confirmation is temporarily unavailable.' }, { status: 503 })
+  if (rateLimitResult.status === 'limited') return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
 
   const body = await readBoundedJsonRequest(request, 2000)
   if (!body.ok) return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 })

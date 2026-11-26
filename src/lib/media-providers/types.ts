@@ -1,3 +1,4 @@
+import type { LocalMotionSize } from '@/lib/local-motion-options'
 export interface VideoSearchRequest {
   query: string
   safeSearch?: 'strict' | 'moderate' | 'off'
@@ -55,6 +56,7 @@ export interface AudioProvider {
 }
 
 export interface AnimationGenerateRequest {
+  localSize?: LocalMotionSize
   prompt: string
   modelId?: string
   duration?: number

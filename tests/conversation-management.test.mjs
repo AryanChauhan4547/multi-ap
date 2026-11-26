@@ -24,7 +24,7 @@ async function harness({ user = { id: 'user' }, trusted = true, allowed = true, 
     updateMany: async ({ where, data }) => {
       assert.equal(where.user.isActive, true)
       assert.equal(where.user.emailVerified.not, null)
-      const row = rows.find((item) => item.id === where.id && item.userId === where.userId)
+      const row = rows.find((item) => matches(item, { id: where.id, userId: where.userId, deletedAt: where.deletedAt }))
       if (!row) return { count: 0 }
       Object.assign(row, data)
       writes += 1
@@ -43,7 +43,7 @@ async function harness({ user = { id: 'user' }, trusted = true, allowed = true, 
     '@/lib/chat-history': {},
     '@/lib/chat-recovery': { recoverStaleChatRequests: async () => 0 },
     '@/lib/http-security': { isTrustedSameOrigin: () => trusted },
-    '@/lib/rate-limit': { consumeRateLimit: async () => allowed ? { status: 'allowed' } : { status: 'limited' } },
+    '@/lib/rate-limit': { consumeRateLimit: async () => allowed ? { status: 'ok' } : { status: 'limited' } },
     '@/lib/bounded-json-request': { readBoundedJsonRequest },
   }
   const source = await readFile(new URL('../src/app/api/conversations/route.ts', import.meta.url), 'utf8')
@@ -57,8 +57,8 @@ async function harness({ user = { id: 'user' }, trusted = true, allowed = true, 
   return { ...exports, rows, writes: () => writes }
 }
 
-const request = (data) => new Request('https://omniai.test/api/conversations', {
-  method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
+const request = (data, method = 'PATCH') => new Request('https://omniai.test/api/conversations', {
+  method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
 })
 
 test('conversation updates persist trimmed titles, pinning, archiving, and restoration for the authenticated account', async () => {
@@ -135,4 +135,16 @@ test('conversation cursors cannot access other accounts or a different archive v
     assert.equal((await app.GET(new Request(`https://omniai.test/api/conversations?cursor=${cursor}`))).status, 404)
   }
   assert.equal((await app.GET(new Request(`https://omniai.test/api/conversations?cursor=${'a'.repeat(65)}`))).status, 400)
+})
+
+test('deletion removes only the owned chat from history and prevents later reads and edits', async () => {
+  const app = await harness()
+  assert.equal((await app.DELETE(request({ id: 'other' }, 'DELETE'))).status, 404)
+  assert.equal((await app.DELETE(request({ id: 'mine' }, 'DELETE'))).status, 200)
+  assert.ok(app.rows[0].deletedAt)
+  const response = await app.GET(new Request('https://omniai.test/api/conversations'))
+  assert.deepEqual((await response.json()).conversations, [])
+  assert.equal((await app.GET(new Request('https://omniai.test/api/conversations?id=mine'))).status, 404)
+  assert.equal((await app.PATCH(request({ id: 'mine', title: 'Changed' }))).status, 404)
+  assert.equal(app.writes(), 1)
 })

@@ -29,7 +29,8 @@ async function setup(options = {}) {
     exports, Error, Response, ReadableStream, TextEncoder, AbortController, AbortSignal,
     require(name) { if (name === 'server-only') return {}; if (!(name in dependencies)) throw new Error(name); return dependencies[name] },
   })
-  return { calls, run: (signal) => exports.streamGuestTurn({}, { token: 'fixture-token', identity: '192.0.2.1', secret: 'fixture-secret' }, {}, signal) }
+  const db = { guestRequest: { findMany: async () => [] } }
+  return { calls, run: (signal) => exports.streamGuestTurn(db, { token: 'fixture-token', identity: '192.0.2.1', secret: 'fixture-secret' }, {}, signal) }
 }
 test('guest generation reserves first, forwards only the bounded prompt and output cap, and settles before done', async () => {
   const fixture = await setup(), response = await fixture.run(), body = await response.text()

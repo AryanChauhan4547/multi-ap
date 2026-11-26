@@ -6,6 +6,7 @@ type AppPrismaClient = PrismaClient
 
 type PrismaGlobal = typeof globalThis & {
   omniAiPrisma?: AppPrismaClient
+  omniAiPrismaConstructor?: typeof PrismaClient
 }
 
 const prismaGlobal = globalThis as PrismaGlobal
@@ -16,7 +17,8 @@ export function getPrisma(): AppPrismaClient {
     throw new Error('DATABASE_URL is required for database-backed OmniAI Studio features.')
   }
 
-  if (!prismaGlobal.omniAiPrisma) {
+  if (!prismaGlobal.omniAiPrisma || prismaGlobal.omniAiPrismaConstructor !== PrismaClient) {
+    const previousClient = prismaGlobal.omniAiPrisma
     const configuredPoolMax = Number.parseInt(process.env.DATABASE_POOL_MAX ?? '10', 10)
     const poolMax = Number.isInteger(configuredPoolMax) && configuredPoolMax > 0 ? Math.min(configuredPoolMax, 100) : 10
     prismaGlobal.omniAiPrisma = new PrismaClient({
@@ -27,6 +29,8 @@ export function getPrisma(): AppPrismaClient {
         idleTimeoutMillis: 30_000,
       }),
     })
+    prismaGlobal.omniAiPrismaConstructor = PrismaClient
+    void previousClient?.$disconnect().catch(() => undefined)
   }
 
   return prismaGlobal.omniAiPrisma

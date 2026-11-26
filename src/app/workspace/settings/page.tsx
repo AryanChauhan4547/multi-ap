@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import AccountDeletionForm from '@/components/account-deletion-form'
 import StripeCancellationForm from '@/components/stripe-cancellation-form'
+import { AccountSettingsForm } from '@/components/account-settings-form'
 import { getCurrentUser } from '@/lib/current-user'
 import { getPrisma } from '@/lib/prisma'
 import { isConfiguredOwnerEmail, isOwnerAccount } from '@/lib/access-control'
@@ -26,13 +27,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className="mx-auto max-w-3xl">
         <Link href="/workspace" className="text-sm font-medium text-[var(--primary)]">← Workspace</Link>
         <h1 className="mt-8 text-3xl font-semibold">Account settings</h1>
-        <section className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-6">
-          <h2 className="font-semibold">Profile</h2>
-          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-            <div><dt className="text-xs text-[var(--text-secondary)]">Name</dt><dd className="mt-1">{user.name || 'Not set'}</dd></div>
-            <div><dt className="text-xs text-[var(--text-secondary)]">Verified email</dt><dd className="mt-1">{user.email}</dd></div>
-          </dl>
-        </section>
+        <AccountSettingsForm initialName={user.name ?? ''} initialEmail={user.email ?? ''} />
         {stripeSubscription && !stripeSubscription.cancelAtPeriodEnd && <StripeCancellationForm />}
         {stripeSubscription?.cancelAtPeriodEnd && <p className="mt-8 rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-4 text-sm text-[var(--text-secondary)]">Stripe cancellation is scheduled for the end of the current billing period. Account deletion does not refund that period.</p>}
         <AccountDeletionForm email={user.email ?? ''} isOwner={isOwnerAccount(user) || isConfiguredOwnerEmail(user.email)} hasActiveStripeSubscription={Boolean(stripeSubscription && !stripeSubscription.cancelAtPeriodEnd)} hasPendingCheckout={hasPendingBillingCheckout(billingUser?.billingCheckoutExpiresAt ?? null, databaseNow)} token={token} />

@@ -11,7 +11,7 @@ function usdUnits(value: string): bigint {
 
 /** Internal reservation only. Caller must enforce actual prompt/output limits before provider invocation. */
 export async function reserveGuestRequest(db: PrismaClient, input: {
-  token: string; identity: string; secret: string; modelId: string; requestId: string; inputTokens: number; prompt?: string
+  token: string; identity: string; secret: string; modelId: string; requestId: string; inputTokens: number; prompt?: string; imageMode?: boolean
 }) {
   if (!/^[a-zA-Z0-9_-]{16,128}$/.test(input.requestId)) throw new Error('GUEST_INVALID_REQUEST')
   return db.$transaction(async (tx) => {
@@ -24,28 +24,62 @@ export async function reserveGuestRequest(db: PrismaClient, input: {
     const session = await findGuestSession(tx, input.token, input.identity, input.secret, now)
     if (!session) throw new Error('GUEST_SESSION_INVALID')
     if (!Number.isSafeInteger(input.inputTokens) || input.inputTokens < 1 || input.inputTokens > policy.maxInputTokens) throw new Error('GUEST_INPUT_LIMIT')
-    if (!policy.modelIds.includes(input.modelId)) throw new Error('GUEST_MODEL_DENIED')
-    if (session.requestCount >= policy.requestsPerSession) throw new Error('GUEST_REQUEST_LIMIT')
+
+    const isImageMode = input.imageMode === true
+    const allowedModelIds = isImageMode ? policy.imageModelIds : policy.modelIds
+    const requestsPerSession = isImageMode ? policy.imageRequestsPerSession : policy.requestsPerSession
+    const dailyNetworkLimit = isImageMode ? policy.dailyImageRequestsPerIp : policy.dailyRequestsPerIp
+    const spendLimitUsd = isImageMode ? policy.imageSpendLimitUsd : policy.dailySpendLimitUsd
+
+    if (!allowedModelIds.includes(input.modelId)) throw new Error('GUEST_MODEL_DENIED')
+    if (requestsPerSession <= 0) throw new Error('GUEST_IMAGE_DISABLED')
+    if (session.requestCount >= requestsPerSession) throw new Error('GUEST_REQUEST_LIMIT')
+
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
     const storedSession = await tx.guestSession.findUniqueOrThrow({ where: { id: session.id }, select: { ipHash: true } })
     const networkCount = await tx.guestRequest.count({ where: { createdAt: { gte: dayStart }, session: { ipHash: storedSession.ipHash } } })
-    if (networkCount >= policy.dailyRequestsPerIp) throw new Error('GUEST_NETWORK_LIMIT')
+    if (networkCount >= dailyNetworkLimit) throw new Error('GUEST_NETWORK_LIMIT')
     const active = await tx.guestRequest.count({ where: { sessionId: session.id, status: 'reserved' } })
     if (active >= policy.concurrentRequests) throw new Error('GUEST_CONCURRENCY_LIMIT')
-    const model = await tx.aIModel.findFirst({ where: { id: input.modelId, status: 'OPERATIONAL', provider: { status: 'OPERATIONAL', costCurrency: 'USD' } }, include: { provider: { select: { key: true } } } })
-    if (!model || model.inputPricePerMTok === null || model.outputPricePerMTok === null || !model.contextWindow || model.contextWindow < policy.maxInputTokens + policy.maxOutputTokens || !model.maxOutputTokens || model.maxOutputTokens < policy.maxOutputTokens) throw new Error('GUEST_MODEL_UNAVAILABLE')
-    // Reserve the entire configured token envelope, including input, conservatively.
-    const reservedUsd = estimateProviderTokenCost(policy.maxInputTokens, policy.maxOutputTokens, model.inputPricePerMTok, model.outputPricePerMTok)
-    if (reservedUsd === null) throw new Error('GUEST_MODEL_UNPRICED')
-    const [total] = await tx.$queryRaw<Array<{ amount: string }>>`SELECT COALESCE(SUM(GREATEST(reserved_usd, COALESCE(actual_usd, reserved_usd))), 0)::text AS amount FROM guest_requests WHERE created_at >= ${dayStart}`
-    if (usdUnits(total.amount) + usdUnits(reservedUsd) > usdUnits(policy.dailySpendLimitUsd)) throw new Error('GUEST_SPEND_LIMIT')
-    if (input.prompt !== undefined && (Buffer.byteLength(input.prompt, 'utf8') + 8 > input.inputTokens)) throw new Error('GUEST_INPUT_LIMIT')
-    const reservation = await tx.guestRequest.create({ data: { requestId: input.requestId, sessionId: session.id, modelId: model.id, reservedUsd, createdAt: now, prompt: input.prompt, inputTokens: input.inputTokens } })
+
+    // For image models, we don't need token pricing - use flat per-image pricing
+    let reservedUsd: string
+    let providerKey: string
+    let providerModelId: string
+
+    if (isImageMode) {
+      // Image model pricing - look up AIModel to get provider and providerModelId
+      const model = await tx.aIModel.findFirst({
+        where: { id: input.modelId, status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' } },
+        include: { provider: { select: { key: true, costCurrency: true } } }
+      })
+      if (!model) throw new Error('GUEST_MODEL_UNAVAILABLE')
+      // Use a conservative flat rate for image generation (1 image = $0.02 max)
+      reservedUsd = '0.02'
+      providerKey = model.provider.key
+      providerModelId = model.providerModelId
+      // Check spend limit
+      const [total] = await tx.$queryRaw<Array<{ amount: string }>>`SELECT COALESCE(SUM(GREATEST(reserved_usd, COALESCE(actual_usd, reserved_usd))), 0)::text AS amount FROM guest_requests WHERE created_at >= ${dayStart}`
+      if (usdUnits(total.amount) + usdUnits(reservedUsd) > usdUnits(spendLimitUsd)) throw new Error('GUEST_SPEND_LIMIT')
+    } else {
+      const model = await tx.aIModel.findFirst({ where: { id: input.modelId, status: 'OPERATIONAL', provider: { status: 'OPERATIONAL', costCurrency: 'USD' } }, include: { provider: { select: { key: true } } } })
+      if (!model || model.inputPricePerMTok === null || model.outputPricePerMTok === null || !model.contextWindow || model.contextWindow < policy.maxInputTokens + policy.maxOutputTokens || !model.maxOutputTokens || model.maxOutputTokens < policy.maxOutputTokens) throw new Error('GUEST_MODEL_UNAVAILABLE')
+      // Reserve the entire configured token envelope, including input, conservatively.
+      reservedUsd = estimateProviderTokenCost(policy.maxInputTokens, policy.maxOutputTokens, model.inputPricePerMTok, model.outputPricePerMTok) ?? ''
+      if (reservedUsd === null) throw new Error('GUEST_MODEL_UNPRICED')
+      const [total] = await tx.$queryRaw<Array<{ amount: string }>>`SELECT COALESCE(SUM(GREATEST(reserved_usd, COALESCE(actual_usd, reserved_usd))), 0)::text AS amount FROM guest_requests WHERE created_at >= ${dayStart}`
+      if (usdUnits(total.amount) + usdUnits(reservedUsd) > usdUnits(spendLimitUsd)) throw new Error('GUEST_SPEND_LIMIT')
+      if (input.prompt !== undefined && (Buffer.byteLength(input.prompt, 'utf8') + 8 > input.inputTokens)) throw new Error('GUEST_INPUT_LIMIT')
+      providerKey = model.provider.key
+      providerModelId = model.providerModelId
+    }
+
+    const reservation = await tx.guestRequest.create({ data: { requestId: input.requestId, sessionId: session.id, modelId: input.modelId, reservedUsd, createdAt: now, prompt: input.prompt, inputTokens: input.inputTokens } })
     await tx.guestSession.update({ where: { id: session.id }, data: { requestCount: { increment: 1 } } })
     return {
       id: reservation.id, sessionId: session.id, reservedUsd, maxOutputTokens: policy.maxOutputTokens,
-      inputTokens: input.inputTokens, providerKey: model.provider.key, providerModelId: model.providerModelId,
-      capabilities: model.capabilities, inputPricePerMTok: model.inputPricePerMTok.toString(), outputPricePerMTok: model.outputPricePerMTok.toString(),
+      inputTokens: input.inputTokens, providerKey, providerModelId,
+      capabilities: isImageMode ? {} : (await tx.aIModel.findUnique({ where: { id: input.modelId }, select: { capabilities: true } }))?.capabilities ?? {}, inputPricePerMTok: isImageMode ? '0' : (await tx.aIModel.findUnique({ where: { id: input.modelId }, select: { inputPricePerMTok: true } }))?.inputPricePerMTok?.toString() ?? '0', outputPricePerMTok: isImageMode ? '0' : (await tx.aIModel.findUnique({ where: { id: input.modelId }, select: { outputPricePerMTok: true } }))?.outputPricePerMTok?.toString() ?? '0',
     }
   })
 }

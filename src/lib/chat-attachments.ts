@@ -1,6 +1,9 @@
 export const MAX_ATTACHMENTS = 10
 export const MAX_IMAGES = 4
 export const MAX_ATTACHMENT_BYTES = 1_000_000
+export const MAX_VIDEO_BYTES = 4_000_000
+export const MAX_VIDEO_SECONDS = 30
+export const VIDEO_TOKEN_RESERVE = 12_288
 export const MAX_DOCUMENT_BYTES = 10_000_000
 export const MAX_MESSAGE_CHARS = 1_000_000
 export const MAX_FILE_TEXT = 200_000
@@ -13,6 +16,7 @@ export const IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
 export type ChatAttachment =
   | { kind: 'text'; name: string; text: string }
+  | { kind: 'video'; name: string; mimeType: 'video/mp4'; data: string }
   | { kind: 'image'; name: string; mimeType: 'image/jpeg' | 'image/png' | 'image/webp'; data: string }
 
 /** Image input is currently wired and tested through the Gemini adapter. */
@@ -32,4 +36,12 @@ export function attachmentImages(attachments: ChatAttachment[] = []) {
 
 export function imageTokenReserve(images?: unknown[]): number {
   return (images?.length ?? 0) * IMAGE_TOKEN_RESERVE
+}
+
+export function attachmentVideos(attachments: ChatAttachment[] = []) {
+  return attachments.filter((item) => item.kind === 'video').map(({ mimeType, data }) => ({ mimeType, data }))
+}
+
+export function mediaTokenReserve(images?: unknown[], videos?: unknown[]): number {
+  return imageTokenReserve(images) + (videos?.length ?? 0) * VIDEO_TOKEN_RESERVE
 }

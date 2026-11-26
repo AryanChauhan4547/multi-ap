@@ -18,10 +18,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const id = url.searchParams.get('id')
   const db = getPrisma()
-  await recoverStaleChatRequests(db, user.id)
+  if (!url.searchParams.has('q') || id) await recoverStaleChatRequests(db, user.id)
   if (id) {
     const conversation = await db.conversation.findFirst({
-      where: { id, userId: user.id },
+      where: { id, userId: user.id, deletedAt: null },
       select: { id: true, title: true, updatedAt: true },
     })
     if (!conversation) return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 })
@@ -56,8 +56,8 @@ export async function GET(request: Request) {
     const messages = recent.messages.map((message) => ({
       ...message,
       attachments: Array.isArray(message.attachments) ? message.attachments.map((item, index) => {
-        if (item && typeof item === 'object' && !Array.isArray(item) && item.kind === 'image') {
-          return { kind: 'image', name: item.name, mimeType: item.mimeType, url: `/api/conversations/attachments?messageId=${encodeURIComponent(message.id)}&index=${index}` }
+        if (item && typeof item === 'object' && !Array.isArray(item) && (item.kind === 'image' || item.kind === 'video')) {
+          return { kind: item.kind, name: item.name, mimeType: item.mimeType, url: `/api/conversations/attachments?messageId=${encodeURIComponent(message.id)}&index=${index}` }
         }
         return item
       }) : [],
@@ -66,16 +66,19 @@ export async function GET(request: Request) {
   }
 
   const archived = url.searchParams.get('archived') === 'true'
+  const query = url.searchParams.get('q')?.trim() ?? ''
+  if (query.length > 160) return NextResponse.json({ error: 'Search is limited to 160 characters.' }, { status: 400 })
   const cursorId = url.searchParams.get('cursor')
   if (cursorId && cursorId.length > 64) return NextResponse.json({ error: 'Invalid conversation cursor.' }, { status: 400 })
   const cursor = cursorId ? await db.conversation.findFirst({
-    where: { id: cursorId, userId: user.id, archived },
+    where: { id: cursorId, userId: user.id, deletedAt: null, archived },
     select: { id: true, pinned: true, updatedAt: true },
   }) : null
   if (cursorId && !cursor) return NextResponse.json({ error: 'Conversation cursor not found. Refresh saved chats.' }, { status: 404 })
   const page = await db.conversation.findMany({
     where: {
-      userId: user.id, archived,
+      userId: user.id, deletedAt: null, archived,
+      ...(query ? { title: { contains: query, mode: 'insensitive' } } : {}),
       ...(cursor ? { OR: [
         ...(cursor.pinned ? [{ pinned: false }] : []),
         { pinned: cursor.pinned, updatedAt: { lt: cursor.updatedAt } },
@@ -101,7 +104,9 @@ export async function PATCH(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
-  if (!(await consumeRateLimit('conversation-update', user.id, 120, 3600))) return NextResponse.json({ error: 'Too many conversation changes. Try again later.' }, { status: 429 })
+  const rateLimit = await consumeRateLimit('conversation-update', user.id, 120, 3600)
+  if (rateLimit.status === 'unavailable') return NextResponse.json({ error: 'Conversation changes are temporarily unavailable.' }, { status: 503 })
+  if (rateLimit.status === 'limited') return NextResponse.json({ error: 'Too many conversation changes. Try again later.' }, { status: 429 })
   const body = await readBoundedJsonRequest(request, 2048)
   if (!body.ok) return NextResponse.json({ error: 'Invalid conversation update.' }, { status: body.reason === 'too_large' ? 413 : 400 })
   const parsed = updateSchema.safeParse(body.value)
@@ -109,12 +114,38 @@ export async function PATCH(request: Request) {
   const { id, ...data } = parsed.data
   try {
     const result = await getPrisma().conversation.updateMany({
-      where: { id, userId: user.id, user: { isActive: true, emailVerified: { not: null } } },
+      where: { id, userId: user.id, deletedAt: null, user: { isActive: true, emailVerified: { not: null } } },
       data,
     })
     if (!result.count) return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 })
     return NextResponse.json({ updated: true }, { headers: { 'cache-control': 'no-store' } })
   } catch {
     return NextResponse.json({ error: 'Could not update the conversation. Try again.' }, { status: 503 })
+  }
+}
+
+const deleteSchema = z.object({ id: z.string().min(1).max(64) }).strict()
+
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+  if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
+  const rateLimit = await consumeRateLimit('conversation-update', user.id, 120, 3600)
+  if (rateLimit.status === 'unavailable') return NextResponse.json({ error: 'Conversation changes are temporarily unavailable.' }, { status: 503 })
+  if (rateLimit.status === 'limited') return NextResponse.json({ error: 'Too many conversation changes. Try again later.' }, { status: 429 })
+  const body = await readBoundedJsonRequest(request, 2048)
+  if (!body.ok) return NextResponse.json({ error: 'Invalid conversation deletion.' }, { status: body.reason === 'too_large' ? 413 : 400 })
+  const parsed = deleteSchema.safeParse(body.value)
+  if (!parsed.success) return NextResponse.json({ error: 'Invalid conversation.' }, { status: 400 })
+
+  try {
+    const result = await getPrisma().conversation.updateMany({
+      where: { id: parsed.data.id, userId: user.id, deletedAt: null, user: { isActive: true, emailVerified: { not: null } } },
+      data: { deletedAt: new Date() },
+    })
+    if (!result.count) return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 })
+    return NextResponse.json({ deleted: true }, { headers: { 'cache-control': 'no-store' } })
+  } catch {
+    return NextResponse.json({ error: 'Could not delete the conversation. Try again.' }, { status: 503 })
   }
 }

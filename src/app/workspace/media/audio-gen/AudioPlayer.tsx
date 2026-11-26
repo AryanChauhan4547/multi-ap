@@ -48,7 +48,9 @@ export function AudioPlayer({ src, format, metadata, onDownload }: AudioPlayerPr
     ws.on('play', () => setPlaying(true))
     ws.on('pause', () => setPlaying(false))
     ws.on('finish', () => setPlaying(false))
-    ws.on('volume', (v: number) => { setVolume(v); setMuted(v === 0) }) as unknown as void
+
+    // Volume changes are handled via signals, not events
+    ws.volumeSignal.subscribe((v: number) => { setVolume(v); setMuted(v === 0) })
 
     wavesurferRef.current = ws
     return () => { ws.destroy(); wavesurferRef.current = null }

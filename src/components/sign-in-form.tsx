@@ -1,42 +1,32 @@
-'use client'
-
-import { FormEvent, useState } from 'react'
-import { signIn } from 'next-auth/react'
+import { AuthError, CredentialsSignin } from 'next-auth'
+import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { signIn } from '@/lib/auth'
 
-export default function SignInForm({
-  configured,
-  googleEnabled,
-}: {
+export default function SignInForm({ configured, googleEnabled, destination, failed, limited }: {
   configured: boolean
   googleEnabled: boolean
+  destination: string
+  failed: boolean
+  limited: boolean
 }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setMessage('')
-    setBusy(true)
-    const result = await signIn('credentials', {
-      email,
-      password,
-      redirect: false,
-      redirectTo: '/workspace',
-    })
-    setBusy(false)
-    if (result?.error) {
-      setMessage('Sign-in failed. Check your details and email verification, then try again.')
-      return
+  async function submit(data: FormData) {
+    'use server'
+    try {
+      await signIn('credentials', {
+        email: data.get('email'),
+        password: data.get('password'),
+        redirectTo: destination,
+      })
+    } catch (error) {
+      if (!(error instanceof AuthError)) throw error
+      redirect('/auth/signin?' + new URLSearchParams({ error: error instanceof CredentialsSignin && error.code === 'login_rate_limited' ? 'limited' : 'signin', callbackUrl: destination }))
     }
-    window.location.assign(result?.url ?? '/workspace')
   }
 
   async function signInWithGoogle() {
-    setBusy(true)
-    await signIn('google', { redirectTo: '/workspace' })
+    'use server'
+    await signIn('google', { redirectTo: destination })
   }
 
   return (
@@ -49,21 +39,22 @@ export default function SignInForm({
         </p>
       )}
       {googleEnabled && (
-        <button type="button" onClick={signInWithGoogle} disabled={!configured || busy} className="btn-outline mt-6 w-full">
+        <form action={signInWithGoogle}><button type="submit" disabled={!configured} className="btn-outline mt-6 w-full">
           Continue with Google
-        </button>
+        </button></form>
       )}
       <div className="my-6 flex items-center gap-3 text-xs text-[var(--text-secondary)]"><span className="h-px flex-1 bg-[var(--border)]" /><span>Email and password</span><span className="h-px flex-1 bg-[var(--border)]" /></div>
-      <form onSubmit={submit} className="space-y-4">
+      <form action={submit} className="space-y-4">
         <label className="block text-sm font-medium">Email
-          <input className="input mt-1.5" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+          <input className="input mt-1.5" type="email" autoComplete="email" required maxLength={254} name="email" />
         </label>
         <label className="block text-sm font-medium">Password
-          <input className="input mt-1.5" type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} />
+          <input className="input mt-1.5" type="password" autoComplete="current-password" required maxLength={128} name="password" />
         </label>
-        {message && <p role="alert" className="text-sm text-[var(--error)]">{message}</p>}
-        <button type="submit" disabled={!configured || busy} className="btn-primary w-full">
-          {busy ? 'Signing in…' : 'Sign in'}
+        {limited && <p role="alert" className="mt-4 text-sm text-[var(--error)]">Too many sign-in attempts. Please wait up to 10 minutes before trying again.</p>}
+        {failed && !limited && <p role="alert" className="text-sm text-[var(--error)]">Sign-in failed. Check your email and password, or use Forgot password to recover your account.</p>}
+        <button type="submit" disabled={!configured} className="btn-primary w-full">
+          Sign in
         </button>
       </form>
       <p className="mt-3 text-sm text-[var(--text-secondary)]"><Link href="/auth/forgot-password" className="font-medium text-[var(--primary)]">Forgot password?</Link></p>

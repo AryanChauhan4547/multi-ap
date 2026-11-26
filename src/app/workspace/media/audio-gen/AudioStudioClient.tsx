@@ -1,10 +1,13 @@
 'use client'
 
+import { consumeMediaStream } from '@/lib/media-stream'
+
 import { useState, useRef, useEffect } from 'react'
 import { MusicalNoteIcon, SparklesIcon, PlayIcon, PauseIcon, ArrowDownTrayIcon, SpeakerWaveIcon, SpeakerXMarkIcon } from '@heroicons/react/24/outline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MediaProviderSelector } from '@/components/media/MediaProviderSelector'
+import { AudioPlayer } from './AudioPlayer'
 
 interface AudioGenerateResponse {
   urls: string[]
@@ -21,7 +24,10 @@ interface AudioStudioClientProps {
 export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStudioClientProps) {
   const [prompt, setPrompt] = useState('')
   const [modelId, setModelId] = useState('')
-  const [duration, setDuration] = useState(30)
+  const selectedModel = initialModels.find(model => model.id === modelId) ?? initialModels[0]
+  const localYue2 = selectedModel?.provider.key === 'local-yue2'
+  const [duration, setDuration] = useState(5)
+  const effectiveDuration = duration
   const [format, setFormat] = useState<'mp3' | 'wav' | 'ogg' | 'flac'>('mp3')
   const [streaming, setStreaming] = useState(false)
   const [lyrics, setLyrics] = useState('')
@@ -66,14 +72,14 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           prompt: prompt.trim(),
-          modelId: modelId || undefined,
-          duration,
-          format,
-          streaming,
-          lyrics: lyrics || undefined,
+          modelId: selectedModel?.id,
+          duration: effectiveDuration,
+          format: localYue2 ? 'flac' : format,
+          streaming: !localYue2 && streaming,
+          lyrics: vocals ? lyrics || undefined : undefined,
           genre: genre || undefined,
           mood: mood || undefined,
-          vocals,
+          vocals: vocals,
         }),
       })
 
@@ -82,35 +88,13 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
         throw new Error(err.error || 'Generation request failed')
       }
 
-      const reader = response.body?.getReader()
-      const decoder = new TextDecoder()
-
-      if (!reader) throw new Error('No response body')
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        const text = decoder.decode(value, { stream: true })
-        const lines = text.split('\n\n')
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6))
-              if (data.type === 'complete') {
-                setResults({
-                  urls: data.urls,
-                  revisedPrompt: data.revisedPrompt,
-                  metadata: data.metadata,
-                })
-              } else if (data.type === 'error') {
-                throw new Error(data.message)
-              }
-            } catch {
-              // Ignore parse errors
-            }
-          }
-        }
-      }
+      await consumeMediaStream(response, data => {
+        if (data.type === 'complete') setResults({
+          urls: data.urls,
+          revisedPrompt: data.revisedPrompt,
+          metadata: data.metadata,
+        })
+      })
     } catch (error) {
       if (controller.signal.aborted) return
       setError(error instanceof Error ? error.message : 'Audio generation failed')
@@ -128,13 +112,12 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
 
   const downloadAudio = async (url: string, index: number) => {
     try {
-      const response = await fetch(url)
-      const blob = await response.blob()
+      const local = url.startsWith('data:audio/wav;')
       const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = `omniai-audio-${Date.now()}-${index}.mp3`
+      link.href = local ? url : URL.createObjectURL(await (await fetch(url)).blob())
+      link.download = `omniai-audio-${index + 1}.${results?.metadata.format ?? 'mp3'}`
       link.click()
-      URL.revokeObjectURL(link.href)
+      if (!local) URL.revokeObjectURL(link.href)
     } catch {
       window.open(url, '_blank')
     }
@@ -174,8 +157,22 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
             </div>
           )}
 
+          {canAudio && initialModels.length === 0 && (
+            <p role="status" className="mb-4 rounded-lg border border-border p-3 text-sm text-text-secondary">
+              Audio generation is unavailable until this server has a working audio provider and model.
+            </p>
+          )}
+
           {canAudio && (
             <form onSubmit={handleGenerate} className="space-y-4">
+              {selectedModel && (
+                <label className="block text-sm font-medium">
+                  Model
+                  <select value={selectedModel.id} onChange={event => setModelId(event.target.value)} disabled={isGenerating} className="mt-2 w-full rounded-xl border border-border bg-background p-3">
+                    {initialModels.map(model => <option key={model.id} value={model.id}>{model.displayName}</option>)}
+                  </select>
+                </label>
+              )}
               <div>
                 <label className="block text-sm font-medium text-text-primary mb-2 flex items-center justify-between">
                   Prompt
@@ -200,9 +197,10 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
                 <p className="mt-1 text-xs text-text-tertiary text-right">{prompt.length.toLocaleString()} / 4,000 characters</p>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-2">Lyrics (Optional)</label>
+              {(!localYue2 || vocals) && <div>
+                <label className="block text-sm font-medium text-text-primary mb-2">Lyrics {localYue2 ? '(Required for vocals)' : '(Optional)'}</label>
                 <textarea
+                  required={localYue2 && vocals}
                   value={lyrics}
                   onChange={(e) => setLyrics(e.target.value)}
                   rows={3}
@@ -210,7 +208,7 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
                   placeholder="Enter lyrics for vocal tracks..."
                   disabled={isGenerating}
                 />
-              </div>
+              </div>}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -236,23 +234,25 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-2">Duration</label>
+                  {localYue2 ? <p className="text-sm text-text-secondary">Determined by the generated track</p> : <>
                   <input
                     type="range"
                     min="5"
-                    max="300"
-                    value={duration}
+                    max={300}
+                    value={effectiveDuration}
                     onChange={(e) => setDuration(Number(e.target.value))}
                     disabled={isGenerating}
                     className="w-full h-2 bg-background rounded-lg appearance-none accent-primary"
                   />
-                  <p className="mt-1 text-sm text-text-secondary text-center">{duration}s</p>
+                  <p className="mt-1 text-sm text-text-secondary text-center">{effectiveDuration}s</p>
+                  </>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-2">Format</label>
                   <select
-                    value={format}
+                    value={localYue2 ? 'flac' : format}
                     onChange={(e) => setFormat(e.target.value as any)}
-                    disabled={isGenerating}
+                    disabled={isGenerating || localYue2}
                     className="w-full bg-background border-border rounded-xl p-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="mp3">MP3</option>
@@ -279,9 +279,9 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    checked={streaming}
+                    checked={!localYue2 && streaming}
                     onChange={(e) => setStreaming(e.target.checked)}
-                    disabled={isGenerating}
+                    disabled={isGenerating || localYue2}
                     className="accent-primary"
                   />
                   <span className="text-text-secondary">Streaming (HLS)</span>
@@ -314,16 +314,19 @@ export function AudioStudioClient({ initialModels, canAudio, viewer }: AudioStud
               <div className="space-y-3">
                 {currentAudio.urls.map((url, index) => (
                   <div key={index} className="bg-card border border-border rounded-xl p-4 space-y-3">
-                    <audio src={url} controls className="w-full" />
+                    {url.startsWith('data:audio/wav;') ? (
+                      <>
+                        <audio controls src={url} className="w-full" />
+                        <Button variant="outline" size="sm" onClick={() => downloadAudio(url, index)}>Download WAV</Button>
+                      </>
+                    ) : <AudioPlayer
+                      src={url}
+                      format={currentAudio.metadata?.format as any}
+                      metadata={currentAudio.metadata}
+                      onDownload={() => downloadAudio(url, index)}
+                    />}
                     <div className="flex items-center justify-between">
-                      <div className="text-sm text-text-secondary">
-                        {currentAudio.metadata && `${currentAudio.metadata.format.toUpperCase()} • ${currentAudio.metadata.duration}s • ${Math.round(currentAudio.metadata.bitrate / 1000)}kbps`}
-                      </div>
                       <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm" onClick={() => downloadAudio(url, index)}>
-                          <ArrowDownTrayIcon className="h-4 w-4" />
-                          <span>Download</span>
-                        </Button>
                         {currentAudio.revisedPrompt && (
                           <Button variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(currentAudio.revisedPrompt!)}>
                             Copy Revised Prompt

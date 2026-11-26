@@ -12,6 +12,7 @@ import ProviderCredentialForm from '@/components/provider-credential-form'
 import AdminPlanManager from '@/components/admin-plan-manager'
 import AdminGuestPolicy from '@/components/admin-guest-policy'
 import AdminUserManager from '@/components/admin-user-manager'
+import AdminFeatureManager from '@/components/admin-feature-manager'
 import { canManageUserTarget } from '@/lib/user-admin-policy'
 import ModelPricingForm from '@/components/model-pricing-form'
 
@@ -33,6 +34,7 @@ const providers: Array<{ key: TextProviderKey; name: string }> = [
   { key: 'groq', name: 'Groq' },
   { key: 'bedrock', name: 'Amazon Bedrock' },
   { key: 'ollama', name: 'Ollama · Local models' },
+  { key: 'meshapi', name: 'MeshAPI · 900+ Models' },
 ]
 
 function stringArray(value: unknown): string[] {
@@ -145,6 +147,9 @@ export default async function AdminPage() {
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
           {owner ? 'Owner identity is checked against the verified email and persisted Super Admin role. Platform billing exemption is separate from upstream provider costs.' : 'Administrator access is verified against the persisted account role.'}
         </p>
+
+        {/* Enhanced Platform Operations Manager */}
+        {owner && <AdminFeatureManager />}
 
         <div className="mt-8 space-y-5">
           {providers.filter((definition) => MODEL_LINEUP.some((model) => model.key === definition.key)).map((definition) => {

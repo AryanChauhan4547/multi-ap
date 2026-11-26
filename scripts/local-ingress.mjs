@@ -21,7 +21,7 @@ const server = http.createServer({ maxHeaderSize: 16384, requestTimeout: 300000 
   headers['x-forwarded-host'] = host.host; headers['x-forwarded-proto'] = 'http'
   headers['x-omniai-client-ip'] = address; headers['x-omniai-proxy-time'] = timestamp
   headers['x-omniai-proxy-signature'] = signProxyAddress(address, timestamp, secret)
-  const upstream = http.request({ hostname: '127.0.0.1', port: 3216, path: request.url, method: request.method, headers, timeout: 260000 }, (incoming) => {
+  const upstream = http.request({ hostname: '127.0.0.1', port: Number(process.env.LOCAL_APP_PORT || 3216), path: request.url, method: request.method, headers, timeout: request.url?.split('?')[0] === '/api/image/generate' ? 1860000 : 260000 }, (incoming) => {
     const outgoing = clean(incoming.headers)
     for (const key of (incoming.headers.connection ?? '').split(',').map((value) => value.trim().toLowerCase())) delete outgoing[key]
     response.writeHead(incoming.statusCode ?? 502, outgoing)
@@ -35,6 +35,31 @@ const server = http.createServer({ maxHeaderSize: 16384, requestTimeout: 300000 
   let bytes = 0
   request.on('data', (chunk) => { bytes += chunk.length; if (bytes > 14000000) { upstream.destroy(); if (!response.headersSent) response.writeHead(413).end(); else response.destroy() } })
   request.pipe(upstream)
+})
+// Next development uses a WebSocket for HMR. Forward upgrades only on that
+// endpoint, keeping this loopback ingress from becoming a general tunnel.
+server.on('upgrade', (request, socket, head) => {
+  let host
+  try { host = new URL(`http://${request.headers.host}`) } catch { socket.destroy(); return }
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(host.hostname) || host.port !== '3217' || request.url?.split('?')[0] !== '/_next/hmr') { socket.destroy(); return }
+  const headers = clean(request.headers)
+  for (const key of Object.keys(headers)) if (key.startsWith('x-forwarded-') || key.startsWith('x-omniai-') || key === 'x-real-ip' || key === 'forwarded') delete headers[key]
+  headers.connection = 'Upgrade'
+  headers.upgrade = 'websocket'
+  const upstream = http.request({ hostname: '127.0.0.1', port: Number(process.env.LOCAL_APP_PORT || 3216), path: request.url, headers })
+  upstream.on('upgrade', (incoming, upstreamSocket, upstreamHead) => {
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\n${Object.entries(incoming.headers).map(([key, value]) => `${key}: ${value}`).join('\r\n')}\r\n\r\n`)
+    if (upstreamHead.length) socket.write(upstreamHead)
+    if (head.length) upstreamSocket.write(head)
+    socket.pipe(upstreamSocket).pipe(socket)
+    socket.on('error', () => upstreamSocket.destroy())
+    upstreamSocket.on('error', () => socket.destroy())
+    socket.on('close', () => upstreamSocket.destroy())
+  })
+  upstream.on('response', () => socket.destroy())
+  upstream.on('error', () => socket.destroy())
+  socket.on('error', () => upstream.destroy())
+  upstream.end()
 })
 server.listen(3217, '127.0.0.1', () => console.log('Signed local ingress ready at http://localhost:3217'))
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close(() => process.exit(0)))

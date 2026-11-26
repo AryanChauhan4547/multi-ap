@@ -22,9 +22,9 @@ export function AssistantMessage({ content, modelName, isComplete, onRegenerate 
   }
 
   return (
-    <article className="mr-auto max-w-[90%] rounded-2xl border border-border bg-sidebar px-4 py-3 text-sm leading-7 text-foreground shadow-sm">
+    <article className="mr-auto max-w-[90%] px-1 py-3 text-sm leading-7 text-foreground">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
+        <p className="text-xs font-semibold text-text-secondary">
           {modelName || 'Assistant'}{!isComplete && ' · Thinking…'}
         </p>
         {isComplete && (

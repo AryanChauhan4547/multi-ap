@@ -1,3 +1,4 @@
+import { LOCAL_MOTION_SIZES } from '@/lib/local-motion-options'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getCurrentUser } from '@/lib/current-user'
@@ -20,6 +21,7 @@ const generateSchema = z.object({
   resolution: z.enum(['720p', '1080p', '4k']).optional(),
   style: z.enum(['photorealistic', 'anime', '3d', '2d', 'motion-graphics', 'cinematic']).optional(),
   aspectRatio: z.enum(['16:9', '9:16', '1:1', '4:3', '21:9']).optional(),
+  localSize: z.enum(LOCAL_MOTION_SIZES).optional(),
   seed: z.number().int().min(0).max(2147483647).optional(),
   n: z.number().int().min(1).max(4).optional(),
 }).strict()
@@ -106,6 +108,7 @@ export async function POST(request: Request) {
           style: parsed.data.style,
           aspectRatio: parsed.data.aspectRatio,
           seed: parsed.data.seed,
+          localSize: parsed.data.localSize,
           n: parsed.data.n,
         }, request.signal)
 

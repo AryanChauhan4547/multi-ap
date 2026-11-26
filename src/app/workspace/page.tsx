@@ -13,7 +13,7 @@ export default async function WorkspacePage() {
   const generationEnabled = hasPlatformAccess(user)
 
   const conversations = await getPrisma().conversation.findMany({
-    where: { userId: user.id, archived: false },
+    where: { userId: user.id, archived: false, deletedAt: null },
     orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }],
     take: 8,
     select: { id: true, title: true, updatedAt: true },
@@ -26,6 +26,7 @@ export default async function WorkspacePage() {
       viewer={{
         name: user.name,
         email: user.email,
+        role: user.role,
         isOwner: isOwnerAccount(user),
         canCompare: generationEnabled && (isOwnerAccount(user) || hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'compare')),
       }}

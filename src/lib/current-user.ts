@@ -18,6 +18,7 @@ export async function getCurrentUser() {
       role: true,
       isActive: true,
       billingExempt: true,
+      ageConsentGiven: true,
       subscriptions: {
         where: {
           plan: { isActive: true },

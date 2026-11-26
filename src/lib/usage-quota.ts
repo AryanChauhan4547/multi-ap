@@ -1,5 +1,5 @@
 import 'server-only'
-import { requiresTrainingConsent } from './flagship-models.ts'
+import { isAllowedChatModel } from './flagship-models.ts'
 import type { Prisma, PrismaClient } from '@/generated/prisma/client'
 import type { AccessPrincipal } from '@/lib/access-control'
 import { isChatModelEntitled } from '@/lib/access-control'
@@ -9,7 +9,7 @@ import { supportsTextStreaming } from '@/lib/model-capabilities'
 import { estimateTokenUnits, upperBoundTokenUnits } from '@/lib/chat-accounting'
 import { fitChatContext, selectConversationHistory } from '@/lib/chat-history'
 import { recoverInterruptedGenerations } from '@/lib/generation-recovery'
-import { attachmentPrompt, attachmentImages, imageTokenReserve, supportsChatImages, type ChatAttachment } from './chat-attachments.ts'
+import { attachmentPrompt, attachmentImages, attachmentVideos, mediaTokenReserve, supportsChatImages, type ChatAttachment } from './chat-attachments.ts'
 import { CONTINUATION_PROMPT, RESUME_PROMPT } from './chat-settings.ts'
 
 export class QuotaExceededError extends Error {}
@@ -37,12 +37,12 @@ export async function reserveChatRequest(db: PrismaClient, input: ReserveInput) 
   let userPrompt = input.continuationMessageId ? CONTINUATION_PROMPT : input.prompt
   let prompt = attachmentPrompt(userPrompt, attachments)
   const images = attachmentImages(attachments)
+  const videos = attachmentVideos(attachments)
   const model = await db.aIModel.findFirst({
     where: { id: input.modelId, status: 'OPERATIONAL', provider: { key: { in: [...TEXT_PROVIDER_KEYS] }, status: 'OPERATIONAL' } },
     include: { provider: { select: { key: true, costCurrency: true } } },
   })
-  if (!model) throw new EntitlementError('The selected model is unavailable.')
-  if (requiresTrainingConsent(model.provider.key, model.providerModelId) && input.allowProviderDataUse !== true) throw new EntitlementError('Explicit consent to Kilo free-route data collection/training is required before sending any prompt or history.')
+  if (!model || !isAllowedChatModel(model.provider.key, model.providerModelId)) throw new EntitlementError('The selected model is unavailable.')
   if (!supportsTextStreaming(model.capabilities)) throw new EntitlementError('The selected model does not support text chat.')
 
   const providerKey = model.provider.key
@@ -59,7 +59,7 @@ export async function reserveChatRequest(db: PrismaClient, input: ReserveInput) 
 
     let conversation
     if (input.conversationId) {
-      conversation = await tx.conversation.findFirst({ where: { id: input.conversationId, userId: input.user.id }, select: { id: true } })
+      conversation = await tx.conversation.findFirst({ where: { id: input.conversationId, userId: input.user.id, deletedAt: null }, select: { id: true } })
       if (!conversation) throw new ConversationNotFoundError('Conversation not found.')
       const activeRequest = await tx.usageReservation.findFirst({
         where: { conversationId: conversation.id, expiresAt: { gt: new Date() } },
@@ -98,13 +98,17 @@ export async function reserveChatRequest(db: PrismaClient, input: ReserveInput) 
       if (unanswered) { userPrompt = RESUME_PROMPT; prompt = RESUME_PROMPT }
       else if (!history.some((message) => message.role === 'assistant' && message.content === partial!.content)) history.push({ role: 'assistant', content: partial.content })
     }
-    if (!supportsChatImages(providerKey) && (images.length || history.some((message) => message.images?.length))) {
-      throw new EntitlementError('Image chat currently requires Gemini. Select Gemini or start a text-only conversation.')
+    const latestVideo = videos.length || !supportsChatImages(providerKey)
+      ? -1
+      : history.findLastIndex((message) => Boolean(message.videos?.length))
+    history = history.map((message, index) => index === latestVideo || !message.videos ? message : { ...message, videos: undefined })
+    if (!supportsChatImages(providerKey) && (images.length || videos.length || history.some((message) => message.images?.length))) {
+      throw new EntitlementError('Image and video chat currently require Gemini. Select Gemini or start a text-only conversation.')
     }
     let contextMessagesDropped = 0
     const maxOutputTokens = Math.min(input.maxOutputTokens, model.maxOutputTokens ?? input.maxOutputTokens)
     if (model.contextWindow !== null) {
-      const fitted = fitChatContext(history, prompt, model.contextWindow, maxOutputTokens, imageTokenReserve(images))
+      const fitted = fitChatContext(history, prompt, model.contextWindow, maxOutputTokens, mediaTokenReserve(images, videos))
       if (!fitted) throw new EntitlementError('This message and requested response are too large for the selected model context window.')
       history = fitted.history
       if (partial && !history.some((message) => message.role === (partial.role === 'USER' ? 'user' : 'assistant') && message.content === (partial.role === 'USER' ? attachmentPrompt(partial.content, Array.isArray(partial.attachments) ? partial.attachments as ChatAttachment[] : []) : partial.content))) throw new EntitlementError('The saved request or partial reply cannot fit this model context. Start a new message with a smaller excerpt.')
@@ -115,8 +119,8 @@ export async function reserveChatRequest(db: PrismaClient, input: ReserveInput) 
     }
 
     const fullPrompt = [...history.map((message) => message.content), prompt].join('\n')
-    const imageTokens = imageTokenReserve(images) + history.reduce((sum, message) => sum + imageTokenReserve(message.images), 0)
-    const inputUpperBound = upperBoundTokenUnits([...history.map((message) => message.content), prompt]) + BigInt(imageTokens)
+    const mediaTokens = mediaTokenReserve(images, videos) + history.reduce((sum, message) => sum + mediaTokenReserve(message.images, message.videos), 0)
+    const inputUpperBound = upperBoundTokenUnits([...history.map((message) => message.content), prompt]) + BigInt(mediaTokens)
     const reservedUnits = inputUpperBound + BigInt(maxOutputTokens)
 
     if (!owner) {
@@ -170,14 +174,14 @@ export async function reserveChatRequest(db: PrismaClient, input: ReserveInput) 
         userMessageId: userMessage.id,
         providerKey,
         providerModelId: model.providerModelId,
-        estimatedInputTokens: estimateTokenUnits(fullPrompt) + BigInt(imageTokens),
+        estimatedInputTokens: estimateTokenUnits(fullPrompt) + BigInt(mediaTokens),
         modelId: model.id,
         reservedUnits: owner ? BigInt(0) : reservedUnits,
         expiresAt: new Date(Date.now() + 5 * 60 * 1000),
       },
     })
 
-    return { conversationId: conversation.id, userMessageId: userMessage.id, history, model, owner, maxOutputTokens, contextMessagesDropped, prompt, images, imageTokens }
+    return { conversationId: conversation.id, userMessageId: userMessage.id, history, model, owner, maxOutputTokens, contextMessagesDropped, prompt, images, videos, mediaTokens }
   })
 
   return result

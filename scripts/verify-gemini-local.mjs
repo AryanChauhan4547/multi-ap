@@ -25,18 +25,18 @@ function load(path) {
  return exports
 }
 const providerKey = process.env.VERIFY_PROVIDER ?? 'gemini'
-if (!['gemini', 'deepseek'].includes(providerKey)) throw new Error('Unsupported verification provider')
+const adapters = { openai: 'OpenAIResponsesAdapter', anthropic: 'AnthropicMessagesAdapter', gemini: 'GeminiGenerateContentAdapter', xai: 'XAIResponsesAdapter', deepseek: 'DeepSeekResponsesAdapter' }
+if (!Object.hasOwn(adapters, providerKey)) throw new Error('Unsupported verification provider')
 const selected = FLAGSHIP_MODELS.find((model) => model.key === providerKey)
-// Verified 3.5 Flash catalogue maximums; context fitting and quota checks remain enforced.
-const contextWindow = providerKey === 'gemini' && selected.modelId === 'gemini-3.5-flash' ? 1048576 : 8192
-const outputLimit = providerKey === 'gemini' && selected.modelId === 'gemini-3.5-flash' ? 65536 : 1024
+const contextWindow = 8192
+const outputLimit = 1024
 const providerModule = load(resolve(root,`src/lib/providers/${providerKey}.ts`))
-const Adapter = providerKey === 'gemini' ? providerModule.GeminiGenerateContentAdapter : providerModule.DeepSeekResponsesAdapter
+const Adapter = providerModule[adapters[providerKey]]
 const { consumeProviderEventStream } = load(resolve(root,'src/lib/providers/sse.ts'))
 const db = new PrismaClient({ adapter:new PrismaPg({connectionString:url}) })
 try {
  const provider = await db.provider.findUniqueOrThrow({where:{key:providerKey}})
- const key = process.env[providerKey === 'gemini' ? 'GEMINI_API_KEY' : 'DEEPSEEK_API_KEY'] || decryptProviderCredential(provider.encryptedCredential,process.env.PROVIDER_CREDENTIAL_ENCRYPTION_KEY)
+ const key = process.env[providerKey.toUpperCase() + '_API_KEY'] || decryptProviderCredential(provider.encryptedCredential,process.env.PROVIDER_CREDENTIAL_ENCRYPTION_KEY)
  const start = Date.now()
  const response = await new Adapter(key).streamText(selected.modelId,[{role:'user',content:'Reply with exactly: OmniAI verification succeeded.'}],undefined,512)
  if (!response.ok) throw new Error(`${providerKey} verification HTTP ${response.status}`)

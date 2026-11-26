@@ -1,12 +1,14 @@
 'use client'
 
-import { useState, Suspense, lazy } from 'react'
-import { MediaStudioTabs } from '@/components/media/MediaStudioTabs'
+import { Suspense, lazy, type ReactNode } from 'react'
+import { MediaStudioTabs, type MediaTab } from '@/components/media/MediaStudioTabs'
 import { useMediaStudio } from './MediaStudioProvider'
 
-type MediaTab = 'video-search' | 'video-gen' | 'audio-gen' | 'animation-gen' | 'image-gen'
+import { PromptStudio } from './PromptStudio'
 
 interface MediaStudioClientProps {
+  activeTab: MediaTab
+  videoSearch: ReactNode
   initialModels: {
     video: Array<{ id: string; displayName: string; providerModelId: string; capabilities: unknown; provider: { key: string; name: string; costCurrency: string } }>
     audio: Array<{ id: string; displayName: string; providerModelId: string; capabilities: unknown; provider: { key: string; name: string; costCurrency: string } }>
@@ -20,7 +22,6 @@ interface MediaStudioClientProps {
 }
 
 // Lazy load tab components
-const VideoSearchTab = lazy(() => import('@/app/workspace/media/video-search/VideoSearchClient').then(m => ({ default: m.VideoSearchClient })))
 const VideoGenTab = lazy(() => import('@/components/VideoStudio').then(m => ({ default: m.VideoStudio })))
 const AudioGenTab = lazy(() => import('@/app/workspace/media/audio-gen/AudioStudioClient').then(m => ({ default: m.AudioStudioClient })))
 const AnimationGenTab = lazy(() => import('@/app/workspace/media/animation-gen/AnimationStudioClient').then(m => ({ default: m.AnimationStudioClient })))
@@ -36,20 +37,15 @@ const TabFallback = () => (
 )
 
 export default function MediaStudioClient({
+  activeTab,
+  videoSearch,
   initialModels,
   canVideo,
   canAudio,
   canAnimation,
   canImage
 }: MediaStudioClientProps) {
-  const [activeTab, setActiveTab] = useState<MediaTab>('video-search')
   const { viewer } = useMediaStudio()
-
-  // Redirect to first available tab if current not accessible
-  if (activeTab === 'video-gen' && !canVideo) setActiveTab('video-search')
-  if (activeTab === 'audio-gen' && !canAudio) setActiveTab('video-search')
-  if (activeTab === 'animation-gen' && !canAnimation) setActiveTab('video-search')
-  if (activeTab === 'image-gen' && !canImage) setActiveTab('video-search')
 
   return (
     <div className="flex h-full flex-col bg-background">
@@ -78,7 +74,6 @@ export default function MediaStudioClient({
       {/* Tabs */}
       <MediaStudioTabs
         activeTab={activeTab}
-        onTabChange={setActiveTab}
         canVideo={canVideo}
         canAudio={canAudio}
         canAnimation={canAnimation}
@@ -88,13 +83,8 @@ export default function MediaStudioClient({
       {/* Tab Panels */}
       <main className="flex-1 overflow-y-auto">
         <Suspense fallback={<TabFallback />}>
-          {activeTab === 'video-search' && (
-            <VideoSearchTab
-              initialModels={initialModels.video}
-              canVideo={canVideo}
-              viewer={viewer}
-            />
-          )}
+          {activeTab === 'video-search' && videoSearch}
+          {activeTab === 'prompt-gen' && <PromptStudio />}
           {activeTab === 'video-gen' && canVideo && (
             <VideoGenTab models={initialModels.video} />
           )}

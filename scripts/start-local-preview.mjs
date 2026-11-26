@@ -18,7 +18,7 @@ function launch(args, env = process.env) {
   child.on('error', () => stop(1)); child.on('exit', () => { if (!stopping) stop(1) }); return child
 }
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => stop(0))
-launch(['scripts/start-production.mjs'], { ...process.env, HOSTNAME: '127.0.0.1', PORT: '3216' })
+launch(['scripts/start-production.mjs'], { ...process.env, HOSTNAME: '127.0.0.1', PORT: '3216', NEXTAUTH_URL: 'http://127.0.0.1:3217' })
 let ready = false
 for (let attempt = 0; attempt < 40 && !stopping; attempt++) {
   try { await fetch('http://127.0.0.1:3216/api/health', { signal: AbortSignal.timeout(500) }); ready = true; break } catch { await delay(250) }

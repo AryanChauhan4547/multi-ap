@@ -20,6 +20,7 @@ export async function consumeProviderEventStream(
   if (providerKey === 'anthropic') return consumeAnthropicEventStream(response, onEvent)
   if (providerKey === 'gemini') return consumeGeminiEventStream(response, onEvent)
   if (providerKey === 'xai' || providerKey === 'deepseek' || providerKey === 'alibaba') return consumeOpenAIEventStream(response, onEvent, providerKey)
+  if (providerKey === 'meshapi') return consumeMeshAPIEventStream(response, onEvent)
   if (providerKey === 'freellmapi' || providerKey === 'openrouter' || providerKey === 'mistral' || providerKey === 'moonshot' || providerKey === 'groq' || providerKey === 'bedrock' || providerKey === 'ollama') return consumeChatCompletionEventStream(providerKey, response, onEvent, expectedModelId)
   if (providerKey === 'cohere') return consumeCohereEventStream(response, onEvent)
   if (providerKey === 'perplexity') return consumePerplexityAgentEventStream(response, onEvent)
@@ -149,7 +150,7 @@ export async function consumeChatCompletionEventStream(
 
   await readSseFrames(response, (_eventName, payload) => {
     if (!isRecord(payload)) return
-    const allowedNames = expectedModelId === 'dots3-note-preview' ? ['dots3-note-preview', 'dots-studio/dots-3-note-preview:free', 'dots-3-note-preview'] : ['qwen3.5-397b', 'Qwen3.5-397B-A17B']
+    const allowedNames = ['qwen3.5-397b', 'Qwen3.5-397B-A17B']
     if (providerKey === 'freellmapi' && typeof payload.model === 'string' && !allowedNames.includes(payload.model)) throw new Error('FREELLMAPI_UNEXPECTED_MODEL')
     if (isRecord(payload.error)) {
       failureCode = providerErrorCode(providerKey, payload.error)
@@ -160,11 +161,15 @@ export async function consumeChatCompletionEventStream(
       for (const choice of payload.choices) {
         if (!isRecord(choice)) continue
         const delta = isRecord(choice.delta) ? choice.delta : null
-        if (typeof delta?.content === 'string') {
-          const next = appendProviderOutput(output, outputBytes, delta.content)
+        // Handle both content and reasoning (for models like Gemma that output reasoning first)
+        const contentText = typeof delta?.content === 'string' ? delta.content : ''
+        const reasoningText = typeof delta?.reasoning === 'string' ? delta.reasoning : ''
+        const textToEmit = contentText || reasoningText
+        if (textToEmit) {
+          const next = appendProviderOutput(output, outputBytes, textToEmit)
           output = next.text
           outputBytes = next.bytes
-          onEvent({ type: 'delta', text: delta.content })
+          onEvent({ type: 'delta', text: textToEmit })
         }
         if (typeof choice.finish_reason === 'string' && choice.finish_reason.length > 0) {
           completed = true
@@ -453,6 +458,66 @@ function makeUsage(
 
 function safeCount(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
+
+async function consumeMeshAPIEventStream(
+  response: Response,
+  onEvent: (event: ProviderStreamEvent) => void,
+): Promise<{ text: string; usage?: ProviderUsage }> {
+  if (!response.body) throw new Error('MESHAPI_STREAM_EMPTY')
+  let output = ''
+  let outputBytes = 0
+  let usage: ProviderUsage | undefined
+  let completed = false
+  let failureCode = ''
+
+  await readSseFrames(response, (_eventName, payload) => {
+    if (!isRecord(payload)) return
+    // Handle error events
+    if (isRecord(payload.error)) {
+      failureCode = providerErrorCode('meshapi', payload.error)
+      onEvent({ type: 'error', code: failureCode })
+      return
+    }
+    // Handle standard chat completion chunks
+    if (Array.isArray(payload.choices)) {
+      for (const choice of payload.choices) {
+        if (!isRecord(choice)) continue
+        const delta = isRecord(choice.delta) ? choice.delta : null
+        if (typeof delta?.content === 'string') {
+          const next = appendProviderOutput(output, outputBytes, delta.content)
+          output = next.text
+          outputBytes = next.bytes
+          onEvent({ type: 'delta', text: delta.content })
+        }
+        if (typeof choice.finish_reason === 'string' && choice.finish_reason.length > 0) {
+          completed = true
+          if (choice.finish_reason === 'length' || choice.finish_reason === 'max_tokens') {
+            failureCode = 'MESHAPI_RESPONSE_INCOMPLETE_MAX_TOKENS'
+          }
+        }
+      }
+    }
+    // Handle usage info
+    if (isRecord(payload.usage)) {
+      usage = makeUsage(
+        safeCount(payload.usage.prompt_tokens),
+        safeCount(payload.usage.completion_tokens),
+        isRecord(payload.usage.prompt_tokens_details) ? safeCount(payload.usage.prompt_tokens_details.cached_tokens) : undefined,
+        isRecord(payload.usage.completion_tokens_details) ? safeCount(payload.usage.completion_tokens_details.reasoning_tokens) : undefined,
+      )
+      const cost = normalizeProviderUsdCost(payload.cost)
+      if (usage && cost !== null) usage.providerCostUsd = cost
+    }
+  })
+
+  if (completed) onEvent({ type: 'completed', usage })
+  if (failureCode) {
+    onEvent({ type: 'error', code: failureCode })
+    throw new Error(failureCode)
+  }
+  if (!completed) throw new Error('MESHAPI_STREAM_INCOMPLETE')
+  return { text: output, usage }
 }
 
 function providerErrorCode(provider: TextProviderKey, error: Record<string, unknown>): string {

@@ -24,7 +24,7 @@ export function listMediaProviders(): MediaProviderInfo[] {
   ]
 }
 
-export async function getMediaProvider(key: string): Promise<import('./video-search').VideoSearchProvider | import('./audio-generation').AudioProvider | import('./animation-generation').AnimationProvider | null> {
+export async function getMediaProvider(key: string): Promise<import('./types').VideoSearchProvider | import('./types').AudioProvider | import('./types').AnimationProvider | null> {
   const provider = [...videoSearchProviders, ...audioProviders, ...animationProviders].find(p => p.key === key)
   return provider || null
 }

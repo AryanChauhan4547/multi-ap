@@ -12,9 +12,9 @@ export type AutoCandidate = {
   inputPricePerMTok: string | number | null
   outputPricePerMTok: string | number | null
   averageLatencyMs: number | null
+  knowledgeCutoff?: Date | null
 }
 
-export type AutoBudget = { amount: number; currency: string } | null
 export type AutoHistoryMessage = { role: 'user' | 'assistant'; content: string }
 
 function hasRecordFlag(value: unknown, flag: string) {
@@ -53,7 +53,6 @@ export function rankAutoCandidates(
   prompt: string,
   profile: AutoProfile,
   maxOutputTokens = 1024,
-  budget: AutoBudget = null,
   history: AutoHistoryMessage[] = [],
 ) {
   const task = classifyAutoTask(prompt)
@@ -75,7 +74,6 @@ export function rankAutoCandidates(
     const estimatedCost = inPrice !== null && outPrice !== null
       ? (inputTokens * inPrice + maxOutputTokens * outPrice) / 1_000_000
       : null
-    if (budget && (candidate.provider.costCurrency.toUpperCase() !== budget.currency || estimatedCost === null || estimatedCost > budget.amount)) return []
     const signals = modelSignals(candidate)
     const taskFit = task === 'CODING' || task === 'DEBUGGING'
       ? signals.coding ? 2 : 0
@@ -83,21 +81,26 @@ export function rankAutoCandidates(
         ? signals.reasoning ? 2 : 0
         : 0
     const contextFit = candidate.contextWindow === null ? 0 : Math.min(candidate.contextWindow / Math.max(requiredContext, 1), 10)
+    // Knowledge recency bonus for research tasks
+    const knowledgeRecency = candidate.knowledgeCutoff && task === 'RESEARCH'
+      ? Math.max(0, 10 - Math.max(0, (Date.now() - candidate.knowledgeCutoff.getTime()) / (365 * 24 * 60 * 60 * 1000)))
+      : 0
     const cost = estimatedCost === null ? null : estimatedCost
     const latency = candidate.averageLatencyMs !== null && Number.isFinite(candidate.averageLatencyMs) ? candidate.averageLatencyMs : null
     const pricePreference = !comparablePrices || cost === null ? 0 : 1 / (1 + cost)
     const speedPreference = latency === null ? 0 : 1 / (1 + latency / 1000)
     const score = profile === 'CODING' ? taskFit * 10 + pricePreference + speedPreference
       : profile === 'INTELLIGENCE' ? (signals.reasoning ? 10 : 0) + taskFit * 2 + contextFit
-        : profile === 'BUDGET' ? (cost === null ? -1 : 1 / (0.000001 + cost)) + taskFit
+        : profile === 'BUDGET' ? taskFit
           : profile === 'FASTEST' ? (latency === null ? -1 : 1 / (1 + latency)) + taskFit
-            : taskFit * 3 + contextFit + pricePreference + speedPreference
+            : taskFit * 3 + contextFit + pricePreference + speedPreference + knowledgeRecency
     const reasonParts = [`task classification: ${task.toLowerCase().replaceAll('_', ' ')}`]
     if (taskFit) reasonParts.push(taskFit === 2 ? 'model metadata/name matches this task' : 'general task fit')
     if (candidate.contextWindow !== null) reasonParts.push(`context window ${candidate.contextWindow.toLocaleString()} tokens fits the estimate`)
     if (latency !== null) reasonParts.push(`recent average latency ${Math.round(latency).toLocaleString()} ms`)
     if (cost !== null) reasonParts.push(`estimated provider cost ${cost.toFixed(6)} ${candidate.provider.costCurrency}`)
     else reasonParts.push('provider pricing is unknown')
+    if (knowledgeRecency > 0) reasonParts.push(`knowledge cutoff ${candidate.knowledgeCutoff?.toISOString().split('T')[0]} (${Math.round(knowledgeRecency)} recency bonus)`)
     return [{ candidate, task, score, estimatedCost: cost, reason: reasonParts.join('; ') }]
   })
   ranked.sort((left, right) => right.score - left.score || left.candidate.displayName.localeCompare(right.candidate.displayName) || left.candidate.id.localeCompare(right.candidate.id))

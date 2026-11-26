@@ -1,16 +1,13 @@
 'use client'
 
-import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
 import {
   HomeIcon,
-  PhotoIcon,
   FilmIcon,
   PlusIcon,
   ScaleIcon,
-  BoltIcon,
   CodeBracketSquareIcon,
   FolderIcon,
   CircleStackIcon,
@@ -22,30 +19,26 @@ import {
   ArrowRightOnRectangleIcon,
   MagnifyingGlassIcon,
   Cog6ToothIcon,
-CpuChipIcon,
+  CpuChipIcon,
 } from '@heroicons/react/24/outline'
 import { Button } from './ui/button'
-import { Input } from './ui/input'
 
 const navigation = [
   { label: 'Overview', href: '/workspace', icon: HomeIcon, section: 'Workspace' },
-  { label: 'New chat', href: '/workspace/chat', icon: PlusIcon, section: 'Workspace' },
   { label: 'Compare models', href: '/workspace/compare', icon: ScaleIcon, section: 'Workspace' },
-  { label: 'Auto Mode', href: '/workspace/chat?mode=auto', icon: BoltIcon, section: 'Workspace' },
   { label: 'Media Studio', href: '/workspace/media', icon: FilmIcon, section: 'Workspace' },
-  { label: 'Video Studio', href: '/workspace/video', icon: FilmIcon, section: 'Workspace' },
-  { label: 'Video Search', href: '/workspace/video/search', icon: MagnifyingGlassIcon, section: 'Workspace' },
-  { label: 'Image Studio', href: '/workspace/image', icon: PhotoIcon, section: 'Workspace' },
   { label: 'Deep Research', href: '/workspace/research', icon: MagnifyingGlassIcon, section: 'Workspace' },
   { label: 'Coding workspace', href: '/workspace/coding', icon: CodeBracketSquareIcon, section: 'Workspace' },
-  { label: 'Projects', href: '/workspace/projects', icon: FolderIcon, section: 'Organize' },
-  { label: 'Knowledge base', href: '/workspace/knowledge', icon: CircleStackIcon, section: 'Organize' },
-  { label: 'Agents', href: '/workspace/agents', icon: SparklesIcon, section: 'Organize' },
-  { label: 'Usage', href: '/workspace/usage', icon: CpuChipIcon, section: 'Workspace' },
-  { label: 'History', href: '/workspace/chat', icon: ArchiveBoxIcon, section: 'Organize' },
+  { label: 'Projects', href: '/workspace/projects', icon: FolderIcon, section: 'Organize', description: 'Group chats by project' },
+  { label: 'Knowledge base', href: '/workspace/knowledge', icon: CircleStackIcon, section: 'Organize', description: 'Manage reference material' },
+  { label: 'Agents', href: '/workspace/agents', icon: SparklesIcon, section: 'Organize', description: 'Open reusable assistants' },
+  { label: 'Usage', href: '/workspace/usage', icon:   CpuChipIcon, section: 'Workspace' },
+  { label: 'History', href: '/workspace#recent-conversations', icon: ArchiveBoxIcon, section: 'Organize', description: 'Manage recent conversations' },
 ]
 
 type SidebarProps = {
+  collapsed: boolean
+  onToggle: () => void
   viewer: {
     name: string | null
     email: string | null
@@ -53,23 +46,11 @@ type SidebarProps = {
     isOwner: boolean
     canCompare: boolean
   }
-  conversations: {
-    id: string
-    title: string
-    updatedAt: Date
-  }[]
 }
 
-export function AppSidebar({ viewer, conversations }: SidebarProps) {
-  const [collapsed, setCollapsed] = useState(false)
-  const [search, setSearch] = useState('')
+export function AppSidebar({ viewer, collapsed, onToggle }: SidebarProps) {
   const router = useRouter()
   const pathname = usePathname()
-
-  const filteredConversations = useMemo(() => {
-    if (!search.trim()) return conversations.slice(0, 8)
-    return conversations.filter(c => c.title.toLowerCase().includes(search.toLowerCase())).slice(0, 10)
-  }, [conversations, search])
 
   const visibleNavigation = navigation.filter(
     (item) => item.label !== 'Compare models' || viewer.canCompare
@@ -110,7 +91,8 @@ export function AppSidebar({ viewer, conversations }: SidebarProps) {
             variant="ghost"
             size="icon"
             className="hidden lg:flex"
-            onClick={() => setCollapsed(!collapsed)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={onToggle}
           >
             {collapsed ? <ChevronRightIcon className="h-4 w-4" /> : <ChevronLeftIcon className="h-4 w-4" />}
           </Button>
@@ -129,25 +111,10 @@ export function AppSidebar({ viewer, conversations }: SidebarProps) {
           </Link>
         </div>
 
-        {/* Search (if not collapsed) */}
-        {!collapsed && (
-          <div className="px-4 pb-4">
-            <div className="relative">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-secondary" />
-              <Input
-                className="pl-9 h-9 text-xs"
-                placeholder="Search conversations..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </div>
-        )}
-
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 space-y-6">
+        <nav aria-label="Workspace navigation" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-2">
           {Object.entries(grouped).map(([section, items]) => (
-            <div key={section}>
+            <div key={section} className="border-b border-border pb-4">
               {!collapsed && (
                 <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
                   {section}
@@ -156,13 +123,14 @@ export function AppSidebar({ viewer, conversations }: SidebarProps) {
               <div className="space-y-0.5">
                 {items.map((item) => {
                   const Icon = item.icon
-                  const active = pathname === item.href
+                  const active = pathname === item.href || (item.href !== '/workspace' && pathname.startsWith(`${item.href}/`))
                   return (
                     <Link
                       key={item.label}
                       href={item.href}
+                      aria-current={active ? 'page' : undefined}
                       className={`
-                        flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors
+                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors
                         hover:bg-background
                         ${active ? 'bg-primary/10 text-primary font-medium' : 'text-text-secondary hover:text-foreground'}
                         ${collapsed ? 'justify-center px-0' : ''}
@@ -170,7 +138,12 @@ export function AppSidebar({ viewer, conversations }: SidebarProps) {
                       title={collapsed ? item.label : undefined}
                     >
                       <Icon className="h-5 w-5 shrink-0" />
-                      {!collapsed && <span>{item.label}</span>}
+                      {!collapsed && (
+                        <span className="min-w-0">
+                          <span className="block">{item.label}</span>
+                          {item.description && <span className="block text-xs font-normal text-text-secondary">{item.description}</span>}
+                        </span>
+                      )}
                     </Link>
                   )
                 })}
@@ -178,32 +151,6 @@ export function AppSidebar({ viewer, conversations }: SidebarProps) {
             </div>
           ))}
 
-          {/* Recent Conversations */}
-          <div>
-            {!collapsed && (
-              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
-                Recent
-              </p>
-            )}
-            <div className="space-y-0.5">
-              {filteredConversations.map((c) => (
-                <Link
-                  key={c.id}
-                  href={`/workspace/chat?id=${c.id}`}
-                  className={`
-                    block truncate rounded-lg px-3 py-2 text-xs text-text-secondary hover:bg-background hover:text-foreground
-                    ${collapsed ? 'text-center' : ''}
-                  `}
-                  title={c.title}
-                >
-                  {collapsed ? <ArchiveBoxIcon className="h-4 w-4 mx-auto" /> : c.title}
-                </Link>
-              ))}
-              {!filteredConversations.length && !collapsed && (
-                <p className="px-3 py-2 text-xs text-text-secondary italic">No matches</p>
-              )}
-            </div>
-          </div>
         </nav>
 
         {/* Footer / Profile */}
@@ -231,6 +178,7 @@ export function AppSidebar({ viewer, conversations }: SidebarProps) {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
+                aria-label="Sign out"
                 onClick={() => signOut({ callbackUrl: '/auth/signin' })}
               >
                 <ArrowRightOnRectangleIcon className="h-4 w-4 text-text-secondary" />

@@ -3,13 +3,13 @@
 import Link from 'next/link'
 import ConversationLibrary from '@/components/conversation-library'
 import { ChatHeader } from '@/components/chat-header'
-import { ModelSelector } from '@/components/model-selector'
+import { ModelSelector, chatModelLabel } from '@/components/model-selector'
 import { UserMessage } from '@/components/user-message'
 import { AssistantMessage } from '@/components/assistant-message'
 import { ChatComposer } from '@/components/chat-composer'
-import { DEFAULT_REPLY_TOKENS, MAX_REPLY_TOKENS, CONTINUATION_PROMPT, RESUME_PROMPT } from '@/lib/chat-settings'
+import { DEFAULT_REPLY_TOKENS, PAUSED_ERROR } from '@/lib/chat-settings'
 import { requiresTrainingConsent } from '@/lib/flagship-models'
-import { AttachmentButtons, AttachmentCards, readAttachmentFiles, type DisplayAttachment } from '@/components/chat-attachments'
+import { AttachmentCards, readAttachmentFiles, type DisplayAttachment } from '@/components/chat-attachments'
 import { attachmentPrompt, MAX_ATTACHMENTS, MAX_IMAGES, MAX_FILE_TEXT, MAX_MESSAGE_CHARS, MAX_COMPOSED_PROMPT_CHARS, supportsChatImages, type ChatAttachment } from '@/lib/chat-attachments'
 import { ClipboardEvent, FormEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -24,22 +24,18 @@ type Model = {
 }
 
 type Message = { id: string; storedId?: string; continuationOfId?: string | null; role: 'USER' | 'ASSISTANT'; content: string; attachments?: DisplayAttachment[]; isComplete?: boolean; model?: { id?: string; displayName: string; provider: { name: string } } | null }
-type RoutingProfile = 'BALANCED' | 'INTELLIGENCE' | 'BUDGET' | 'FASTEST' | 'CODING'
 type Recommendation = { modelId: string; model: string; provider: string; currency: string; estimatedCost: string | null; averageLatencyMs: number | null; reason: string }
 
 function newMessageId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
+export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; agentId?: string }) {
   const [models, setModels] = useState<Model[]>([])
   const [modelId, setModelId] = useState('')
   const [trainingConsent, setTrainingConsent] = useState(false)
-  const [replyTokens, setReplyTokens] = useState(DEFAULT_REPLY_TOKENS)
   const [autoMode, setAutoMode] = useState(false)
-  const [routingProfile, setRoutingProfile] = useState<RoutingProfile>('BALANCED')
-  const [budgetAmount, setBudgetAmount] = useState('')
-  const [budgetCurrency, setBudgetCurrency] = useState('USD')
+  const routingProfile = 'BALANCED'
   const [recommendation, setRecommendation] = useState<Recommendation | null>(null)
   const [alternatives, setAlternatives] = useState<Recommendation[]>([])
   const [recommending, setRecommending] = useState(false)
@@ -55,10 +51,7 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
   const filesAbortRef = useRef<AbortController | null>(null)
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [pausePending, setPausePending] = useState(false)
-  const activeRequestRef = useRef<string | null>(null)
   const [notice, setNotice] = useState('')
-  const [usage, setUsage] = useState('')
   const [loading, setLoading] = useState(true)
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -67,30 +60,13 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
   const chatGeneration = useRef(0)
   const sendGeneration = useRef(0)
   const imageEnabled = supportsChatImages(models.find((model) => model.id === modelId)?.provider.key ?? '')
-  const lastMessage = messages[messages.length - 1]
+  const videoModel = models.find((model) => supportsChatImages(model.provider.key))
   const selectedModel = models.find((model) => model.id === modelId)
   const selectedNeedsConsent = requiresTrainingConsent(selectedModel?.provider.key ?? '', selectedModel?.providerModelId ?? '')
-  const modelReplyLimit = Math.min(MAX_REPLY_TOKENS, selectedModel?.maxOutputTokens ?? MAX_REPLY_TOKENS)
-  const continuationCandidate = lastMessage?.role === 'ASSISTANT' && lastMessage.isComplete === false ? lastMessage
-    : lastMessage?.role === 'USER' ? (lastMessage.continuationOfId ? messages.find((item) => (item.storedId ?? item.id) === lastMessage.continuationOfId && item.role === 'ASSISTANT' && item.isComplete === false) : undefined) ?? (lastMessage.model?.id ? lastMessage : undefined) : undefined
-  const resumeReady = Boolean(continuationCandidate && (continuationCandidate.storedId || !/^(?:assistant|user)-/.test(continuationCandidate.id)) && models.some((model) => model.id === continuationCandidate.model?.id))
-
-  async function pauseGeneration() {
-    const requestId = activeRequestRef.current
-    if (!requestId || pausePending) return
-    setPausePending(true)
-    try {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const response = await fetch('/api/chat/pause', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ requestId }) })
-        if (activeRequestRef.current !== requestId) return
-        const result = await response.json().catch(() => ({}))
-        if (response.ok) { setNotice('Pause requested. Saving progress before Resume becomes available…'); return }
-        if (response.status === 409 && attempt < 4) { await new Promise((resolve) => setTimeout(resolve, 200)); continue }
-        throw new Error(result.error || 'Pause could not be requested. Try again.')
-      }
-    } catch (error) {
-      if (activeRequestRef.current === requestId) { setPausePending(false); setNotice(error instanceof Error ? error.message : 'Pause failed.') }
-    }
+  function automaticReplyBudget(text: string, files: ChatAttachment[]) {
+    if (files.length || text.length > 2_000) return 8192
+    if (text.length > 500 || /\b(detailed|comprehensive|step.by.step|essay|report)\b/i.test(text)) return 4096
+    return text.length > 80 ? DEFAULT_REPLY_TOKENS : 1024
   }
 
   async function addFiles(files: File[]) {
@@ -105,6 +81,14 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
         if (generation === chatGeneration.current) setFileProgress(message)
       }, abort.signal)
       if (generation === chatGeneration.current) {
+        if ([...attachments, ...added].filter((item) => item.kind === 'video').length > 1) throw new Error('Attach one video per message.')
+        if (added.some((item) => item.kind === 'video')) {
+          if (!videoModel) throw new Error('Video attachments require an available Gemini model.')
+          if (!imageEnabled) {
+            setModelId(videoModel.id)
+            setNotice('Gemini was selected for this video.')
+          }
+        }
         setAttachments((current) => [...current, ...added])
         setRecommendation(null)
       }
@@ -133,7 +117,7 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
         if (!active) return
         const list = result.models ?? []
         setModels(list)
-        setModelId((current) => current && list.some((model: Model) => model.id === current) ? current : list.find((model: Model) => model.provider.key === 'qwen' || model.provider.key === 'deepseek')?.id ?? list[0]?.id ?? '')
+        setModelId((current) => current && list.some((model: Model) => model.id === current) ? current : list.find((model: Model) => model.provider.key === 'ollama' && model.providerModelId === 'gemma4:12b')?.id ?? list[0]?.id ?? '')
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : 'Models could not be loaded.')
       } finally {
@@ -209,19 +193,15 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
   }
 
   async function requestRecommendation() {
-    const text = attachmentPrompt(prompt.trim(), attachments) || 'Describe the attached image.'
+    const text = attachmentPrompt(prompt.trim(), attachments) || 'Describe the attachment.'
     if (!text || recommending) return
-    if (budgetAmount && !/^(?:0|[1-9]\d{0,7})(?:\.\d{1,6})?$/.test(budgetAmount)) {
-      setNotice('Enter a budget with up to six decimal places, or clear the budget field.')
-      return
-    }
     setRecommending(true)
     setNotice('')
     setRecommendation(null)
     try {
       const response = await fetch('/api/models/recommend', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ prompt: text, profile: routingProfile, preferredModelId: modelId || undefined, conversationId: conversationId || undefined, maxOutputTokens: replyTokens, ...(budgetAmount ? { budget: { amount: budgetAmount, currency: budgetCurrency } } : {}) }),
+        body: JSON.stringify({ prompt: text, profile: routingProfile, preferredModelId: modelId || undefined, conversationId: conversationId || undefined, maxOutputTokens: automaticReplyBudget(text, attachments) }),
       })
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(result.error || 'A model recommendation could not be created.')
@@ -236,14 +216,14 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
     }
   }
 
-  async function send(event?: FormEvent<HTMLFormElement>, explicitModelId?: string, continuation?: Message) {
+  async function send(event?: FormEvent<HTMLFormElement>, explicitModelId?: string) {
     event?.preventDefault()
-    const text = continuation ? continuation.role === 'USER' ? RESUME_PROMPT : CONTINUATION_PROMPT : prompt
+    const text = prompt.trim() || (attachments.some((item) => item.kind === 'video') ? 'Describe the attached video.' : prompt)
     if (!canChat || (!text.trim() && !attachments.length) || busy || recommending || readingRef.current) return
-    const sentAttachments = continuation ? [] : attachments
+    const sentAttachments = attachments
     if (attachmentPrompt(text, sentAttachments).length > MAX_COMPOSED_PROMPT_CHARS) { setNotice('Message and attached text exceed the combined context limit. Split the files across messages.'); return }
     let chosenModelId = explicitModelId ?? modelId
-    if (autoMode && !explicitModelId) {
+    if (autoMode && !explicitModelId && !sentAttachments.some((item) => item.kind !== 'text')) {
       const selected = await requestRecommendation()
       if (!selected) return
       chosenModelId = selected.modelId
@@ -251,24 +231,22 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
     if (!chosenModelId) return
     const chosen = models.find((model) => model.id === chosenModelId)
     if (chosen && requiresTrainingConsent(chosen.provider.key, chosen.providerModelId) && !trainingConsent) { setNotice('Select this model manually and acknowledge Kilo free-route data collection/training before sending prompts, files or conversation history.'); return }
-    if (sentAttachments.some((item) => item.kind === 'image') && !supportsChatImages(models.find((model) => model.id === chosenModelId)?.provider.key ?? '')) {
-      setNotice('Select Gemini for image chat and turn off Auto mode.'); return
+    if (sentAttachments.some((item) => item.kind !== 'text') && !supportsChatImages(models.find((model) => model.id === chosenModelId)?.provider.key ?? '')) {
+      setNotice('Select Gemini for image or video chat.'); return
     }
 
     const requestId = newMessageId()
-    activeRequestRef.current = requestId
-    setPausePending(false)
     const generation = ++chatGeneration.current
     const sendId = ++sendGeneration.current
     const userMessageId = `user-${requestId}`
     const assistantMessageId = `assistant-${requestId}`
-    if (!continuation) { setPrompt(''); setAttachments([]) }
+    setPrompt('')
+    setAttachments([])
     setNotice('')
-    setUsage('')
     setBusy(true)
     const chosenModel = models.find((model) => model.id === chosenModelId)
     const messageModel = chosenModel ? { id: chosenModel.id, displayName: chosenModel.displayName, provider: { name: chosenModel.provider.name } } : null
-    setMessages((current) => [...current, { id: userMessageId, role: 'USER', content: text, model: messageModel, attachments: sentAttachments, continuationOfId: continuation ? continuation.storedId ?? continuation.id : undefined }])
+    setMessages((current) => [...current, { id: userMessageId, role: 'USER', content: text, model: messageModel, attachments: sentAttachments }])
     setMessages((current) => [...current, { id: assistantMessageId, role: 'ASSISTANT', content: '', model: chosenModel ? { id: chosenModel.id, displayName: chosenModel.displayName, provider: { name: chosenModel.provider.name } } : null }])
 
     const abort = new AbortController()
@@ -279,7 +257,7 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
         method: 'POST',
         signal: abort.signal,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ requestId, modelId: chosenModelId, conversationId: conversationId || undefined, message: text, attachments: sentAttachments, maxOutputTokens: replyTokens, allowProviderDataUse: trainingConsent, ...(continuation ? { continuationMessageId: continuation.storedId ?? continuation.id } : {}) }),
+        body: JSON.stringify({ agentId, requestId, modelId: chosenModelId, conversationId: conversationId || undefined, message: text, attachments: sentAttachments, maxOutputTokens: Math.min(automaticReplyBudget(text, sentAttachments), chosen?.maxOutputTokens ?? Infinity, Math.max(1, Math.floor((chosen?.contextWindow ?? 32768) / 2))), allowProviderDataUse: trainingConsent }),
       })
       if (!response.ok) {
         const result = await response.json().catch(() => ({}))
@@ -291,7 +269,10 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
             window.history.replaceState({}, '', `/workspace/chat?id=${encodeURIComponent(result.conversationId)}`)
           }
         }
-        throw new Error(result.error || 'The request failed.')
+        if (result.paused && isCurrentChat(generation)) {
+          setMessages((current) => current.filter((message) => message.id !== assistantMessageId))
+        }
+        throw new Error(result.paused ? 'Generation ended early. Your request was saved.' : result.error || 'The request failed.')
       }
       accepted = true
       if (!response.body) throw new Error('Streaming is unavailable for this request.')
@@ -300,7 +281,6 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
       const decoder = new TextDecoder()
       let buffer = ''
       let assistantText = ''
-      let succeeded = false
       while (true) {
         const { value, done } = await reader.read()
         if (done) break
@@ -324,18 +304,21 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
               assistantText += item.text
               if (isCurrentChat(generation)) setMessages((current) => current.map((message) => message.id === assistantMessageId ? { ...message, content: assistantText } : message))
             } else if (item.type === 'done') {
-              succeeded = true
               if (isCurrentChat(generation)) {
                 setMessages((current) => current.map((message) => message.id === assistantMessageId ? { ...message, storedId: item.assistantMessageId, isComplete: true } : message))
-                if (typeof item.usage === 'string') setUsage(item.usage)
               }
+            } else if (item.type === 'error' && isCurrentChat(generation)) {
+              const storedId = typeof item.partialMessageId === 'string' ? item.partialMessageId : undefined
+              setMessages((current) => storedId
+                ? current.map((message) => message.id === assistantMessageId ? { ...message, storedId, isComplete: false } : message)
+                : current.filter((message) => message.id !== assistantMessageId))
+              setNotice(item.error === PAUSED_ERROR
+                ? 'Generation ended early. Your request was saved.'
+                : 'Generation ended before the reply completed.' + (storedId ? ' Your partial reply is saved.' : ''))
             }
           }
           boundary = buffer.indexOf('\n\n')
         }
-      }
-      if (!succeeded && assistantText && isCurrentChat(generation)) {
-        setMessages((current) => current.map((message) => message.id === assistantMessageId ? { ...message, isComplete: true } : message))
       }
     } catch (error) {
       if (isCurrentChat(generation)) {
@@ -346,15 +329,13 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
     } finally {
       if (sendId === sendGeneration.current) {
         setBusy(false)
-        setPausePending(false)
-        if (activeRequestRef.current === requestId) activeRequestRef.current = null
         if (abortRef.current) abortRef.current = null
       }
     }
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.target instanceof HTMLTextAreaElement && event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
       void send()
     }
@@ -374,16 +355,8 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
   }
 
 
-  function handleResume() {
-    if (continuationCandidate) {
-      void send(undefined, continuationCandidate.model?.id, continuationCandidate)
-    }
-  }
-
   function startNew() {
     setTrainingConsent(false)
-    activeRequestRef.current = null
-    setPausePending(false)
     filesAbortRef.current?.abort()
     chatGeneration.current += 1
     sendGeneration.current += 1
@@ -399,40 +372,14 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
     setPrompt('')
     setAttachments([])
     setNotice('')
-    setUsage('')
     window.history.replaceState({}, '', '/workspace/chat')
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="chat-workspace flex min-h-screen flex-col bg-background text-foreground">
       <ChatHeader onNewChat={startNew} title={conversationId ? 'Conversation' : 'New chat'} />
 
-      <ConversationLibrary />
-
-      {canChat && (
-        <ModelSelector
-          models={models}
-          modelId={modelId}
-          setModelId={setModelId}
-          autoMode={autoMode}
-          setAutoMode={(val) => { setAutoMode(val); setRecommendation(null); setNotice('') }}
-          routingProfile={routingProfile}
-          setRoutingProfile={(prof) => { setRoutingProfile(prof); setRecommendation(null) }}
-          replyTokens={replyTokens}
-          setReplyTokens={(tok) => { setReplyTokens(tok); setRecommendation(null) }}
-          modelReplyLimit={modelReplyLimit}
-          selectedNeedsConsent={selectedNeedsConsent}
-          trainingConsent={trainingConsent}
-          setTrainingConsent={setTrainingConsent}
-          budgetAmount={budgetAmount}
-          setBudgetAmount={(amt) => { setBudgetAmount(amt); setRecommendation(null) }}
-          budgetCurrency={budgetCurrency}
-          setBudgetCurrency={(cur) => { setBudgetCurrency(cur); setRecommendation(null) }}
-          busy={busy}
-          recommending={recommending}
-          hasImages={attachments.some((item) => item.kind === 'image')}
-        />
-      )}
+      <ConversationLibrary activeId={conversationId} busy={busy || recommending} onDelete={(id) => { if (id === conversationId) startNew() }} />
 
       {autoMode && recommendation && (
         <section className="border-b border-border bg-indigo-50/70 px-4 py-4 dark:bg-indigo-950/20 sm:px-7">
@@ -467,8 +414,8 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
               <p className="mt-2 text-sm text-text-secondary">Your prompts and model responses are stored in your account.</p>
             </div>
           )}
-          {messages.map((message, index) => {
-            const modelName = message.model ? `${message.model.provider.name} · ${message.model.displayName}` : undefined
+          {messages.map((message) => {
+            const modelName = message.model ? chatModelLabel(message.model.displayName) : undefined
             return message.role === 'USER' ? (
               <UserMessage key={message.id} content={message.content} attachments={message.attachments} />
             ) : (
@@ -478,41 +425,47 @@ export default function ChatWorkspace({ canChat }: { canChat: boolean }) {
                   modelName={modelName}
                   isComplete={message.isComplete ?? false}
                 />
-                {continuationCandidate && !!continuationCandidate.content && index === messages.length - 1 && (continuationCandidate.storedId || !continuationCandidate.id.startsWith('assistant-')) && (
-                  <button
-                    type="button"
-                    className="btn-outline self-start text-xs"
-                    disabled={busy || recommending || readingFiles || !canChat || !models.some((m) => m.id === continuationCandidate.model?.id)}
-                    onClick={() => void send(undefined, continuationCandidate.model?.id, continuationCandidate)}
-                  >
-                    Continue answer
-                  </button>
-                )}
               </div>
             )
           })}
           {notice && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">{notice}</p>}
-          {usage && <p className="text-right text-xs text-text-secondary">{usage}</p>}
         </div>
       </main>
 
-      <footer className="border-t border-border bg-sidebar px-4 py-4 sm:px-7">
+      <footer className="bg-background px-3 pb-4 pt-2 sm:px-7">
         <ChatComposer
+          modelControls={canChat ? (
+            <ModelSelector
+              models={models}
+              modelId={modelId}
+              setModelId={setModelId}
+              autoMode={autoMode}
+              setAutoMode={(val) => { setAutoMode(val); setRecommendation(null); setNotice('') }}
+              selectedNeedsConsent={selectedNeedsConsent}
+              trainingConsent={trainingConsent}
+              setTrainingConsent={setTrainingConsent}
+              busy={busy}
+              recommending={recommending}
+              hasMedia={attachments.some((item) => item.kind !== 'text')}
+            />
+          ) : null}
+          readingFiles={readingFiles}
           prompt={prompt}
           setPrompt={(p) => { setPrompt(p); setRecommendation(null) }}
+          onTranscript={(text) => {
+            setPrompt((current) => `${current}${current ? ' ' : ''}${text}`.slice(0, MAX_MESSAGE_CHARS))
+            setRecommendation(null)
+          }}
           attachments={attachments}
           setAttachments={setAttachments}
           busy={busy}
           recommending={recommending}
-          pausePending={pausePending}
-          onSend={(e, explicitModelId, continuation) => send(e, explicitModelId, continuation)}
-          onPause={pauseGeneration}
-          onResume={handleResume}
+          onSend={send}
           modelId={modelId}
           selectedNeedsConsent={selectedNeedsConsent}
           trainingConsent={trainingConsent}
-          setTrainingConsent={setTrainingConsent}
           imageEnabled={imageEnabled}
+          videoEnabled={Boolean(videoModel)}
           onFiles={addFiles}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
