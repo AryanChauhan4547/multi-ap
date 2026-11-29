@@ -38,6 +38,8 @@ type Message = {
   model?: { id?: string; displayName: string; provider: { name: string } } | null
   // Google Image Search panel
   googleImageSearch?: { query: string }
+  // Media search load more
+  loadMore?: { query: string; offset: number; hasMore: boolean; loading: boolean }
 }
 type Recommendation = { modelId: string; model: string; provider: string; currency: string; estimatedCost: string | null; averageLatencyMs: number | null; reason: string }
 
@@ -491,16 +493,14 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
               return `[![${safeTitle}](<${it.url}>)](<${it.source}>)\n[${it.sourceLabel ?? 'Original source'}](<${it.source}>)${metadata ? `\n${metadata}` : ''}`
             }).join('\n\n')
           : `No ${mediaSearchKind} previews were returned by the free image providers for **${query}**.`
-        // Add "Load More" button if there are more results
-        const loadMoreButton = data.hasMore
-          ? `\n\n<button className="omni-btn-secondary" onClick={loadMoreMedia} disabled={loadingMoreMedia} data-offset="${data.nextOffset ?? 0}">
-               ${loadingMoreMedia ? 'Loading…' : 'Load More Images'}
-             </button>`
-          : ''
-        const replyMdWithLoadMore = replyMd + loadMoreButton
         // No external links - images render inline only
         if (isCurrentChat(generation)) {
-          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: replyMdWithLoadMore, isComplete: true } : m)))
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? {
+            ...m,
+            content: replyMd,
+            isComplete: true,
+            loadMore: data.hasMore ? { query, offset: data.nextOffset ?? 0, hasMore: true, loading: false } : undefined
+          } : m)))
           setNotice('')
         }
       } catch (err) {
@@ -609,6 +609,12 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
   async function loadMoreMedia() {
     if (!mediaHasMore || loadingMoreMedia || !mediaQuery) return
     setLoadingMoreMedia(true)
+    // Update the message's loadMore loading state
+    setMessages((current) => current.map((m) =>
+      m.loadMore && !m.loadMore.loading
+        ? { ...m, loadMore: { ...m.loadMore, loading: true } }
+        : m
+    ))
     setNotice('Loading more images…')
     const loadGeneration = chatGeneration.current
     try {
@@ -622,22 +628,25 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         ? (data.media as Array<{ title: string; url: string; source: string; sourceLabel?: string; creator?: string; license?: string; licenseUrl?: string; attribution?: string }>)
         : []
       if (items.length && isCurrentChat(loadGeneration)) {
-        // Append new images as a continuation message
-        const continuationId = `load-more-${Date.now()}`
-        setMessages((current) => [
-          ...current,
-          {
-            id: continuationId,
-            role: 'ASSISTANT',
-            content: items.map((it) => {
-              const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo`
-              const metadata = [it.creator ? `Creator: ${it.creator}` : '', it.license ? `License: ${it.license}` : '', it.attribution].filter(Boolean).join(' · ')
-              return `[![${safeTitle}](<${it.url}>)](<${it.source}>)\n${metadata ? metadata + '\n' : ''}`
-            }).join('\n\n') + '\n\n---\n*Loaded via Load More*',
-            model: null,
-            attachments: [],
-          },
-        ])
+        // Update the existing message with new images and updated loadMore state
+        const newImages = items.map((it) => {
+          const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo`
+          const metadata = [it.creator ? `Creator: ${it.creator}` : '', it.license ? `License: ${it.license}` : '', it.attribution].filter(Boolean).join(' · ')
+          return `[![${safeTitle}](<${it.url}>)](<${it.source}>)\n${metadata ? metadata + '\n' : ''}`
+        }).join('\n\n')
+        setMessages((current) => current.map((m) => {
+          if (!m.loadMore) return m
+          return {
+            ...m,
+            content: m.content + '\n\n---\n' + newImages + '\n\n---\n*Loaded via Load More*',
+            loadMore: {
+              query: m.loadMore.query,
+              offset: data.nextOffset ?? 0,
+              hasMore: data.hasMore ?? false,
+              loading: false
+            }
+          }
+        }))
       }
       setMediaOffset(data.offset ?? 0)
       setMediaNextOffset(data.nextOffset ?? 0)
@@ -645,6 +654,12 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
       setNotice('')
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Failed to load more images')
+      // Reset loading state on error
+      setMessages((current) => current.map((m) =>
+        m.loadMore && m.loadMore.loading
+          ? { ...m, loadMore: { ...m.loadMore, loading: false } }
+          : m
+      ))
     } finally {
       setLoadingMoreMedia(false)
     }
@@ -786,6 +801,8 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
                   modelName={modelName}
                   isComplete={message.isComplete ?? false}
                   googleImageSearch={message.googleImageSearch}
+                  loadMore={message.loadMore}
+                  onLoadMore={loadMoreMedia}
                 />
               </div>
             )
