@@ -97,6 +97,19 @@ model User {
   subscriptions            Subscription[]
   usageRecords             UsageRecord[]
   usageReservations        UsageReservation[]
+  adminPermissionGrant     AdminPermissionGrant?   @relation("AdminGrantUser")
+  grantedAdminPermissions  AdminPermissionGrant[]  @relation("AdminGrantActor")
+  updatedFeatureFlags      FeatureFlag[]           @relation("FeatureFlagUpdater")
+  updatedSystemSettings    SystemSetting[]         @relation("SystemSettingUpdater")
+  notifications            Notification[]          @relation("UserNotifications")
+  createdNotifications     Notification[]          @relation("NotificationCreator")
+  notificationReads        NotificationRead[]
+  creditAdjustments        CreditAdjustment[]      @relation("UserCreditAdjustments")
+  issuedCreditAdjustments  CreditAdjustment[]      @relation("CreditAdjustmentActor")
+  supportTickets           SupportTicket[]         @relation("UserSupportTickets")
+  assignedSupportTickets   SupportTicket[]         @relation("AssignedSupportTickets")
+  supportMessages          SupportTicketMessage[]  @relation("SupportMessageSender")
+  paperclipIntegration  PaperclipIntegration?
 
   @@index([trialStartedAt])
   @@map("users")
@@ -552,6 +565,135 @@ model KnowledgeDocument {
   @@map("knowledge_documents")
 }
 
+model AdminPermissionGrant {
+  id          String   @id @default(cuid())
+  userId      String   @unique @map("user_id")
+  permissions Json     @default("[]")
+  note        String?
+  grantedById String?  @map("granted_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  user        User     @relation("AdminGrantUser", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy   User?    @relation("AdminGrantActor", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@map("admin_permission_grants")
+}
+
+model FeatureFlag {
+  id                String   @id @default(cuid())
+  key               String   @unique
+  name              String
+  description       String?
+  enabled           Boolean  @default(false)
+  rolloutPercentage Int      @default(100) @map("rollout_percentage")
+  allowedRoles      Json     @default("[]") @map("allowed_roles")
+  metadata          Json?
+  updatedById       String?  @map("updated_by_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  updatedBy         User?    @relation("FeatureFlagUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([enabled])
+  @@map("feature_flags")
+}
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  description String?
+  category    String   @default("general")
+  updatedById String?  @map("updated_by_id")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedBy   User?    @relation("SystemSettingUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@map("system_settings")
+}
+
+model Notification {
+  id          String             @id @default(cuid())
+  userId      String?            @map("user_id")
+  title       String
+  body        String
+  category    String             @default("announcement")
+  severity    String             @default("info")
+  isActive    Boolean            @default(true) @map("is_active")
+  expiresAt   DateTime?          @map("expires_at")
+  createdById String?            @map("created_by_id")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+  user        User?              @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User?              @relation("NotificationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reads       NotificationRead[]
+
+  @@index([userId, isActive, createdAt])
+  @@index([isActive, expiresAt, createdAt])
+  @@map("notifications")
+}
+
+model NotificationRead {
+  id             String       @id @default(cuid())
+  notificationId String       @map("notification_id")
+  userId         String       @map("user_id")
+  readAt         DateTime     @default(now()) @map("read_at")
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([userId, readAt])
+  @@map("notification_reads")
+}
+
+model CreditAdjustment {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  deltaUnits  BigInt   @map("delta_units")
+  periodStart DateTime @map("period_start")
+  reason      String
+  actorId     String?  @map("actor_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation("UserCreditAdjustments", fields: [userId], references: [id], onDelete: Cascade)
+  actor       User?    @relation("CreditAdjustmentActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, periodStart])
+  @@index([createdAt])
+  @@map("credit_adjustments")
+}
+
+model SupportTicket {
+  id           String                 @id @default(cuid())
+  userId       String                 @map("user_id")
+  subject      String
+  category     String                 @default("general")
+  priority     String                 @default("normal")
+  status       String                 @default("open")
+  assignedToId String?                @map("assigned_to_id")
+  resolvedAt   DateTime?              @map("resolved_at")
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+  user         User                   @relation("UserSupportTickets", fields: [userId], references: [id], onDelete: Cascade)
+  assignedTo   User?                  @relation("AssignedSupportTickets", fields: [assignedToId], references: [id], onDelete: SetNull)
+  messages     SupportTicketMessage[]
+
+  @@index([userId, status, updatedAt])
+  @@index([status, priority, updatedAt])
+  @@map("support_tickets")
+}
+
+model SupportTicketMessage {
+  id         String        @id @default(cuid())
+  ticketId   String        @map("ticket_id")
+  senderId   String?       @map("sender_id")
+  isInternal Boolean       @default(false) @map("is_internal")
+  body       String
+  createdAt  DateTime      @default(now()) @map("created_at")
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender     User?         @relation("SupportMessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@map("support_ticket_messages")
+}
+
 enum Role {
   USER
   ADMIN
@@ -599,4 +741,35 @@ enum ComparisonResultStatus {
 enum ComparisonResultKind {
   MODEL
   SYNTHESIS
+}
+
+model PaperclipIntegration {
+  id            String   @id @default(cuid())
+  userId        String   @unique @map("user_id")
+  clientId      String   @map("client_id")
+  companyId     String   @map("company_id")
+  companyName   String   @map("company_name")
+  issuePrefix   String   @map("issue_prefix")
+  accessToken   String   @map("access_token") // encrypted
+  refreshToken  String   @map("refresh_token") // encrypted
+  expiresAt     DateTime @map("expires_at")
+  scope         String
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("paperclip_integrations")
+}
+
+model ImageCache {
+  id         String   @id @default(cuid())
+  query      String   @db.VarChar(200)
+  imagesJson Json     // Array of ResearchMedia
+  provider   String   @db.VarChar(50)  // 'google-cse' | 'serpapi' | 'brave' | 'duckduckgo'
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([query])
+  @@index([expiresAt])
+  @@map("image_cache")
 }
