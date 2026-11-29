@@ -1,0 +1,9 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/prefetch-images",
+      "schedule": "0 3 * * *",
+      "timezone": "UTC"
+    }
+  ]
+}
