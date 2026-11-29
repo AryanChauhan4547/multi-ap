@@ -321,22 +321,57 @@ export async function searchResearchMedia(
   const providerLimit = Math.max(2, Math.ceil(limit / 7))
   const offsetPerProvider = offset
 
+  // Detect if query is about a person/celebrity - if so, skip museum/art providers
+  const isPersonQuery = (q: string) => {
+    const lower = q.toLowerCase()
+    // Common patterns for celebrity/person searches
+    const personIndicators = [
+      /\b(actor|actress|celebrity|star|model|singer|musician|artist|influencer)\b/i,
+      /\b(photos?|pictures?|images?|pics?)\s+(of|from)\s+\w+/i,
+      /\b(snapped|spotted|candid|airport|party|event|red carpet)\b/i,
+    ]
+    // Known Indian celebrities (expandable list)
+    const indianCelebs = [
+      'avneet kaur', 'alia bhatt', 'deepika padukone', 'priyanka chopra', 'katrina kaif',
+      'shraddha kapoor', 'kiara advani', 'sara ali khan', 'janhvi kapoor', 'ananya panday',
+      'shah rukh khan', 'salman khan', 'amir khan', 'akshay kumar', 'hrithik roshan',
+      'ranbir kapoor', 'ranveer singh', 'varun dhawan', 'tiger shroff', 'sidharth malhotra',
+      'virat kohli', 'rohit sharma', 'ms dhoni', 'hardik pandya', 'jasprit bumrah'
+    ]
+    if (personIndicators.some(r => r.test(lower))) return true
+    if (indianCelebs.some(name => lower.includes(name))) return true
+    return false
+  }
+
+  const isPersonSearch = queries.some(isPersonQuery)
+
   // Search all providers for each expanded query
   const allResults: ResearchMedia[] = []
   for (const query of queries) {
     const cleanQuery = query.replace(/[^\p{L}\p{N}\p{M}\s-]/gu, ' ').trim().slice(0, 140)
     if (!cleanQuery) continue
 
-    const imageSearches = kind === 'video' ? [] : await Promise.all([
-      searchOpenverse(cleanQuery, signal, providerLimit, offsetPerProvider),
-      searchCommonsMedia(cleanQuery, signal, 'image', providerLimit, offsetPerProvider),
-      searchNasa(cleanQuery, signal, providerLimit, offsetPerProvider),
-      searchMet(cleanQuery, signal, providerLimit, offsetPerProvider),
-      searchArtic(cleanQuery, signal, providerLimit, offsetPerProvider),
-      searchBraveImages(cleanQuery, signal, providerLimit),
-      searchBraveImages(cleanQuery, signal, providerLimit, true),
-      searchGoogleImages(cleanQuery, signal, providerLimit, offsetPerProvider),
-    ])
+    // For person queries, only use providers likely to have relevant images
+    const providersToSearch = isPersonSearch
+      ? [
+          searchOpenverse(cleanQuery, signal, providerLimit, offsetPerProvider),
+          searchCommonsMedia(cleanQuery, signal, 'image', providerLimit, offsetPerProvider),
+          searchBraveImages(cleanQuery, signal, providerLimit),
+          searchBraveImages(cleanQuery, signal, providerLimit, true),
+          searchGoogleImages(cleanQuery, signal, providerLimit, offsetPerProvider),
+        ]
+      : [
+          searchOpenverse(cleanQuery, signal, providerLimit, offsetPerProvider),
+          searchCommonsMedia(cleanQuery, signal, 'image', providerLimit, offsetPerProvider),
+          searchNasa(cleanQuery, signal, providerLimit, offsetPerProvider),
+          searchMet(cleanQuery, signal, providerLimit, offsetPerProvider),
+          searchArtic(cleanQuery, signal, providerLimit, offsetPerProvider),
+          searchBraveImages(cleanQuery, signal, providerLimit),
+          searchBraveImages(cleanQuery, signal, providerLimit, true),
+          searchGoogleImages(cleanQuery, signal, providerLimit, offsetPerProvider),
+        ]
+
+    const imageSearches = kind === 'video' ? [] : await Promise.all(providersToSearch)
     const videoResults = kind === 'image' ? [] : [await searchCommonsMedia(cleanQuery, signal, 'video', providerLimit, offsetPerProvider)]
     allResults.push(...imageSearches.flat(), ...videoResults.flat())
   }
