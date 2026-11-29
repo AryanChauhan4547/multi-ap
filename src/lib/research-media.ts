@@ -88,7 +88,7 @@ function positiveNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 }
 
-async function fetchJson(url: URL | string, signal: AbortSignal, headers?: HeadersInit) {
+export async function fetchJson(url: URL | string, signal: AbortSignal, headers?: HeadersInit) {
   const response = await fetch(url, {
     headers: { accept: 'application/json', ...Object.fromEntries(new Headers(headers).entries()) },
     signal: AbortSignal.any([signal, AbortSignal.timeout(7000)]),
