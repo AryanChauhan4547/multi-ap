@@ -4,13 +4,17 @@ import Link from 'next/link'
 import ConversationLibrary from '@/components/conversation-library'
 import { ChatHeader } from '@/components/chat-header'
 import { ModelSelector, chatModelLabel } from '@/components/model-selector'
+import { ModelEffortSelector } from '@/components/model-effort-selector'
+import { getModelControlCapabilities, type EffortLevel, type SpeedPreference } from '@/lib/model-capabilities'
 import { UserMessage } from '@/components/user-message'
 import { AssistantMessage } from '@/components/assistant-message'
 import { ChatComposer } from '@/components/chat-composer'
+import { OmniLogoMark } from '@/components/omni-logo'
 import { DEFAULT_REPLY_TOKENS, PAUSED_ERROR } from '@/lib/chat-settings'
 import { requiresTrainingConsent } from '@/lib/flagship-models'
 import { AttachmentCards, readAttachmentFiles, type DisplayAttachment } from '@/components/chat-attachments'
 import { attachmentPrompt, MAX_ATTACHMENTS, MAX_IMAGES, MAX_FILE_TEXT, MAX_MESSAGE_CHARS, MAX_COMPOSED_PROMPT_CHARS, supportsChatImages, type ChatAttachment } from '@/lib/chat-attachments'
+import { GoogleImageSearchPanel } from '@/components/GoogleImageSearchPanel'
 import { ClipboardEvent, FormEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 type Model = {
@@ -23,11 +27,45 @@ type Model = {
   provider: { key: string; name: string; costCurrency: string }
 }
 
-type Message = { id: string; storedId?: string; continuationOfId?: string | null; role: 'USER' | 'ASSISTANT'; content: string; attachments?: DisplayAttachment[]; isComplete?: boolean; model?: { id?: string; displayName: string; provider: { name: string } } | null }
+type Message = {
+  id: string;
+  storedId?: string;
+  continuationOfId?: string | null;
+  role: 'USER' | 'ASSISTANT';
+  content: string;
+  attachments?: DisplayAttachment[];
+  isComplete?: boolean;
+  model?: { id?: string; displayName: string; provider: { name: string } } | null
+  // Google Image Search panel
+  googleImageSearch?: { query: string }
+}
 type Recommendation = { modelId: string; model: string; provider: string; currency: string; estimatedCost: string | null; averageLatencyMs: number | null; reason: string }
 
 function newMessageId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+function getMediaSearchQuery(text: string) {
+  const normalizedText = text.replace(/\bbikni\b/gi, 'bikini')
+  const swimwearRequest = /\b(bikini|bikinis|swimwear|swimsuit|swimsuits|beachwear)\b/i.test(normalizedText)
+  const subjectMatches = Array.from(normalizedText.matchAll(/\b(?:images?|photos?|pictures?|videos?|clips?)\s+(?:of|for)\s*:?\s*(.+?)(?=$|[.!?\n])/gi))
+  const subjectMatch = subjectMatches[subjectMatches.length - 1]
+  if (subjectMatch) {
+    const subject = subjectMatch[1].replace(/[\[\]]/g, '').trim()
+    if (/^(?:person'?s?\s+name|name)$/i.test(subject)) return { query: '', needsName: true }
+    if (subject) {
+      const suffix = swimwearRequest ? ' bikini swimwear beach fashion photo' : ''
+      return { query: `${subject}${suffix}`.trim(), needsName: false }
+    }
+  }
+
+  const query = normalizedText
+    .replace(/^(?:please\s+)?(?:can you\s+)?(?:search|find|show|get|browse|look\s+up)\s+(?:me\s+)?(?:reference\s+)?(?:google\s+)?(?:images?|photos?|pictures?|videos?|clips?)\s*(?:of|for)?\s*:?\s*/i, '')
+    .replace(/\b(?:publicly available|non-explicit|actual photos|original source links|directly inside this chat|image results|video results)\b/gi, ' ')
+    .replace(/\bbikni\b/gi, 'bikini')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return { query: query || text.trim(), needsName: false }
 }
 
 export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; agentId?: string }) {
@@ -54,6 +92,12 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const abortRef = useRef<AbortController | null>(null)
+  // Media search pagination state
+  const [mediaOffset, setMediaOffset] = useState(0)
+  const [mediaHasMore, setMediaHasMore] = useState(false)
+  const [mediaNextOffset, setMediaNextOffset] = useState(0)
+  const [mediaQuery, setMediaQuery] = useState('')
+  const [loadingMoreMedia, setLoadingMoreMedia] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pendingScrollHeight = useRef<number | null>(null)
   const historyLoadGeneration = useRef(0)
@@ -62,6 +106,38 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
   const imageEnabled = supportsChatImages(models.find((model) => model.id === modelId)?.provider.key ?? '')
   const videoModel = models.find((model) => supportsChatImages(model.provider.key))
   const selectedModel = models.find((model) => model.id === modelId)
+  const [effortByModel, setEffortByModel] = useState<Record<string, { effort: EffortLevel; speed: SpeedPreference }>>({})
+  const [searchMode, setSearchMode] = useState<'auto' | 'live' | 'off'>('auto')
+  const modelCaps = getModelControlCapabilities(selectedModel?.provider.key, selectedModel?.providerModelId)
+
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(() => {
+      if (!active) return
+      try {
+        const editedUrl = sessionStorage.getItem('omni_editor_to_chat_image')
+        if (editedUrl && editedUrl.startsWith('data:image/')) {
+          sessionStorage.removeItem('omni_editor_to_chat_image')
+          const match = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(editedUrl)
+          if (match) {
+            setAttachments((cur) => [
+              ...cur,
+              {
+                kind: 'image',
+                name: 'edited-studio-image.png',
+                mimeType: match[1] as 'image/png' | 'image/jpeg' | 'image/webp',
+                data: match[2],
+              },
+            ])
+          }
+        }
+      } catch {}
+    })
+    return () => { active = false }
+  }, [])
+  const savedEffort = modelId ? effortByModel[modelId] : undefined
+  const effortLevel = savedEffort?.effort ?? modelCaps.defaultEffort
+  const speedPreference = savedEffort?.speed ?? modelCaps.defaultSpeed
   const selectedNeedsConsent = requiresTrainingConsent(selectedModel?.provider.key ?? '', selectedModel?.providerModelId ?? '')
   function automaticReplyBudget(text: string, files: ChatAttachment[]) {
     if (files.length || text.length > 2_000) return 8192
@@ -117,7 +193,7 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         if (!active) return
         const list = result.models ?? []
         setModels(list)
-        setModelId((current) => current && list.some((model: Model) => model.id === current) ? current : list.find((model: Model) => model.provider.key === 'ollama' && model.providerModelId === 'gemma4:12b')?.id ?? list[0]?.id ?? '')
+        setModelId((current) => current && list.some((model: Model) => model.id === current) ? current : list.find((model: Model) => model.provider.key === 'ollama' && model.providerModelId === 'qwen3.5:4b')?.id ?? list[0]?.id ?? '')
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : 'Models could not be loaded.')
       } finally {
@@ -252,12 +328,202 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
     const abort = new AbortController()
     abortRef.current = abort
     let accepted = false
+
+    const isImageGenIntent = /^(generate|create|draw)\s+(an?\s+)?(image|picture|photo)\b|^generate image:|^\/image\b/i.test(text) && !sentAttachments.length
+
+    // Detect Google Image Search intent (explicit "google images" or "google image search")
+    const googleImageSearchIntent = /\b(?:google\s+images?|google\s+image\s+search)\b/i.test(text) && !sentAttachments.length
+    const googleImageSearchQuery = googleImageSearchIntent
+      ? text.replace(/^(?:please\s+)?(?:can you\s+)?(?:search|find|show|get|browse|look\s+up)\s+(?:me\s+)?(?:google\s+)?(?:images?|image\s+search)\s*(?:of|for)?\s*:?\s*/i, '')
+          .replace(/\b(?:publicly available|non-explicit|actual photos|original source links|directly inside this chat|image results)\b/gi, ' ')
+          .replace(/\bbikni\b/gi, 'bikini')
+          .replace(/\s+/g, ' ')
+          .trim()
+      : ''
+
+    const mediaSearchPrompt = /\b(?:images?|photos?|pictures?|videos?|clips?)\b/i.test(text)
+    const mediaSearchVerb = /\b(?:search|find|show|get|browse|look\s+up|pull\s+up)\b/i.test(text)
+    const imageSearchIntent = mediaSearchPrompt && /\b(?:images?|photos?|pictures?)\b/i.test(text)
+      && (mediaSearchVerb || /\b(?:images?|photos?|pictures?)\s+(?:of|for)\b/i.test(text))
+    const videoSearchIntent = mediaSearchPrompt && /\b(?:videos?|clips?)\b/i.test(text)
+      && (mediaSearchVerb || /\b(?:videos?|clips?)\s+(?:of|for)\b/i.test(text))
+    const mediaSearchKind = imageSearchIntent ? 'image' : videoSearchIntent ? 'video' : null
+    const isMediaSearchIntent = Boolean(mediaSearchKind) && !sentAttachments.length
+
+    if (isImageGenIntent) {
+      accepted = true
+      try {
+        setNotice('Generating image…')
+        const cleanPrompt = text.replace(/^(generate image:|\/image)\s*/i, '').trim()
+        const modelsRes = await fetch('/api/models?type=image', { cache: 'no-store', signal: abort.signal })
+        const modelsData = await modelsRes.json().catch(() => ({}))
+        const imgModels = (modelsData.models ?? []).filter((m: { capabilities?: Record<string, unknown> }) => m.capabilities?.imageGeneration === true)
+        if (!imgModels.length) {
+          throw new Error('No operational image generation model is currently configured. Enable Z-Image Turbo or another image model in Admin → Providers & Models.')
+        }
+        const genRes = await fetch('/api/image/generate', {
+          method: 'POST',
+          signal: abort.signal,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ prompt: cleanPrompt, modelId: imgModels[0].id, size: '1024x1024', n: 1 }),
+        })
+        if (!genRes.ok) {
+          const errBody = await genRes.json().catch(() => ({}))
+          throw new Error(errBody.error || 'Image generation failed.')
+        }
+        const reader = genRes.body?.getReader()
+        if (!reader) throw new Error('Image stream unavailable.')
+        const decoder = new TextDecoder()
+        let buf = ''
+        let generatedUrl = ''
+        let modelLabel = imgModels[0].displayName || 'Image Model'
+        while (true) {
+          const { value, done } = await reader.read()
+          if (done) break
+          buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
+          let b = buf.indexOf('\n\n')
+          while (b >= 0) {
+            const frame = buf.slice(0, b)
+            buf = buf.slice(b + 2)
+            const dataLine = frame.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n')
+            if (dataLine) {
+              const ev = JSON.parse(dataLine)
+              if (ev.type === 'complete' && Array.isArray(ev.images) && ev.images[0]?.url) {
+                generatedUrl = ev.images[0].url
+                if (ev.modelName) modelLabel = ev.modelName
+              } else if (ev.type === 'error') {
+                throw new Error(ev.error || 'Image generation failed.')
+              }
+            }
+            b = buf.indexOf('\n\n')
+          }
+        }
+        if (!generatedUrl) throw new Error('Image generation completed without an image URL.')
+        const replyMd = `Generated with **${modelLabel}**:\n\n![${cleanPrompt.slice(0, 80)}](${generatedUrl})\n\nYou can download this image above or open it in [Image Studio](/workspace/image).`
+        if (isCurrentChat(generation)) {
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: replyMd, isComplete: true } : m)))
+          setNotice('')
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Image generation failed.'
+        if (isCurrentChat(generation)) {
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: `Could not generate image: ${msg}`, isComplete: true } : m)))
+          setNotice('')
+        }
+      } finally {
+        if (sendId === sendGeneration.current) {
+          setBusy(false)
+          if (abortRef.current) abortRef.current = null
+        }
+      }
+      return
+    }
+
+    if (googleImageSearchIntent && googleImageSearchQuery) {
+      accepted = true
+      try {
+        setNotice('Searching Google Images…')
+        // Store the Google image search in the message metadata
+        const searchQuery = googleImageSearchQuery
+        if (isCurrentChat(generation)) {
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, googleImageSearch: { query: searchQuery } } : m)))
+          setNotice('')
+        }
+        // Execute search - but we render the panel below in the message content
+        // Don't navigate away - use the embedded panel
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Google Image Search failed.'
+        if (isCurrentChat(generation)) {
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: `${msg}`, isComplete: true } : m)))
+          setNotice('')
+        }
+      } finally {
+        if (sendId === sendGeneration.current) {
+          setBusy(false)
+          if (abortRef.current) abortRef.current = null
+        }
+      }
+      return
+    }
+
+    if (isMediaSearchIntent && mediaSearchKind) {
+      accepted = true
+      try {
+        setNotice(mediaSearchKind === 'image' ? 'Searching source-attributed images…' : 'Searching source-attributed videos…')
+        const { query, needsName } = getMediaSearchQuery(text)
+        if (needsName) {
+          if (isCurrentChat(generation)) {
+            setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: 'Replace [Person\'s Name] with the person\'s name, then search again.', isComplete: true } : m)))
+            setNotice('')
+          }
+          return
+        }
+        // Increase default limit from 8 to 20 and capture pagination
+        const res = await fetch(
+          `/api/research/media?q=${encodeURIComponent(query)}&kind=${mediaSearchKind}&limit=20&offset=0`,
+          { signal: abort.signal }
+        )
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          const errorText = typeof data.error === 'string' ? data.error : 'Image search is unavailable right now.'
+          if (isCurrentChat(generation)) {
+            setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: errorText, isComplete: true } : m)))
+            setNotice('')
+          }
+          return
+        }
+        // Capture pagination state
+        const items = Array.isArray(data.media) ? (data.media as Array<{ title: string; url: string; source: string; sourceLabel?: string; posterUrl?: string; creator?: string; license?: string; licenseUrl?: string; attribution?: string }>) : []
+        setMediaOffset(data.offset ?? 0)
+        setMediaNextOffset(data.nextOffset ?? 0)
+        setMediaHasMore(data.hasMore ?? false)
+        setMediaQuery(query)
+        // Build media display
+        const replyMd = items.length
+          ? `Here are **${items.length}** ${mediaSearchKind === 'image' ? 'pictures' : 'video previews'} for **${query}**:\n\n` +
+            items.map((it, index) => {
+              const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo ${index + 1}`
+              const sourceLabel = it.sourceLabel ? `\n${it.sourceLabel}` : ''
+              if (mediaSearchKind === 'video') {
+                return `${it.posterUrl ? `![${safeTitle}](<${it.posterUrl}>)\n` : ''}**${safeTitle}**${sourceLabel}`
+              }
+              const metadata = [it.creator ? `Creator: ${it.creator}` : '', it.license ? `License: ${it.license}${it.licenseUrl ? ` ([details](<${it.licenseUrl}>))` : ''}` : '', it.attribution].filter(Boolean).join(' · ')
+              return `[![${safeTitle}](<${it.url}>)](<${it.source}>)\n[${it.sourceLabel ?? 'Original source'}](<${it.source}>)${metadata ? `\n${metadata}` : ''}`
+            }).join('\n\n')
+          : `No ${mediaSearchKind} previews were returned by the free image providers for **${query}**.`
+        // Add "Load More" button if there are more results
+        const loadMoreButton = data.hasMore
+          ? `\n\n<button className="omni-btn-secondary" onClick={loadMoreMedia} disabled={loadingMoreMedia} data-offset="${data.nextOffset ?? 0}">
+               ${loadingMoreMedia ? 'Loading…' : 'Load More Images'}
+             </button>`
+          : ''
+        const replyMdWithLoadMore = replyMd + loadMoreButton
+        // No external links - images render inline only
+        if (isCurrentChat(generation)) {
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: replyMdWithLoadMore, isComplete: true } : m)))
+          setNotice('')
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : `${mediaSearchKind === 'image' ? 'Image' : 'Video'} search failed.`
+        if (isCurrentChat(generation)) {
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: `${mediaSearchKind === 'image' ? 'Image' : 'Video'} search failed: ${msg}`, isComplete: true } : m)))
+          setNotice('')
+        }
+      } finally {
+        if (sendId === sendGeneration.current) {
+          setBusy(false)
+          if (abortRef.current) abortRef.current = null
+        }
+      }
+      return
+    }
+
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         signal: abort.signal,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ agentId, requestId, modelId: chosenModelId, conversationId: conversationId || undefined, message: text, attachments: sentAttachments, maxOutputTokens: Math.min(automaticReplyBudget(text, sentAttachments), chosen?.maxOutputTokens ?? Infinity, Math.max(1, Math.floor((chosen?.contextWindow ?? 32768) / 2))), allowProviderDataUse: trainingConsent }),
+        body: JSON.stringify({ agentId, requestId, modelId: chosenModelId, conversationId: conversationId || undefined, message: text, attachments: sentAttachments, maxOutputTokens: Math.min(automaticReplyBudget(text, sentAttachments), chosen?.maxOutputTokens ?? Infinity, Math.max(1, Math.floor((chosen?.contextWindow ?? 32768) / 2))), effortLevel, speedPreference, searchMode, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, allowProviderDataUse: trainingConsent }),
       })
       if (!response.ok) {
         const result = await response.json().catch(() => ({}))
@@ -300,9 +566,15 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
               if (Number.isInteger(item.contextMessagesDropped) && item.contextMessagesDropped > 0) {
                 setNotice(`${item.contextMessagesDropped} older message${item.contextMessagesDropped === 1 ? ' was' : 's were'} omitted to fit this model's context window.`)
               }
+            } else if (item.type === 'status' && isCurrentChat(generation)) {
+              if (item.phase === 'loading_model') setNotice('Loading model…')
+              else if (item.phase === 'generating') setNotice('')
             } else if (item.type === 'delta') {
               assistantText += item.text
-              if (isCurrentChat(generation)) setMessages((current) => current.map((message) => message.id === assistantMessageId ? { ...message, content: assistantText } : message))
+              if (isCurrentChat(generation)) {
+                setNotice('')
+                setMessages((current) => current.map((message) => message.id === assistantMessageId ? { ...message, content: assistantText } : message))
+              }
             } else if (item.type === 'done') {
               if (isCurrentChat(generation)) {
                 setMessages((current) => current.map((message) => message.id === assistantMessageId ? { ...message, storedId: item.assistantMessageId, isComplete: true } : message))
@@ -331,6 +603,50 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         setBusy(false)
         if (abortRef.current) abortRef.current = null
       }
+    }
+  }
+
+  async function loadMoreMedia() {
+    if (!mediaHasMore || loadingMoreMedia || !mediaQuery) return
+    setLoadingMoreMedia(true)
+    setNotice('Loading more images…')
+    const loadGeneration = chatGeneration.current
+    try {
+      const res = await fetch(
+        `/api/research/media?q=${encodeURIComponent(mediaQuery)}&kind=image&limit=16&offset=${mediaNextOffset}`,
+        { signal: abortRef.current?.signal }
+      )
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Failed to load more')
+      const items = Array.isArray(data.media)
+        ? (data.media as Array<{ title: string; url: string; source: string; sourceLabel?: string; creator?: string; license?: string; licenseUrl?: string; attribution?: string }>)
+        : []
+      if (items.length && isCurrentChat(loadGeneration)) {
+        // Append new images as a continuation message
+        const continuationId = `load-more-${Date.now()}`
+        setMessages((current) => [
+          ...current,
+          {
+            id: continuationId,
+            role: 'ASSISTANT',
+            content: items.map((it) => {
+              const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo`
+              const metadata = [it.creator ? `Creator: ${it.creator}` : '', it.license ? `License: ${it.license}` : '', it.attribution].filter(Boolean).join(' · ')
+              return `[![${safeTitle}](<${it.url}>)](<${it.source}>)\n${metadata ? metadata + '\n' : ''}`
+            }).join('\n\n') + '\n\n---\n*Loaded via Load More*',
+            model: null,
+            attachments: [],
+          },
+        ])
+      }
+      setMediaOffset(data.offset ?? 0)
+      setMediaNextOffset(data.nextOffset ?? 0)
+      setMediaHasMore(data.hasMore ?? false)
+      setNotice('')
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Failed to load more images')
+    } finally {
+      setLoadingMoreMedia(false)
     }
   }
 
@@ -376,42 +692,87 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
   }
 
   return (
-    <div className="chat-workspace flex min-h-screen flex-col bg-background text-foreground">
+    <div className="chat-workspace omni-shell flex h-dvh flex-col">
       <ChatHeader onNewChat={startNew} title={conversationId ? 'Conversation' : 'New chat'} />
 
       <ConversationLibrary activeId={conversationId} busy={busy || recommending} onDelete={(id) => { if (id === conversationId) startNew() }} />
 
       {autoMode && recommendation && (
-        <section className="border-b border-border bg-indigo-50/70 px-4 py-4 dark:bg-indigo-950/20 sm:px-7">
+        <section className="border-b border-[var(--omni-border)] bg-[var(--omni-accent-soft)] px-4 py-4 sm:px-7">
           <div className="mx-auto max-w-3xl">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Recommendation · {routingProfile.toLowerCase()}</p>
-            <h2 className="mt-1 font-semibold">{recommendation.provider} · {recommendation.model}</h2>
-            <p className="mt-1 text-sm leading-6 text-text-secondary">{recommendation.reason}</p>
-            <p className="mt-1 text-xs text-text-secondary">Estimated cost: {recommendation.estimatedCost === null ? 'unknown' : `${recommendation.estimatedCost} ${recommendation.currency}`}; latency: {recommendation.averageLatencyMs === null ? 'not available' : `${Math.round(recommendation.averageLatencyMs)} ms`}.</p>
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--omni-accent)]">
+              Auto Route · {routingProfile.toLowerCase()}
+            </p>
+            <h2 className="mt-1 text-sm font-semibold text-[var(--omni-text)]">{recommendation.provider} · {recommendation.model}</h2>
+            <p className="mt-1 text-xs leading-5 text-[var(--omni-text-muted)]">{recommendation.reason}</p>
+            <p className="mt-1 font-mono text-[11px] text-[var(--omni-text-subtle)]">
+              Est. cost: {recommendation.estimatedCost === null ? 'unknown' : `${recommendation.estimatedCost} ${recommendation.currency}`} · Latency: {recommendation.averageLatencyMs === null ? 'n/a' : `${Math.round(recommendation.averageLatencyMs)} ms`}
+            </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" disabled={busy || recommending} onClick={() => void send(undefined, recommendation.modelId)} className="btn-primary">Use this model and send</button>
-              {alternatives.map((item) => <button key={item.modelId} type="button" onClick={() => { setRecommendation(item); setNotice('') }} className="btn-outline">Choose {item.model}</button>)}
+              <button type="button" disabled={busy || recommending} onClick={() => void send(undefined, recommendation.modelId)} className="omni-btn-primary h-8 px-3.5 text-xs">Use this model and send</button>
+              {alternatives.map((item) => <button key={item.modelId} type="button" onClick={() => { setRecommendation(item); setNotice('') }} className="omni-btn-secondary h-8 px-3 text-xs">Choose {item.model}</button>)}
             </div>
           </div>
         </section>
       )}
 
       <main ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-7">
-        <div className="mx-auto flex max-w-3xl flex-col gap-5">
-          {loading && <p className="text-sm text-text-secondary">Loading your workspace…</p>}
-          {hasOlderMessages && <button type="button" className="btn-outline self-center" onClick={loadEarlierMessages} disabled={loadingOlderMessages}>{loadingOlderMessages ? 'Loading earlier messages…' : 'Load earlier messages'}</button>}
+        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+          {loading && (
+            <div className="flex items-center justify-center py-12">
+              <p className="inline-flex items-center gap-2 text-sm text-[var(--omni-text-muted)]">
+                <span className="omni-pulse-dot h-2 w-2 rounded-full bg-[var(--omni-accent)]" />
+                Loading workspace…
+              </p>
+            </div>
+          )}
+          {hasOlderMessages && (
+            <button type="button" className="omni-btn-secondary self-center h-8 px-3.5 text-xs" onClick={loadEarlierMessages} disabled={loadingOlderMessages}>
+              {loadingOlderMessages ? 'Loading earlier messages…' : 'Load earlier messages'}
+            </button>
+          )}
           {!loading && canChat && models.length === 0 && (
-            <section className="rounded-2xl border border-border bg-sidebar p-6">
-              <h2 className="text-lg font-semibold">No operational models are available</h2>
-              <p className="mt-2 text-sm leading-6 text-text-secondary">A model appears here only after an administrator runs a real provider generation test and enables it for your plan.</p>
-              <Link href="/admin" className="btn-outline mt-5">Open provider setup</Link>
+            <section className="omni-card p-6">
+              <h2 className="text-base font-semibold text-[var(--omni-text)]">No operational models are available</h2>
+              <p className="mt-2 text-sm leading-6 text-[var(--omni-text-muted)]">A model appears here only after an administrator runs a real provider generation test and enables it for your plan.</p>
+              <Link href="/admin" className="omni-btn-secondary mt-5 h-9 px-4 text-xs">Open provider setup</Link>
             </section>
           )}
-          {!loading && !canChat && <Link href="/billing" className="btn-primary self-start">View plans</Link>}
-          {messages.length === 0 && models.length > 0 && (
-            <div className="py-16 text-center">
-              <p className="text-2xl font-semibold tracking-[-0.03em]">What would you like to work on?</p>
-              <p className="mt-2 text-sm text-text-secondary">Your prompts and model responses are stored in your account.</p>
+          {!loading && !canChat && <Link href="/billing" className="omni-btn-primary self-start">View plans</Link>}
+          {!loading && messages.length === 0 && models.length > 0 && (
+            <div className="omni-animate-in py-10 sm:py-16">
+              <div className="mx-auto max-w-lg text-center">
+                <OmniLogoMark size="lg" />
+                <h2 className="mt-6 text-2xl font-semibold tracking-[-0.03em] text-[var(--omni-text)] sm:text-3xl">
+                  What would you like to work on?
+                </h2>
+                <p className="mt-2.5 text-sm leading-6 text-[var(--omni-text-muted)]">
+                  Switch between flagship models or enable Auto Route. Your threads stay private and organized.
+                </p>
+              </div>
+
+              <div className="mt-8 grid gap-2 sm:grid-cols-2">
+                {[
+                  { title: 'Architect a feature', hint: 'Design an API schema and database migration plan for…' },
+                  { title: 'Debug & refactor code', hint: 'Review this TypeScript function for edge cases and performance:' },
+                  { title: 'Synthesize research', hint: 'Compare the trade-offs, latency, and cost of…' },
+                  { title: 'Draft clear copy', hint: 'Write concise release notes and user-facing docs for…' },
+                ].map((item) => (
+                  <button
+                    key={item.title}
+                    type="button"
+                    onClick={() => setPrompt(item.hint)}
+                    className="omni-card omni-card-interactive group p-3.5 text-left"
+                  >
+                    <p className="text-xs font-semibold text-[var(--omni-text)] transition-colors group-hover:text-[var(--omni-accent)]">
+                      {item.title}
+                    </p>
+                    <p className="mt-1 line-clamp-1 text-xs text-[var(--omni-text-subtle)]">
+                      {item.hint}
+                    </p>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {messages.map((message) => {
@@ -424,30 +785,78 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
                   content={message.content || (busy ? 'Thinking…' : '')}
                   modelName={modelName}
                   isComplete={message.isComplete ?? false}
+                  googleImageSearch={message.googleImageSearch}
                 />
               </div>
             )
           })}
-          {notice && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">{notice}</p>}
+          {notice && (
+            <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-5 text-amber-900 dark:text-amber-200">
+              {notice}
+            </p>
+          )}
         </div>
       </main>
 
-      <footer className="bg-background px-3 pb-4 pt-2 sm:px-7">
+      <footer className="bg-gradient-to-t from-[var(--omni-canvas)] via-[var(--omni-canvas)] to-transparent px-3 pb-4 pt-2 sm:px-7">
         <ChatComposer
           modelControls={canChat ? (
-            <ModelSelector
-              models={models}
-              modelId={modelId}
-              setModelId={setModelId}
-              autoMode={autoMode}
-              setAutoMode={(val) => { setAutoMode(val); setRecommendation(null); setNotice('') }}
-              selectedNeedsConsent={selectedNeedsConsent}
-              trainingConsent={trainingConsent}
-              setTrainingConsent={setTrainingConsent}
-              busy={busy}
-              recommending={recommending}
-              hasMedia={attachments.some((item) => item.kind !== 'text')}
-            />
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={busy || recommending}
+                onClick={() => setSearchMode((m) => (m === 'auto' ? 'live' : m === 'live' ? 'off' : 'auto'))}
+                title="Cycle web search mode: Auto (when needed), Live (always search), or Off"
+                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                  searchMode === 'live'
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500'
+                    : searchMode === 'off'
+                      ? 'border-[var(--omni-border)] bg-[var(--omni-surface-2)] text-[var(--omni-text-subtle)]'
+                      : 'border-[var(--omni-border)] bg-[var(--omni-surface-2)] text-[var(--omni-text-muted)] hover:text-[var(--omni-text)]'
+                }`}
+              >
+                <span>Web: {searchMode === 'auto' ? 'Auto' : searchMode === 'live' ? 'Live' : 'Off'}</span>
+              </button>
+              <ModelEffortSelector
+                modelName={selectedModel?.displayName}
+                capabilities={modelCaps}
+                effort={effortLevel}
+                speed={speedPreference}
+                onEffortChange={(next) => {
+                  if (!modelId) return
+                  setEffortByModel((cur) => ({ ...cur, [modelId]: { effort: next, speed: speedPreference } }))
+                  try { localStorage.setItem(`omni_effort_${modelId}`, JSON.stringify({ effort: next, speed: speedPreference })) } catch {}
+                }}
+                onSpeedChange={(next) => {
+                  if (!modelId) return
+                  setEffortByModel((cur) => ({ ...cur, [modelId]: { effort: effortLevel, speed: next } }))
+                  try { localStorage.setItem(`omni_effort_${modelId}`, JSON.stringify({ effort: effortLevel, speed: next })) } catch {}
+                }}
+                onReset={() => {
+                  if (!modelId) return
+                  setEffortByModel((cur) => {
+                    const next = { ...cur }
+                    delete next[modelId]
+                    return next
+                  })
+                  try { localStorage.removeItem(`omni_effort_${modelId}`) } catch {}
+                }}
+                disabled={busy || recommending}
+              />
+              <ModelSelector
+                models={models}
+                modelId={modelId}
+                setModelId={setModelId}
+                autoMode={autoMode}
+                setAutoMode={(val) => { setAutoMode(val); setRecommendation(null); setNotice('') }}
+                selectedNeedsConsent={selectedNeedsConsent}
+                trainingConsent={trainingConsent}
+                setTrainingConsent={setTrainingConsent}
+                busy={busy}
+                recommending={recommending}
+                hasMedia={attachments.some((item) => item.kind !== 'text')}
+              />
+            </div>
           ) : null}
           readingFiles={readingFiles}
           prompt={prompt}
