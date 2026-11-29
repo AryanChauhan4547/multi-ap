@@ -91,7 +91,16 @@ export default function ChatMarkdown({ content, isStreaming = false }: { content
               } else {
                 try {
                   const url = new URL(src)
-                  if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
+                  const hostname = url.hostname.toLowerCase()
+                  // Block private/local IPs to prevent SSRF
+                  const blocked = [
+                    /^127\./, /^::1$/, /^localhost$/i,
+                    /^10\./, /^172\.(1[6-9]|2[0-9]|3[0-1])\./, /^192\.168\./,
+                    /^169\.254\./, /^0\.0\.0\.0$/
+                  ]
+                  const isBlocked = blocked.some(r => r.test(hostname))
+                  // Only allow HTTPS for external images
+                  if (!isBlocked && url.protocol === 'https:' && !url.username && !url.password) {
                     safeSrc = src
                   }
                 } catch {}
