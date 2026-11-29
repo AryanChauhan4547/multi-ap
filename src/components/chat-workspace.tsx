@@ -480,19 +480,13 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         setMediaNextOffset(data.nextOffset ?? 0)
         setMediaHasMore(data.hasMore ?? false)
         setMediaQuery(query)
-        // Build media display
+        // Build media display - ONLY images, no text/metadata
         const replyMd = items.length
-          ? `Here are **${items.length}** ${mediaSearchKind === 'image' ? 'pictures' : 'video previews'} for **${query}**:\n\n` +
-            items.map((it, index) => {
-              const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo ${index + 1}`
-              const sourceLabel = it.sourceLabel ? `\n${it.sourceLabel}` : ''
-              if (mediaSearchKind === 'video') {
-                return `${it.posterUrl ? `![${safeTitle}](<${it.posterUrl}>)\n` : ''}**${safeTitle}**${sourceLabel}`
-              }
-              const metadata = [it.creator ? `Creator: ${it.creator}` : '', it.license ? `License: ${it.license}${it.licenseUrl ? ` ([details](<${it.licenseUrl}>))` : ''}` : '', it.attribution].filter(Boolean).join(' · ')
-              return `[![${safeTitle}](<${it.url}>)](<${it.source}>)\n[${it.sourceLabel ?? 'Original source'}](<${it.source}>)${metadata ? `\n${metadata}` : ''}`
+          ? items.map((it) => {
+              const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo`
+              return `![${safeTitle}](${it.url})`
             }).join('\n\n')
-          : `No ${mediaSearchKind} previews were returned by the free image providers for **${query}**.`
+          : `No ${mediaSearchKind === 'image' ? 'pictures' : 'video previews'} found.`
         // No external links - images render inline only
         if (isCurrentChat(generation)) {
           setMessages((current) => current.map((m) => (m.id === assistantMessageId ? {
@@ -631,14 +625,13 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         // Update the existing message with new images and updated loadMore state
         const newImages = items.map((it) => {
           const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo`
-          const metadata = [it.creator ? `Creator: ${it.creator}` : '', it.license ? `License: ${it.license}` : '', it.attribution].filter(Boolean).join(' · ')
-          return `[![${safeTitle}](<${it.url}>)](<${it.source}>)\n${metadata ? metadata + '\n' : ''}`
+          return `![${safeTitle}](${it.url})`
         }).join('\n\n')
         setMessages((current) => current.map((m) => {
           if (!m.loadMore) return m
           return {
             ...m,
-            content: m.content + '\n\n---\n' + newImages + '\n\n---\n*Loaded via Load More*',
+            content: m.content + '\n\n' + newImages,
             loadMore: {
               query: m.loadMore.query,
               offset: data.nextOffset ?? 0,
