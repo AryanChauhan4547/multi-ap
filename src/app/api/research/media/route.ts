@@ -36,7 +36,7 @@ export async function GET(request: Request) {
     : undefined
 
   if (!q) return NextResponse.json({ error: 'Query is required.' }, { status: 400 })
-  const media = await searchResearchMedia(q, request.signal, { kind, limit, offset, expandedQueries })
+  const media = await searchResearchMedia(q, request.signal, { kind, limit, offset, expandedQueries, useCache: offset === 0 })
   const providerPageSize = Math.max(2, Math.ceil(limit / 7))
   return NextResponse.json({
     media,

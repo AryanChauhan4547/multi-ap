@@ -294,25 +294,12 @@ async function searchBraveImages(query: string, signal: AbortSignal, limit: numb
   } catch { return [] }
 }
 
-async function searchGoogleImages(query: string, signal: AbortSignal, limit: number, offset: number): Promise<ResearchMedia[]> {
-  const key = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY
-  const cx = process.env.GOOGLE_CSE_CX
-  if (!key || !cx) return []
-  try {
-    const params = new URLSearchParams({ key, cx, q: query, searchType: 'image', safe: 'active', num: String(Math.min(10, limit)), start: String(Math.min(91, offset + 1)) })
-    const data = await fetchJson(`https://www.googleapis.com/customsearch/v1?${params}`, signal)
-    return (data.items ?? []).flatMap((item: any) => {
-      const thumbnail = item.image?.thumbnailLink
-      if (!safeWebUrl(thumbnail) || !safeWebUrl(item.link)) return []
-      return [{ id: `google:${item.link}`, kind: 'image' as const, title: cleanText(item.title) ?? 'Google image', url: thumbnail, fullUrl: item.link, source: safeWebUrl(item.image?.contextLink) ? item.image.contextLink : item.link, sourceLabel: 'Google Images', provider: 'Google Images' as const }]
-    })
-  } catch { return [] }
-}
+import { searchGoogleImagesUnlimited } from './google-images-pipeline.ts'
 
 export async function searchResearchMedia(
   topic: string,
   signal: AbortSignal,
-  options: { kind?: 'image' | 'video' | 'all'; limit?: number; offset?: number; expandedQueries?: string[] } = {},
+  options: { kind?: 'image' | 'video' | 'all'; limit?: number; offset?: number; expandedQueries?: string[]; useCache?: boolean } = {},
 ): Promise<ResearchMedia[]> {
   const queries = options.expandedQueries ?? expandQuery(topic)
   const limit = Math.min(20, Math.max(1, options.limit ?? 16))
@@ -320,6 +307,7 @@ export async function searchResearchMedia(
   const kind = options.kind ?? 'all'
   const providerLimit = Math.max(2, Math.ceil(limit / 7))
   const offsetPerProvider = offset
+  const useCache = options.useCache ?? true
 
   // Detect if query is about a person/celebrity - if so, skip museum/art providers
   const isPersonQuery = (q: string) => {
@@ -358,7 +346,7 @@ export async function searchResearchMedia(
           searchCommonsMedia(cleanQuery, signal, 'image', providerLimit, offsetPerProvider),
           searchBraveImages(cleanQuery, signal, providerLimit),
           searchBraveImages(cleanQuery, signal, providerLimit, true),
-          searchGoogleImages(cleanQuery, signal, providerLimit, offsetPerProvider),
+          searchGoogleImagesUnlimited(cleanQuery, signal, { limit: providerLimit, offset: offsetPerProvider, useCache }),
         ]
       : [
           searchOpenverse(cleanQuery, signal, providerLimit, offsetPerProvider),
@@ -368,7 +356,7 @@ export async function searchResearchMedia(
           searchArtic(cleanQuery, signal, providerLimit, offsetPerProvider),
           searchBraveImages(cleanQuery, signal, providerLimit),
           searchBraveImages(cleanQuery, signal, providerLimit, true),
-          searchGoogleImages(cleanQuery, signal, providerLimit, offsetPerProvider),
+          searchGoogleImagesUnlimited(cleanQuery, signal, { limit: providerLimit, offset: offsetPerProvider, useCache }),
         ]
 
     const imageSearches = kind === 'video' ? [] : await Promise.all(providersToSearch)
