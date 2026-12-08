@@ -1,0 +1,218 @@
+.studio {
+  min-height: 100%;
+  color: var(--omni-text);
+}
+
+:global(.dark) .studio {
+  --omni-surface: #19191b;
+  --omni-surface-2: #242427;
+  --omni-border: #343438;
+  --omni-canvas: #111112;
+  --omni-section-card-bg: #19191b;
+}
+
+.frame {
+  max-width: 1640px;
+  margin-inline: auto;
+  padding: 14px 20px 28px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 356px minmax(0, 1fr) 304px;
+  align-items: start;
+  gap: 16px;
+  transition: grid-template-columns 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workspaceNoLeft {
+  grid-template-columns: minmax(0, 1fr) 304px;
+}
+
+.workspaceNoRight {
+  grid-template-columns: 356px minmax(0, 1fr);
+}
+
+.workspaceCanvasOnly {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspaceEditor {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.workbench {
+  position: sticky;
+  top: 12px;
+  padding: 18px;
+  border-radius: 16px;
+}
+
+.rightRail {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.canvasColumn {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stageCard {
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.stageSurface {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 460px;
+  padding: 28px;
+  overflow: hidden;
+  background-color: var(--omni-canvas);
+  background-image:
+    radial-gradient(ellipse 70% 55% at 50% 0%, color-mix(in srgb, var(--omni-section-accent) 12%, transparent), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 85% 90%, color-mix(in srgb, #6366f1 10%, transparent), transparent 70%),
+    radial-gradient(color-mix(in srgb, var(--omni-border) 50%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 18px 18px;
+}
+
+.stageReveal {
+  animation: stageReveal 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stageReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.disclosure summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure summary::after {
+  content: '+';
+  margin-left: auto;
+  font-family: ui-monospace, 'SF Mono', monospace;
+  color: var(--omni-text-subtle);
+}
+
+.disclosure[open] summary::after {
+  content: '−';
+}
+
+.editorDisclosure {
+  margin-top: 24px;
+  border-top: 1px solid var(--omni-border);
+  padding-top: 12px;
+}
+
+.editorDisclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  padding: 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--omni-text);
+}
+
+.editorDisclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.editorDisclosure > summary::after {
+  content: 'Expand';
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--omni-text-muted);
+}
+
+.editorDisclosure[open] > summary::after {
+  content: 'Collapse';
+}
+
+.progressBar {
+  width: min(100%, 280px);
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  accent-color: var(--omni-section-accent);
+}
+
+@media (max-width: 1280px) {
+  .workspace {
+    grid-template-columns: 320px minmax(0, 1fr) 272px;
+    gap: 14px;
+  }
+
+  .workspaceNoLeft {
+    grid-template-columns: minmax(0, 1fr) 272px;
+  }
+
+  .workspaceNoRight {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1023px) {
+  .workspace,
+  .workspaceNoLeft,
+  .workspaceNoRight,
+  .workspaceCanvasOnly,
+  .workspaceEditor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workbench,
+  .rightRail {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .frame {
+    padding: 12px 14px 24px;
+  }
+
+  .stageSurface {
+    min-height: 280px;
+    padding: 14px;
+  }
+}

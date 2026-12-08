@@ -1,0 +1,3 @@
+/Users/aryanchauhan/multi ap/.agents/skills/mattpocock-skills-wait-what/SKILL.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-template/SKILL.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-mcp-builder/scripts/requirements.txt

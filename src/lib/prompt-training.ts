@@ -199,10 +199,12 @@ export const TRAINING_EXAMPLES = [
   }
 ];
 
-export default {
+const promptTraining = {
   detectLanguage,
   getSystemPrompt,
   ENGLISH_MODE_SYSTEM_PROMPT,
   ENHANCE_MODE_SYSTEM_PROMPT,
   TRAINING_EXAMPLES
 };
+
+export default promptTraining;

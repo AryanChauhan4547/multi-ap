@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { MicrophoneIcon, StopCircleIcon } from '@heroicons/react/24/outline'
+import { Mic, Square } from 'lucide-react'
 
 interface BrowserRecognition {
   lang: string
@@ -78,19 +78,44 @@ export function VoiceInput({ onTranscript, disabled = false }: {
 
   return (
     <div className="relative shrink-0">
+      <span
+        data-motion-id="MOTION-000275"
+        aria-hidden="true"
+        className={`pointer-events-none absolute -inset-1 rounded-xl border transition-opacity duration-200 ${
+          listening
+            ? 'omni-heartbeat border-rose-500/55 opacity-100'
+            : 'border-transparent opacity-0'
+        }`}
+      />
       <button
+        data-motion-id="MOTION-000276"
         type="button"
         onClick={toggleDictation}
         disabled={disabled && !listening}
-        className={`flex size-9 items-center justify-center rounded-full hover:bg-primary/10 disabled:opacity-40 ${listening ? 'text-red-600' : 'text-text-secondary'}`}
+        className={`relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border transition-[transform,colors,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 ${
+          listening
+            ? 'border-rose-500/40 bg-rose-500/10 text-rose-500 hover:bg-rose-500/15'
+            : 'border-transparent bg-transparent text-[var(--ds-text-3)] hover:border-[var(--ds-line)] hover:bg-[var(--ds-panel-2)] hover:text-[var(--ds-text)]'
+        }`}
         aria-label={listening ? 'Stop dictation' : 'Start voice dictation'}
         aria-pressed={listening}
         title="Dictate with your browser. Your browser may process audio online."
       >
-        {listening ? <StopCircleIcon className="size-5" aria-hidden="true" /> : <MicrophoneIcon className="size-5" aria-hidden="true" />}
+        {listening ? (
+          <Square className="h-3.5 w-3.5 animate-pulse fill-current" aria-hidden="true" />
+        ) : (
+          <Mic className="h-4 w-4" aria-hidden="true" />
+        )}
       </button>
       {listening && <span className="sr-only" role="status">Listening</span>}
-      {error && <p role="alert" className="absolute bottom-full right-0 z-30 mb-2 w-48 rounded-lg border border-border bg-background p-2 text-xs shadow-lg">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="absolute bottom-full right-0 z-30 mb-2 w-60 rounded-xl border border-rose-500/30 bg-[var(--ds-panel)] p-3 text-xs leading-5 text-rose-500 shadow-[var(--ds-shadow-lg)]"
+        >
+          {error}
+        </p>
+      )}
     </div>
   )
 }

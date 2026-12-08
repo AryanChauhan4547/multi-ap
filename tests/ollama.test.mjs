@@ -8,7 +8,14 @@ async function adapter(fetch) {
   const exports = {}
   const source = await readFile(new URL('../src/lib/providers/ollama.ts', import.meta.url), 'utf8')
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, {
-    exports, fetch, AbortSignal, require(name) {
+    exports,
+    fetch,
+    AbortSignal,
+    Response,
+    ReadableStream,
+    TextEncoder,
+    TextDecoder,
+    require(name) {
       if (name === 'server-only') return {}
       if (name === './sse.ts') return { consumeProviderEventStream: async () => ({ text: 'fixture response' }) }
       throw new Error(name)
@@ -23,13 +30,14 @@ test('Ollama uses fixed loopback endpoint, bounded output and combined cancellat
   const controller = new AbortController()
   await app.streamText('gemma3:1b', [{ role: 'user', content: 'Hello' }], controller.signal, 64)
   const [url, options] = calls[0]
-  assert.equal(url, 'http://127.0.0.1:11434/v1/chat/completions')
+  assert.equal(url, 'http://127.0.0.1:11434/api/chat')
   assert.equal(options.redirect, 'error')
   assert.equal(options.headers.authorization, undefined)
   const body = JSON.parse(options.body)
-  assert.equal(body.max_tokens, 64)
+  assert.equal(body.options.num_predict, 64)
   assert.equal(body.model, 'gemma3:1b')
   assert.equal(body.stream, true)
+  assert.equal(body.think, false)
   controller.abort()
   assert.equal(options.signal.aborted, true)
   for (const limit of [0, -1, 8193, 1.5]) await assert.rejects(app.streamText('model', [], undefined, limit))

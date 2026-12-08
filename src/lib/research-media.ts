@@ -1,3 +1,5 @@
+import { imageIdentity, imageSubjectWords, isStandaloneGalleryPhoto, matchesGalleryTitle, matchesLeadSubject } from './image-gallery.ts'
+
 export type ResearchMediaProvider = 'Openverse' | 'Wikimedia Commons' | 'NASA' | 'The Met' | 'Art Institute of Chicago' | 'Brave Images' | 'Google Images'
 
 export interface ResearchMedia {
@@ -95,6 +97,81 @@ export async function fetchJson(url: URL | string, signal: AbortSignal, headers?
   })
   if (!response.ok) throw new Error(`Provider returned HTTP ${response.status}`)
   return response.json() as Promise<Record<string, any>>
+}
+
+export interface ProviderCaptchaChallenge {
+  required: boolean
+  supported: boolean
+  provider: string
+  challengeUrl?: string
+  message?: string
+}
+
+export type ProviderFetchStatus =
+  | { ok: true; data: Record<string, any> }
+  | { ok: false; kind: 'quota_exhausted' | 'captcha' | 'error'; message: string; captcha?: ProviderCaptchaChallenge }
+
+export async function fetchJsonDetailed(
+  provider: string,
+  url: URL | string,
+  signal: AbortSignal,
+  headers?: HeadersInit,
+): Promise<ProviderFetchStatus> {
+  try {
+    const response = await fetch(url, {
+      headers: { accept: 'application/json', ...Object.fromEntries(new Headers(headers).entries()) },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(7000)]),
+    })
+    const text = await response.text()
+    let parsed: Record<string, any> | undefined
+    try { parsed = text ? JSON.parse(text) as Record<string, any> : undefined } catch { parsed = undefined }
+
+    if (response.ok) {
+      if (parsed && parsed.captcha_required === true) {
+        const challengeUrl = safeWebUrl(parsed.challenge_url) ? parsed.challenge_url : undefined
+        return {
+          ok: false,
+          kind: 'captcha',
+          message: cleanText(parsed.message) ?? `${provider} requested verification.`,
+          captcha: {
+            required: true,
+            supported: Boolean(challengeUrl),
+            provider,
+            ...(challengeUrl ? { challengeUrl } : {}),
+            message: cleanText(parsed.message),
+          },
+        }
+      }
+      return { ok: true, data: parsed ?? {} }
+    }
+
+    const lowerBody = text.toLowerCase()
+    const isQuota = response.status === 429
+      || (response.status === 403 && /quota|rate.?limit|ratelimit|throttl|daily.?limit|exhausted/.test(lowerBody))
+    if (isQuota) {
+      return { ok: false, kind: 'quota_exhausted', message: `${provider} quota or rate limit exhausted (HTTP ${response.status}).` }
+    }
+
+    if ((response.status === 403 || response.status === 429) && parsed?.captcha_required === true) {
+      const challengeUrl = safeWebUrl(parsed.challenge_url) ? parsed.challenge_url : undefined
+      return {
+        ok: false,
+        kind: 'captcha',
+        message: cleanText(parsed.message) ?? `${provider} requested verification.`,
+        captcha: {
+          required: true,
+          supported: Boolean(challengeUrl),
+          provider,
+          ...(challengeUrl ? { challengeUrl } : {}),
+          message: cleanText(parsed.message),
+        },
+      }
+    }
+
+    return { ok: false, kind: 'error', message: `${provider} returned HTTP ${response.status}` }
+  } catch (err) {
+    return { ok: false, kind: 'error', message: err instanceof Error ? err.message : `${provider} request failed` }
+  }
 }
 
 async function mapConcurrent<T, R>(items: T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -296,10 +373,48 @@ async function searchBraveImages(query: string, signal: AbortSignal, limit: numb
 
 import { searchGoogleImagesUnlimited } from './google-images-pipeline.ts'
 
+export async function resolveImageSubject(query: string, signal: AbortSignal) {
+  return (await searchLeadImage(query, signal))?.image.title ?? query
+}
+
+async function searchLeadImage(query: string, signal: AbortSignal): Promise<{ image: ResearchMedia; category?: string; actor: boolean; isPerson: boolean } | undefined> {
+  const params = new URLSearchParams({
+    action: 'query', generator: 'search', gsrlimit: '1', gsrnamespace: '0',
+    gsrsearch: query, prop: 'pageimages|iwlinks|pageprops', iwprefix: 'commons', piprop: 'original|thumbnail',
+    pithumbsize: '800', format: 'json', formatversion: '2',
+  })
+  try {
+    const response = await fetchJson(`https://en.wikipedia.org/w/api.php?${params}`, signal, {
+      'User-Agent': 'OmniAI-Studio/1.0 (public image search)',
+    })
+    const page = response.query?.pages?.[0]
+    if (typeof page?.title !== 'string' || !matchesLeadSubject(query, page.title)) return
+    const original = page.original?.source
+    if (!safeProviderUrl(original, 'upload.wikimedia.org')) return
+    const category = (page.iwlinks as Array<{ title?: string }> | undefined)
+      ?.find((link) => link.title?.startsWith('Category:'))?.title?.slice('Category:'.length).replace(/_/g, ' ')
+    const shortDesc = page.pageprops?.['wikibase-shortdesc'] ?? ''
+    const image: ResearchMedia = {
+      id: `wikipedia:${page.pageid}`, kind: 'image', title: page.title,
+      url: safeProviderUrl(page.thumbnail?.source, 'upload.wikimedia.org') ? page.thumbnail.source : original,
+      fullUrl: original, width: positiveNumber(page.original.width), height: positiveNumber(page.original.height),
+      source: `https://en.wikipedia.org/?curid=${page.pageid}`, sourceLabel: 'Wikipedia', provider: 'Wikimedia Commons',
+    }
+    return {
+      image,
+      category,
+      actor: /\b(?:actor|actress)\b/i.test(shortDesc),
+      isPerson: /\b(?:actor|actress|singer|model|cricketer|politician|author|player|musician|influencer|youtuber|athlete|director|producer|comedian|journalist|writer|born \d{4})\b/i.test(shortDesc),
+    }
+  } catch {
+    return undefined
+  }
+}
+
 export async function searchResearchMedia(
   topic: string,
   signal: AbortSignal,
-  options: { kind?: 'image' | 'video' | 'all'; limit?: number; offset?: number; expandedQueries?: string[]; useCache?: boolean } = {},
+  options: { kind?: 'image' | 'video' | 'all'; limit?: number; offset?: number; expandedQueries?: string[]; useCache?: boolean; gallery?: boolean } = {},
 ): Promise<ResearchMedia[]> {
   const queries = options.expandedQueries ?? expandQuery(topic)
   const limit = Math.min(20, Math.max(1, options.limit ?? 16))
@@ -375,4 +490,531 @@ export async function searchResearchMedia(
 
   // Apply limit
   return deduplicated.slice(0, limit)
+}
+
+export const REQUESTED_PHOTO_TARGET = 100_000
+
+export interface ProviderCursorState {
+  openversePage: number | null
+  wikimediaOffset: number | null
+  nasaPage: number | null
+  articOffset: number | null
+  metOffset: number | null
+  googleOffset: number | null
+  bravePage: number | null
+  leadDone?: boolean
+  isPerson?: boolean
+  resolvedSubject?: string
+  searchPass?: number
+}
+
+export interface SearchResearchMediaPageResult {
+  media: ResearchMedia[]
+  nextCursor: string | null
+  hasMore: boolean
+  status: 'ok' | 'empty' | 'quota_exhausted' | 'captcha' | 'error'
+  quotaExhaustedProviders: string[]
+  captcha?: ProviderCaptchaChallenge
+  limits: {
+    requestedTarget: number
+    verifiedMaxResults: number
+    activeProviders: string[]
+  }
+}
+
+export function encodeMediaCursor(state: ProviderCursorState): string {
+  return Buffer.from(JSON.stringify(state), 'utf8').toString('base64url')
+}
+
+export function decodeMediaCursor(cursor: string | null | undefined): ProviderCursorState | null {
+  if (!cursor) return null
+  const cleaned = cursor.trim()
+  if (cleaned.length > 500 || !/^[A-Za-z0-9_-]+$/.test(cleaned)) return null
+  try {
+    const decoded = Buffer.from(cleaned, 'base64url').toString('utf8')
+    if (decoded.length > 500) return null
+    let parsed: unknown
+    try { parsed = JSON.parse(decoded) } catch { return null }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
+    const obj = parsed as Partial<ProviderCursorState>
+    const numOrNull = (v: unknown, fallback: number | null) =>
+      v === null ? null : typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : fallback
+    return {
+      openversePage: numOrNull(obj.openversePage, 1),
+      wikimediaOffset: numOrNull(obj.wikimediaOffset, 0),
+      nasaPage: numOrNull(obj.nasaPage, 1),
+      articOffset: numOrNull(obj.articOffset, 0),
+      metOffset: numOrNull(obj.metOffset, 0),
+      googleOffset: numOrNull(obj.googleOffset, 0),
+      bravePage: numOrNull(obj.bravePage, 0),
+      leadDone: Boolean(obj.leadDone),
+      ...(typeof obj.isPerson === 'boolean' ? { isPerson: obj.isPerson } : {}),
+      ...(typeof obj.resolvedSubject === 'string' ? { resolvedSubject: obj.resolvedSubject } : {}),
+      searchPass: numOrNull(obj.searchPass, 0) ?? 0,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function getVerifiedProviderMaxResults(isPersonSearch: boolean): { verifiedMaxResults: number; activeProviders: string[] } {
+  const availability = getResearchMediaAvailability()
+  const activeProviders: string[] = ['Openverse', 'Wikimedia Commons']
+  let max = 240 + 10_000
+  if (!isPersonSearch) {
+    activeProviders.push('NASA', 'Art Institute of Chicago', 'The Met')
+    max += 10_000 + 10_000
+  }
+  if (availability.googleImages) {
+    activeProviders.push('Google Images')
+    max += 100
+  }
+  if (availability.braveImages) {
+    activeProviders.push('Brave Images')
+    max += 500
+  }
+  return { verifiedMaxResults: max, activeProviders }
+}
+
+/**
+ * Cursor-based native server-side image search with explicit empty / quota_exhausted / captcha states.
+ * Aggregates up to 3 provider rounds per HTTP call to minimize round-trips and keep cursors lossless.
+ */
+export async function searchResearchMediaPage(
+  topic: string,
+  signal: AbortSignal,
+  options: { cursor?: string | null; gallery?: boolean } = {},
+): Promise<SearchResearchMediaPageResult> {
+  const cleanTopic = topic.replace(/[^\p{L}\p{N}\p{M}\s-]/gu, ' ').trim().slice(0, 140)
+  if (!cleanTopic) {
+    return {
+      media: [],
+      nextCursor: null,
+      hasMore: false,
+      status: 'empty',
+      quotaExhaustedProviders: [],
+      limits: { requestedTarget: REQUESTED_PHOTO_TARGET, verifiedMaxResults: 0, activeProviders: [] },
+    }
+  }
+
+  const decoded = decodeMediaCursor(options.cursor)
+  const availability = getResearchMediaAvailability()
+  const words = cleanTopic.split(/\s+/).filter(Boolean)
+  const lead = !decoded
+    ? (await searchLeadImage(cleanTopic, signal))
+      ?? (words.length >= 2 ? await searchLeadImage(words.slice(0, 2).join(' '), signal) : undefined)
+    : undefined
+  // In the image gallery, keep the user's requested name as the match target.
+  // A lead lookup can resolve a short name to a different person with a shared name.
+  const resolvedSubject = decoded?.resolvedSubject ?? (options.gallery ? cleanTopic : lead?.image.title ?? cleanTopic)
+  const isPerson = decoded?.isPerson ?? (
+    Boolean(lead?.isPerson)
+    || /\b(actor|actress|celebrity|star|model|singer|musician|artist|influencer)\b/i.test(cleanTopic)
+  )
+  const { verifiedMaxResults, activeProviders } = getVerifiedProviderMaxResults(isPerson)
+
+  const state: ProviderCursorState = decoded ?? {
+    openversePage: 1,
+    wikimediaOffset: 0,
+    nasaPage: isPerson ? null : 1,
+    articOffset: isPerson ? null : 0,
+    metOffset: null,
+    googleOffset: availability.googleImages ? 0 : null,
+    bravePage: availability.braveImages ? 0 : null,
+    leadDone: true,
+    isPerson,
+    resolvedSubject,
+    searchPass: 0,
+  }
+  const queryVariants = isPerson
+    ? [
+      cleanTopic,
+      `${cleanTopic} actress`,
+      `${cleanTopic} photos`,
+      `${cleanTopic} red carpet`,
+      `${cleanTopic} portrait`,
+      `${cleanTopic} fashion`,
+      `${cleanTopic} event`,
+      `${cleanTopic} airport`,
+      `${cleanTopic} Instagram`,
+      `${cleanTopic} 2025`,
+      `${cleanTopic} 2024`,
+      `${cleanTopic} 2023`,
+    ]
+    : [cleanTopic, `${cleanTopic} photos`, `${cleanTopic} portrait`, `${cleanTopic} images`, `${cleanTopic} pictures`, `${cleanTopic} high resolution`]
+  const providerQuery = queryVariants[Math.min(state.searchPass ?? 0, queryVariants.length - 1)]
+
+  const quotaExhaustedProviders: string[] = []
+  let captchaChallenge: ProviderCaptchaChallenge | undefined
+  let errorCount = 0
+  let providerAttempts = 0
+  const collected: ResearchMedia[] = []
+  const seen = new Set<string>()
+  const subjectWords = imageSubjectWords(resolvedSubject)
+
+  const maxRounds = options.gallery ? 10 : 1
+
+  for (let round = 0; round < maxRounds; round++) {
+    if (signal.aborted) break
+    const batch: ResearchMedia[] = round === 0 && lead?.image ? [lead.image] : []
+    const tasks: Promise<void>[] = []
+
+    if (state.openversePage !== null) {
+      const page = state.openversePage
+      providerAttempts++
+      tasks.push((async () => {
+        const url = new URL('https://api.openverse.org/v1/images/')
+        url.search = new URLSearchParams({
+          q: providerQuery,
+          page_size: '20',
+          page: String(page),
+          mature: 'false',
+          filter_dead: 'true',
+        }).toString()
+        const res = await fetchJsonDetailed('Openverse', url, signal)
+        if (!res.ok) {
+          if (res.kind === 'quota_exhausted') quotaExhaustedProviders.push('Openverse')
+          else if (res.kind === 'captcha' && res.captcha && !captchaChallenge) captchaChallenge = res.captcha
+          else errorCount++
+          state.openversePage = null
+          return
+        }
+        const rawResults = Array.isArray(res.data.results) ? res.data.results : []
+        const items: ResearchMedia[] = rawResults.flatMap((item: any) => {
+          const thumbnail = safeWebUrl(item.thumbnail) ? item.thumbnail : safeWebUrl(item.url) ? item.url : undefined
+          if (!thumbnail || !safeWebUrl(item.foreign_landing_url)) return []
+          return [{
+            id: `openverse:${String(item.id ?? item.foreign_landing_url)}`,
+            kind: 'image' as const,
+            title: cleanText(item.title) ?? 'Untitled image',
+            url: thumbnail,
+            ...(safeWebUrl(item.url) ? { fullUrl: item.url } : {}),
+            source: item.foreign_landing_url,
+            sourceLabel: 'Openverse',
+            provider: 'Openverse' as const,
+            ...(cleanText(item.creator) ? { creator: cleanText(item.creator) } : {}),
+            ...(cleanText(item.license) ? { license: cleanText(item.license) } : {}),
+            ...(safeWebUrl(item.license_url) ? { licenseUrl: item.license_url } : {}),
+            ...(cleanText(item.attribution) ? { attribution: cleanText(item.attribution) } : {}),
+            ...(positiveNumber(item.width) ? { width: positiveNumber(item.width) } : {}),
+            ...(positiveNumber(item.height) ? { height: positiveNumber(item.height) } : {}),
+          }]
+        })
+        batch.push(...items)
+        const pageCount = typeof res.data.page_count === 'number' ? res.data.page_count : 12
+        state.openversePage = rawResults.length === 20 && page < pageCount ? page + 1 : null
+      })())
+    }
+
+    if (state.wikimediaOffset !== null) {
+      const offset = state.wikimediaOffset
+      providerAttempts++
+      tasks.push((async () => {
+        const params = new URLSearchParams({
+          action: 'query',
+          format: 'json',
+          formatversion: '2',
+          generator: 'search',
+          gsrlimit: '50',
+          gsrnamespace: '6',
+          gsrsearch: `${providerQuery} filetype:bitmap`,
+          ...(options.gallery ? { gsrsort: 'create_timestamp_desc' } : {}),
+          prop: 'imageinfo',
+          iiprop: 'url|mime|size|extmetadata',
+          iiurlwidth: '800',
+        })
+        if (offset > 0) params.set('gsroffset', String(offset))
+        const res = await fetchJsonDetailed(
+          'Wikimedia Commons',
+          `https://commons.wikimedia.org/w/api.php?${params}`,
+          signal,
+          { 'User-Agent': 'OmniAI-Studio/1.0 (public media search)' },
+        )
+        if (!res.ok) {
+          if (res.kind === 'quota_exhausted') quotaExhaustedProviders.push('Wikimedia Commons')
+          else if (res.kind === 'captcha' && res.captcha && !captchaChallenge) captchaChallenge = res.captcha
+          else errorCount++
+          state.wikimediaOffset = null
+          return
+        }
+        const pages = (res.data.query?.pages ?? []).sort((a: any, b: any) => (a.index ?? 0) - (b.index ?? 0))
+        for (const page of pages) {
+          const info = page.imageinfo?.[0]
+          if (!info || !safeProviderUrl(info.url, 'upload.wikimedia.org') || !safeProviderUrl(info.descriptionurl, 'commons.wikimedia.org')) continue
+          if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(info.mime)) continue
+          const metadata = info.extmetadata as Record<string, { value?: string }> | undefined
+          const preview = safeProviderUrl(info.thumburl, 'upload.wikimedia.org') ? info.thumburl : info.url
+          batch.push({
+            id: `commons:${String(page.pageid ?? info.descriptionurl)}`,
+            kind: 'image',
+            title: cleanText(page.title?.replace(/^File:/, '').replace(/\.[^.]+$/, '')) ?? 'Wikimedia media',
+            url: preview,
+            fullUrl: info.url,
+            mime: info.mime,
+            source: info.descriptionurl,
+            sourceLabel: 'Wikimedia Commons',
+            provider: 'Wikimedia Commons',
+            ...(extValue(metadata, 'Artist') ? { creator: extValue(metadata, 'Artist') } : {}),
+            ...(extValue(metadata, 'LicenseShortName') ? { license: extValue(metadata, 'LicenseShortName') } : {}),
+            ...(safeWebUrl(metadata?.LicenseUrl?.value) ? { licenseUrl: metadata?.LicenseUrl?.value } : {}),
+            ...(positiveNumber(info.width) ? { width: info.width } : {}),
+            ...(positiveNumber(info.height) ? { height: info.height } : {}),
+          })
+        }
+        const nextOffset = res.data.continue?.gsroffset
+        state.wikimediaOffset = typeof nextOffset === 'number' && nextOffset > offset && nextOffset < 10_000 ? nextOffset : null
+      })())
+    }
+
+    if (state.nasaPage !== null) {
+      const page = state.nasaPage
+      providerAttempts++
+      tasks.push((async () => {
+        const url = new URL('https://images-api.nasa.gov/search')
+        url.search = new URLSearchParams({
+          q: providerQuery,
+          media_type: 'image',
+          page: String(page),
+          page_size: '50',
+        }).toString()
+        const res = await fetchJsonDetailed('NASA', url, signal)
+        if (!res.ok) {
+          if (res.kind === 'quota_exhausted') quotaExhaustedProviders.push('NASA')
+          else if (res.kind === 'captcha' && res.captcha && !captchaChallenge) captchaChallenge = res.captcha
+          else errorCount++
+          state.nasaPage = null
+          return
+        }
+        const items = res.data.collection?.items ?? []
+        for (const item of items) {
+          const record = item.data?.[0]
+          const preview = item.links?.find((link: any) => link.rel === 'preview')?.href
+          const nasaId = cleanText(record?.nasa_id)
+          if (!nasaId || !safeWebUrl(preview)) continue
+          batch.push({
+            id: `nasa:${nasaId}`,
+            kind: 'image',
+            title: cleanText(record?.title) ?? 'NASA image',
+            url: preview,
+            fullUrl: preview,
+            source: `https://images.nasa.gov/details/${encodeURIComponent(nasaId)}`,
+            sourceLabel: 'NASA Image and Video Library',
+            provider: 'NASA',
+            ...(cleanText(record?.photographer ?? record?.secondary_creator) ? { creator: cleanText(record?.photographer ?? record?.secondary_creator) } : {}),
+          })
+        }
+        const totalHits = Number(res.data.collection?.metadata?.total_hits ?? 0)
+        state.nasaPage = items.length === 50 && page * 50 < Math.min(10_000, totalHits) ? page + 1 : null
+      })())
+    }
+
+    if (state.articOffset !== null) {
+      const offset = state.articOffset
+      providerAttempts++
+      tasks.push((async () => {
+        const url = new URL('https://api.artic.edu/api/v1/artworks/search')
+        url.searchParams.set('q', providerQuery)
+        url.searchParams.set('limit', '25')
+        url.searchParams.set('from', String(offset))
+        url.searchParams.set('fields', 'id,title,artist_display,image_id,is_public_domain,web_url,api_link,credit_line')
+        url.searchParams.set('query[bool][must][0][term][is_public_domain]', 'true')
+        url.searchParams.set('query[bool][must][1][exists][field]', 'image_id')
+        const res = await fetchJsonDetailed('Art Institute of Chicago', url, signal, {
+          'AIC-User-Agent': 'OmniAI Studio (public image search)',
+        })
+        if (!res.ok) {
+          if (res.kind === 'quota_exhausted') quotaExhaustedProviders.push('Art Institute of Chicago')
+          else if (res.kind === 'captcha' && res.captcha && !captchaChallenge) captchaChallenge = res.captcha
+          else errorCount++
+          state.articOffset = null
+          return
+        }
+        const base = (res.data.config as any)?.iiif_url
+        const items = Array.isArray(res.data.data) ? res.data.data : []
+        if (safeWebUrl(base)) {
+          for (const item of items) {
+            const source = safeWebUrl(item.web_url) ? item.web_url : item.api_link
+            if (!item.is_public_domain || typeof item.image_id !== 'string' || !safeWebUrl(source)) continue
+            const full = `${base.replace(/\/$/, '')}/${encodeURIComponent(item.image_id)}/full/843,/0/default.jpg`
+            if (!safeWebUrl(full)) continue
+            batch.push({
+              id: `artic:${String(item.id)}`,
+              kind: 'image',
+              title: cleanText(item.title) ?? 'Untitled artwork',
+              url: full,
+              fullUrl: full,
+              source,
+              sourceLabel: 'Art Institute of Chicago',
+              provider: 'Art Institute of Chicago',
+              ...(cleanText(item.artist_display) ? { creator: cleanText(item.artist_display) } : {}),
+              license: 'Public Domain',
+            })
+          }
+        }
+        const total = Number(res.data.pagination?.total ?? 0)
+        state.articOffset = items.length === 25 && offset + 25 < Math.min(10_000, total) ? offset + 25 : null
+      })())
+    }
+
+    if (state.googleOffset !== null && process.env.GOOGLE_CUSTOM_SEARCH_API_KEY && process.env.GOOGLE_CSE_CX) {
+      const offset = state.googleOffset
+      providerAttempts++
+      tasks.push((async () => {
+        const params = new URLSearchParams({
+          key: process.env.GOOGLE_CUSTOM_SEARCH_API_KEY!,
+          cx: process.env.GOOGLE_CSE_CX!,
+          q: providerQuery,
+          searchType: 'image',
+          safe: 'active',
+          num: '10',
+          start: String(Math.min(91, offset + 1)),
+        })
+        const res = await fetchJsonDetailed('Google Images', `https://www.googleapis.com/customsearch/v1?${params}`, signal)
+        if (!res.ok) {
+          if (res.kind === 'quota_exhausted') quotaExhaustedProviders.push('Google Images')
+          else if (res.kind === 'captcha' && res.captcha && !captchaChallenge) captchaChallenge = res.captcha
+          else errorCount++
+          state.googleOffset = null
+          return
+        }
+        const items = Array.isArray(res.data.items) ? res.data.items : []
+        for (const item of items) {
+          if (!safeWebUrl(item.link) || !safeWebUrl(item.image?.thumbnailLink)) continue
+          batch.push({
+            id: `google:${item.link}`,
+            kind: 'image',
+            title: cleanText(item.title) ?? 'Google image',
+            url: item.image.thumbnailLink,
+            fullUrl: item.link,
+            width: positiveNumber(item.image?.width),
+            height: positiveNumber(item.image?.height),
+            source: safeWebUrl(item.image?.contextLink) ? item.image.contextLink : item.link,
+            sourceLabel: 'Google Images',
+            provider: 'Google Images',
+          })
+        }
+        state.googleOffset = items.length === 10 && offset + 10 < 100 ? offset + 10 : null
+      })())
+    } else {
+      state.googleOffset = null
+    }
+
+    if (state.bravePage !== null && process.env.BRAVE_SEARCH_API_KEY) {
+      const page = state.bravePage
+      providerAttempts++
+      tasks.push((async () => {
+        const params = new URLSearchParams({ q: providerQuery, count: '50', safesearch: 'strict' })
+        const res = await fetchJsonDetailed(
+          'Brave Images',
+          `https://api.search.brave.com/res/v1/images/search?${params}`,
+          signal,
+          { 'X-Subscription-Token': process.env.BRAVE_SEARCH_API_KEY! },
+        )
+        if (!res.ok) {
+          if (res.kind === 'quota_exhausted') quotaExhaustedProviders.push('Brave Images')
+          else if (res.kind === 'captcha' && res.captcha && !captchaChallenge) captchaChallenge = res.captcha
+          else errorCount++
+          state.bravePage = null
+          return
+        }
+        const results = Array.isArray(res.data.results) ? res.data.results : []
+        for (const item of results) {
+          const thumb = item.thumbnail?.src
+          if (!safeWebUrl(thumb) || !safeWebUrl(item.url)) continue
+          batch.push({
+            id: `brave:${item.url}:${thumb}`,
+            kind: 'image',
+            title: cleanText(item.title) ?? 'Brave image',
+            url: thumb,
+            ...(safeWebUrl(item.properties?.url) ? { fullUrl: item.properties.url } : {}),
+            source: item.url,
+            sourceLabel: 'Brave Images',
+            provider: 'Brave Images',
+            ...(positiveNumber(item.thumbnail?.width) ? { width: item.thumbnail.width } : {}),
+            ...(positiveNumber(item.thumbnail?.height) ? { height: item.thumbnail.height } : {}),
+          })
+        }
+        state.bravePage = results.length === 50 && page + 1 < 10 ? page + 1 : null
+      })())
+    } else {
+      state.bravePage = null
+    }
+
+    if (tasks.length === 0) break
+    await Promise.all(tasks)
+
+    let roundAdded = 0
+    const queryTokens = imageSubjectWords(cleanTopic).split(' ').filter((w) => w.length >= 3)
+    for (const item of batch) {
+      if (isPerson && options.gallery) {
+        if (!matchesGalleryTitle(item.title, resolvedSubject) || !isStandaloneGalleryPhoto(item.title, subjectWords)) {
+          continue
+        }
+      } else if (options.gallery && queryTokens.length > 0) {
+        const hay = ` ${imageSubjectWords(`${item.title} ${item.creator ?? ''}`)} `
+        if (!queryTokens.some((tok) => hay.includes(` ${tok} `))) {
+          continue
+        }
+      }
+      const urls = (item.fullUrl ? [item.url, item.fullUrl] : [item.url]).filter(safeWebUrl).map(imageIdentity)
+      if (!urls.length) continue
+      if (urls.some((url) => seen.has(url))) continue
+      urls.forEach((url) => seen.add(url))
+      collected.push(item)
+      roundAdded++
+    }
+
+    if (collected.length >= 60) break
+  }
+
+  const media = collected
+  let hasRemainingProvider =
+    state.openversePage !== null
+    || state.wikimediaOffset !== null
+    || state.nasaPage !== null
+    || state.articOffset !== null
+    || state.metOffset !== null
+    || state.googleOffset !== null
+    || state.bravePage !== null
+
+  if (!hasRemainingProvider && (state.searchPass ?? 0) + 1 < queryVariants.length) {
+    state.searchPass = (state.searchPass ?? 0) + 1
+    state.openversePage = 1
+    state.wikimediaOffset = 0
+    state.nasaPage = isPerson ? null : 1
+    state.articOffset = isPerson ? null : 0
+    state.metOffset = null
+    state.googleOffset = availability.googleImages ? 0 : null
+    state.bravePage = availability.braveImages ? 0 : null
+    hasRemainingProvider = true
+  }
+
+  const nextCursor = hasRemainingProvider ? encodeMediaCursor(state) : null
+
+  let status: SearchResearchMediaPageResult['status'] = 'ok'
+  if (media.length === 0) {
+    if (captchaChallenge && captchaChallenge.required && captchaChallenge.supported) {
+      status = 'captcha'
+    } else if (quotaExhaustedProviders.length > 0 && quotaExhaustedProviders.length >= providerAttempts) {
+      status = 'quota_exhausted'
+    } else if (errorCount > 0 && errorCount >= providerAttempts) {
+      status = 'error'
+    } else {
+      status = 'empty'
+    }
+  }
+
+  return {
+    media,
+    nextCursor,
+    hasMore: Boolean(nextCursor),
+    status,
+    quotaExhaustedProviders,
+    ...(captchaChallenge && captchaChallenge.required && captchaChallenge.supported ? { captcha: captchaChallenge } : {}),
+    limits: {
+      requestedTarget: REQUESTED_PHOTO_TARGET,
+      verifiedMaxResults,
+      activeProviders,
+    },
+  }
 }

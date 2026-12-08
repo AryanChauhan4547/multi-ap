@@ -1,0 +1,18 @@
+{
+  "totalDomains": 100000,
+  "totalChecked": 100000,
+  "totalRemaining": 0,
+  "counts": {
+    "ACTIVE": 39131,
+    "NO_IMAGES": 10423,
+    "BLOCKED": 21025,
+    "RATE_LIMITED": 490,
+    "ROBOTS_DISALLOWED": 2049,
+    "NOT_HTML": 366,
+    "DNS_FAIL": 10960,
+    "TIMEOUT": 8720,
+    "TLS_ERROR": 2478,
+    "OTHER": 4358
+  },
+  "updatedAt": "2026-12-04T09:43:38.644Z"
+}

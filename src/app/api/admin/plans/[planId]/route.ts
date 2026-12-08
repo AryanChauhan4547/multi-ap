@@ -4,6 +4,7 @@ import { planInputSchema, validatePlanSemantics } from '@/lib/plan-input'
 import { isTrustedSameOrigin } from '@/lib/http-security'
 import { getCurrentUser } from '@/lib/current-user'
 import { isOwnerAccount } from '@/lib/access-control'
+import { isRateLimitAllowed } from '@/lib/admin-auth'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 
@@ -23,7 +24,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ planI
   if (!user) return jsonError('Authentication required.', 401)
   if (!isOwnerAccount(user)) return jsonError('Owner access required.', 403)
   if (!isTrustedSameOrigin(request)) return jsonError('Request origin rejected.', 403)
-  if (!(await consumeRateLimit('admin-plans', user.id, 30, 3600))) return jsonError('Plan management limit reached.', 429)
+  const rate = isRateLimitAllowed(await consumeRateLimit('admin-plans', user.id, 30, 3600))
+  if (rate === 'limited') return jsonError('Plan management limit reached.', 429)
+  if (rate === 'unavailable') return jsonError('Rate limiting is temporarily unavailable.', 503)
 
   const body = await readBoundedJsonRequest(request, MAX_BODY_BYTES)
   if (!body.ok) return jsonError(body.reason === 'too_large' ? 'Plan request is too large.' : 'Invalid plan request.', body.reason === 'too_large' ? 413 : 400)

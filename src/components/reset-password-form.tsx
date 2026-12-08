@@ -22,23 +22,38 @@ export default function ResetPasswordForm({ email, token, error }: { email: stri
   }
 
   return (
-    <section className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-6 shadow-sm sm:p-8">
-      <h1 className="text-2xl font-semibold">Choose a new password</h1>
+    <section
+      data-motion-id="MOTION-000205"
+      className="omni-card w-full max-w-md p-6 sm:p-8"
+    >
+      <h1 className="text-2xl font-semibold text-[var(--omni-text)]">Choose a new password</h1>
       {!email || !token ? (
-        <p role="alert" className="mt-4 text-sm text-[var(--error)]">This link is incomplete. Open the full link in your latest reset message or <Link href="/auth/forgot-password" className="font-medium underline">request a new link</Link>.</p>
+        <p role="alert" className="omni-shake-guard mt-4 text-sm text-[var(--omni-danger)]">This link is incomplete. Open the full link in your latest reset message or <Link href="/auth/forgot-password" className="font-medium underline">request a new link</Link>.</p>
       ) : (
         <>
-          <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">The link is single-use and expires after 30 minutes.</p>
+          <p className="mt-2 text-sm leading-6 text-[var(--omni-text-muted)]">The link is single-use and expires after 30 minutes.</p>
           <form action={submit} className="mt-6 space-y-4">
-            <label className="block text-sm font-medium">New password
-              <input className="input mt-1.5" type="password" autoComplete="new-password" required minLength={12} maxLength={72} name="password" />
+            <label className="omni-focus-sweep block rounded-xl text-sm font-medium text-[var(--omni-text)]">New password
+              <input className="omni-input mt-1.5" type="password" autoComplete="new-password" required minLength={12} maxLength={72} name="password" />
             </label>
-            <label className="block text-sm font-medium">Confirm new password
-              <input className="input mt-1.5" type="password" autoComplete="new-password" required minLength={12} maxLength={72} name="confirmation" />
+            <label className="omni-focus-sweep block rounded-xl text-sm font-medium text-[var(--omni-text)]">Confirm new password
+              <input className="omni-input mt-1.5" type="password" autoComplete="new-password" required minLength={12} maxLength={72} name="confirmation" />
             </label>
-            <p className="text-xs text-[var(--text-secondary)]">At least 12 characters; at most 72 UTF-8 bytes.</p>
-            {error && <p role="alert" className="text-sm text-[var(--error)]">{error}</p>}
-            <button type="submit" className="btn-primary w-full">Update password</button>
+            <p className="text-xs text-[var(--omni-text-muted)]">At least 12 characters; at most 72 UTF-8 bytes.</p>
+            {error && (
+              <p
+                role="alert"
+                className="omni-shake-guard rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-[var(--omni-danger)]"
+              >
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="omni-btn-primary w-full transition-transform duration-150 active:scale-[0.985]"
+            >
+              Update password
+            </button>
           </form>
         </>
       )}

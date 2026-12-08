@@ -2,22 +2,30 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { hasPlatformAccess, isOwnerAccount } from '@/lib/access-control'
 import { getCurrentUser } from '@/lib/current-user'
+import { epornerOrigin } from '@/lib/media-providers/eporner-player'
+import { fetchEpornerCatalog } from '@/lib/media-providers/eporner-fetch'
+import { buildEpornerSearchUrl, normalizeEpornerCatalogEntries } from '@/lib/media-providers/eporner-normalize'
 import { consumeRateLimit } from '@/lib/rate-limit'
 
+let retryAfter = 0
+
 const pageSize = 50
-const origin = 'https://www.eporner.com'
 const headers = { 'Cache-Control': 'private, no-store' }
+const video = z.object({
+  id: z.string().regex(/^[A-Za-z0-9]{11}$/),
+  title: z.string().trim().min(1),
+  keywords: z.string().nullish().catch(undefined),
+  url: z.string().nullish().catch(undefined),
+  views: z.number().int().nonnegative().optional().catch(undefined),
+  rate: z.union([z.string(), z.number()]).optional().catch(undefined),
+  length_sec: z.number().int().nonnegative().optional().catch(undefined),
+  added: z.string().nullish().catch(undefined),
+  default_thumb: z.object({ src: z.string() }).nullish().catch(undefined),
+  thumbs: z.array(z.object({ src: z.string() })).optional().catch(undefined),
+})
 const catalog = z.object({
-  total_pages: z.number().int().nonnegative().optional(),
-  videos: z.array(z.object({
-    id: z.string().regex(/^[A-Za-z0-9]{11}$/),
-    title: z.string(),
-    url: z.string(),
-    embed: z.string(),
-    views: z.number().int().nonnegative().optional().catch(undefined),
-    rate: z.union([z.string(), z.number()]).optional().catch(undefined),
-    default_thumb: z.object({ src: z.string() }).nullish(),
-  })),
+  total_pages: z.number().int().nonnegative().optional().catch(undefined),
+  videos: z.array(z.unknown()),
 })
 
 export async function GET(request: Request) {
@@ -32,10 +40,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Invalid page.' }, { status: 400, headers })
   }
   const sort = params.get('sort')
-  const order = sort === 'rating' ? 'top-rated' : sort === 'newest' ? 'latest' : 'most-popular'
   const query = params.get('q')?.trim()
   if (!query || query.length > 120) {
     return NextResponse.json({ error: 'Enter a video name of 1–120 characters.' }, { status: 400, headers })
+  }
+  const rawCountry = params.get('country')?.trim()
+  const country = rawCountry && rawCountry.toLowerCase() !== 'all' ? rawCountry.toUpperCase() : undefined
+  const rawLanguage = params.get('language')?.trim()
+  const language = rawLanguage && rawLanguage.toLowerCase() !== 'all' ? rawLanguage.toLowerCase() : undefined
+  const rawResolution = params.get('resolution')?.trim()
+  const resolution = rawResolution && rawResolution.toLowerCase() !== 'all' ? rawResolution.toLowerCase() : undefined
+  const filters = { country, language, resolution }
+
+  if (Date.now() < retryAfter) {
+    return NextResponse.json({ error: 'Eporner recently timed out. The next attempt will run after a short pause.' }, { status: 503, headers })
   }
 
   const quota = await consumeRateLimit('eporner-catalog', user.id, 12, 60)
@@ -47,29 +65,31 @@ export async function GET(request: Request) {
     )
   }
 
-  const upstream = new URL('/api/v2/video/search/', origin)
-  upstream.search = new URLSearchParams({ query, per_page: String(pageSize), page: String(page), thumbs: 'default', order, format: 'json', gay: '1' }).toString()
+  const upstream = buildEpornerSearchUrl(query, page, sort ?? '', filters)
+  if (upstream.origin !== epornerOrigin) {
+    return NextResponse.json({ error: 'Invalid provider search URL.' }, { status: 500, headers })
+  }
   try {
-    const response = await fetch(upstream, {
-      next: { revalidate: 300 },
-      redirect: 'error',
-      headers: { 'User-Agent': 'OmniAI Studio' },
-      signal: AbortSignal.timeout(8000),
-    })
+    const response = await fetchEpornerCatalog(upstream)
     if (response.ok) {
       const result = catalog.safeParse(await response.json())
       if (result.success) {
-        const items = result.data.videos.slice(0, pageSize).flatMap(({ id, title, url, embed, views, rate, default_thumb: image }, index) => {
-          if (!url.startsWith(origin + '/video-' + id + '/') || embed !== origin + '/embed/' + id + '/') return []
-          const rating = rate === undefined || rate === '' ? NaN : Number(rate)
-          return [{ id, title, url, views, popularityRank: order === 'most-popular' ? (page - 1) * pageSize + index + 1 : undefined,
-            rating: rating >= 0 && rating <= 5 ? rating : undefined, preview: embed, thumbnail: image && /^https:\/\/[a-z0-9.-]+\//i.test(image.src) ? image.src : null }]
+        const entries = result.data.videos.slice(0, pageSize).flatMap((entry) => {
+          const parsed = video.safeParse(entry)
+          return parsed.success ? [parsed.data] : []
         })
+        const items = normalizeEpornerCatalogEntries(entries, page, sort ?? '', filters)
+        if (result.data.videos.length && !items.length) {
+          return NextResponse.json({ error: 'Eporner returned video entries without usable listing links.' }, { status: 502, headers })
+        }
         return NextResponse.json({ items, hasMore: page < (result.data.total_pages ?? page) }, { headers })
       }
     }
-  } catch {
-    // Return a generic error when the upstream service cannot be reached.
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error instanceof AggregateError)) {
+      retryAfter = Date.now() + 60_000
+      return NextResponse.json({ error: 'Eporner could not be reached from the server. Please retry shortly.' }, { status: 504, headers })
+    }
   }
   return NextResponse.json({ error: 'Eporner search is temporarily unavailable. Try again later.' }, { status: 502, headers })
 }

@@ -1,14 +1,11 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { isOwnerAccount } from '@/lib/access-control'
-import { getCurrentUser } from '@/lib/current-user'
-import { isTrustedSameOrigin } from '@/lib/http-security'
 import { getPrisma } from '@/lib/prisma'
-import { consumeRateLimit } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { validateManualSubscriptionAssignment } from '@/lib/subscription-policy'
 import { canManageUserTarget } from '@/lib/user-admin-policy'
 import { hasPendingBillingCheckout } from '@/lib/account-deletion-policy'
+import { requireAdminApi } from '@/lib/admin-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,11 +21,17 @@ function jsonError(error: string, status: number) {
 }
 
 export async function PUT(request: Request, context: { params: Promise<{ userId: string }> }) {
-  const actor = await getCurrentUser()
-  if (!actor) return jsonError('Authentication required.', 401)
-  if (!isOwnerAccount(actor)) return jsonError('Owner access required.', 403)
-  if (!isTrustedSameOrigin(request)) return jsonError('Request origin rejected.', 403)
-  if (!(await consumeRateLimit('admin-subscription-management', actor.id, 60, 3600))) return jsonError('Subscription-management limit reached.', 429)
+  const authz = await requireAdminApi({
+    request,
+    permission: 'billing.write',
+    isRead: false,
+    rateLimitScope: 'admin-subscription-management',
+    rateLimitMax: 30,
+    rateLimitWindowSeconds: 3600,
+  })
+  if ('response' in authz) return authz.response
+  const actor = authz.context.user
+  const isOwner = authz.context.isOwner
 
   const { userId } = await context.params
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(userId)) return jsonError('User not found.', 404)
@@ -41,7 +44,7 @@ export async function PUT(request: Request, context: { params: Promise<{ userId:
   try {
     const assigned = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))::text`
       const [target, plan] = await Promise.all([
         tx.user.findUnique({
           where: { id: userId },
@@ -54,6 +57,7 @@ export async function PUT(request: Request, context: { params: Promise<{ userId:
       ])
       if (!target) throw new Error('USER_NOT_FOUND')
       if (!canManageUserTarget(actor.id, target)) throw new Error('USER_PROTECTED')
+      if (!isOwner && target.role !== 'USER') throw new Error('ADMIN_TARGET_PROTECTED')
       if (!plan) throw new Error('PLAN_NOT_FOUND')
       const policyError = validateManualSubscriptionAssignment(parsed.data, plan, target)
       if (policyError) throw new Error(`POLICY:${policyError}`)
@@ -114,6 +118,7 @@ export async function PUT(request: Request, context: { params: Promise<{ userId:
     if (error instanceof Error && error.message === 'USER_NOT_FOUND') return jsonError('User not found.', 404)
     if (error instanceof Error && error.message === 'PLAN_NOT_FOUND') return jsonError('Plan not found.', 404)
     if (error instanceof Error && error.message === 'USER_PROTECTED') return jsonError('The configured owner, Super Admin, and your own account cannot receive a manual subscription here.', 403)
+    if (error instanceof Error && error.message === 'ADMIN_TARGET_PROTECTED') return jsonError('Only the configured Super Admin Owner can modify subscriptions for admin accounts.', 403)
     if (error instanceof Error && error.message === 'CHECKOUT_PENDING') return jsonError('This user has a Stripe checkout in progress. Wait for it to finish or expire before granting manual access.', 409)
     if (error instanceof Error && error.message === 'EXTERNAL_SUBSCRIPTION_ACTIVE') return jsonError('This user has an active payment-provider subscription. Change or cancel it with the payment provider before granting manual access.', 409)
     if (error instanceof Error && error.message.startsWith('POLICY:')) return jsonError(error.message.slice('POLICY:'.length), 400)

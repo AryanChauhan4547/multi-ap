@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -8,8 +9,85 @@ import 'katex/dist/katex.min.css'
 import { MermaidCard } from '@/components/MermaidCard'
 import { ChatChartCard } from '@/components/ChatChartCard'
 
+function searchImageUrl(value: string | undefined) {
+  if (!value) return undefined
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.username || url.password) return undefined
+    if (/^(?:localhost\.?$|127\.|10\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|192\.168\.|169\.254\.|0\.|\[)/i.test(url.hostname)) return undefined
+    url.hash = ''
+    return url.href
+  } catch {
+    return undefined
+  }
+}
+
+function SearchImageTile({ title, preview, original }: { title: string; preview: string; original?: string }) {
+  const [src, setSrc] = useState<string | undefined>(preview)
+  if (!src) return null
+
+  return (
+    <figure className="min-w-0 overflow-hidden rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        alt={title}
+        src={src}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setSrc(src === original ? undefined : original)}
+        className="aspect-[4/3] w-full object-contain"
+      />
+    </figure>
+  )
+}
+
+function getSearchImages(content: string) {
+  const seen = new Set<string>()
+  const images: Array<{ title: string; preview: string; original?: string }> = []
+  for (const line of content.trim().split(/\n+/)) {
+    const match = /^!\[([^\]]*)\]\(<?(https:\/\/[^\s>]+)>?(?: "(https:\/\/[^"]+)")?\)$/.exec(line.trim())
+    const preview = searchImageUrl(match?.[2])
+    if (!match || !preview) return []
+    const original = searchImageUrl(match[3])
+    if (seen.has(preview) || (original && seen.has(original))) continue
+    seen.add(preview)
+    if (original) seen.add(original)
+    images.push({ title: match[1] || 'Image result', preview, original })
+  }
+  return images
+}
+
 /** Renders Markdown, KaTeX math, Mermaid diagrams, structured Charts, and safe generated/attributed images. */
 export default function ChatMarkdown({ content, isStreaming = false }: { content: string; isStreaming?: boolean }) {
+  const [imageSort, setImageSort] = useState('relevance')
+  const images = isStreaming ? [] : getSearchImages(content)
+  if (images.length) {
+    const sortedImages = imageSort === 'title'
+      ? [...images].sort((a, b) => a.title.localeCompare(b.title))
+      : images
+    return (
+      <section aria-label="Image results">
+        {images.length > 1 && (
+          <label className="mb-3 flex items-center justify-end gap-2 text-xs text-[var(--omni-text-muted)]">
+            Sort by
+            <select
+              value={imageSort}
+              onChange={(event) => setImageSort(event.target.value)}
+              className="rounded-lg border border-[var(--omni-border)] bg-[var(--omni-surface-2)] px-2 py-1.5 text-[var(--omni-text)]"
+            >
+              <option value="relevance">Search order</option>
+              <option value="title">Title A–Z</option>
+            </select>
+          </label>
+        )}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3">
+          {sortedImages.map((image) => <SearchImageTile key={image.preview} {...image} />)}
+        </div>
+      </section>
+    )
+  }
+
   return (
     <div className="min-w-0 whitespace-normal text-[15px] leading-7 [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
       <Markdown
@@ -26,7 +104,7 @@ export default function ChatMarkdown({ content, isStreaming = false }: { content
           ol: ({ children, start }) => <ol start={start} className="mb-3.5 ml-5 list-decimal space-y-1.5 marker:text-[var(--omni-text-subtle)]">{children}</ol>,
           strong: ({ children }) => <strong className="font-semibold text-[var(--omni-text)]">{children}</strong>,
           blockquote: ({ children }) => (
-            <blockquote className="my-4 rounded-r-xl border-l-2 border-[var(--omni-accent)] bg-[var(--omni-surface-2)]/70 py-2 pl-4 pr-3 text-[var(--omni-text-muted)]">
+            <blockquote className="my-4 rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] px-4 py-3 text-[var(--ds-text-2)]">
               {children}
             </blockquote>
           ),
@@ -50,7 +128,10 @@ export default function ChatMarkdown({ content, isStreaming = false }: { content
               }
             }
             return (
-              <pre className="my-4 max-w-full overflow-x-auto rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)] p-4 font-mono text-[13px] leading-6 shadow-xs">
+              <pre
+                data-motion-id="MOTION-000351"
+                className="omni-section-settle my-4 max-w-full overflow-x-auto rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)] p-4 font-mono text-[13px] leading-6 shadow-xs transition-colors duration-150 hover:border-[var(--omni-border-strong)]"
+              >
                 {children}
               </pre>
             )
@@ -61,7 +142,10 @@ export default function ChatMarkdown({ content, isStreaming = false }: { content
             </code>
           ),
           table: ({ children }) => (
-            <div className="my-4 max-w-full overflow-x-auto rounded-xl border border-[var(--omni-border)]">
+            <div
+              data-motion-id="MOTION-000352"
+              className="omni-card-stagger my-4 max-w-full overflow-x-auto rounded-xl border border-[var(--omni-border)]"
+            >
               <table className="w-full border-collapse text-left text-sm">{children}</table>
             </div>
           ),

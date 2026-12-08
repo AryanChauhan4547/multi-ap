@@ -1,170 +1,738 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, lazy, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useTheme } from '@/hooks/use-theme'
+import { useMotion } from '@/providers/MotionProvider'
+import { OmniBrand } from '@/components/omni-logo'
 import {
-  ArrowRightIcon,
-  Bars3Icon,
-  BoltIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  CircleStackIcon,
-  CodeBracketIcon,
-  CommandLineIcon,
-  DocumentTextIcon,
-  MoonIcon,
-  ScaleIcon,
-  ShieldCheckIcon,
-  SparklesIcon,
-  SunIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/outline'
+  ACTIVE_TARGET_FAMILIES,
+  ACTIVE_WORKSPACE_TARGETS,
+  compilePrompt,
+  TARGET_FAMILY_LABELS,
+  WORKSPACE_LABELS,
+  type PromptTargetFamily,
+  type PromptWorkspaceTarget,
+} from '@/lib/prompt-intelligence'
+import { FollowText } from '@/components/motion/effects/FollowText'
+import { LiquidGlass } from '@/components/motion/effects/LiquidGlass'
+import { FlashlightMode } from '@/components/motion/effects/FlashlightMode'
+import { MorphingMenuIcon } from '@/components/motion/controls/MorphingMenuIcon'
+import { ExpandingNavigation } from '@/components/motion/controls/ExpandingNavigation'
+import { DockMagnification } from '@/components/motion/controls/DockMagnification'
+import { RollingText } from '@/components/motion/typography/RollingText'
+import { MaskedTextReveal } from '@/components/motion/typography/MaskedTextReveal'
+import { TextScramble } from '@/components/motion/typography/TextScramble'
+import { MagneticButton } from '@/components/motion/cursor-physics/MagneticButton'
+import { SpringPhysicsCard } from '@/components/motion/cursor-physics/SpringPhysicsCard'
+import { CursorMomentumTilt } from '@/components/motion/cursor-physics/CursorMomentumTilt'
+import { Cube3DTransition } from '@/components/motion/transitions/Cube3DTransition'
+import { LiquidMorphTransition } from '@/components/motion/transitions/LiquidMorphTransition'
+import {
+  ArrowRight,
+  BarChart3,
+  Bot,
+  Database,
+  Film,
+  FolderKanban,
+  Lock,
+  MessageSquare,
+  Moon,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+} from 'lucide-react'
 
-const navItems = [
-  { label: 'Product', href: '#product' },
-  { label: 'How it works', href: '#how-it-works' },
-  { label: 'Pricing', href: '#pricing' },
-  { label: 'Security', href: '#security' },
-]
+const LazySilkPage = lazy(() =>
+  import('@/components/motion/effects/SilkPage').then((m) => ({ default: m.SilkPage })),
+)
+const LazyOmniModelConstellationHero = lazy(() =>
+  import('@/components/motion/webgl/OmniModelConstellationHero').then((m) => ({
+    default: m.OmniModelConstellationHero,
+  })),
+)
+const LazyFluidShaderDistortion = lazy(() =>
+  import('@/components/motion/webgl/FluidShaderDistortion').then((m) => ({
+    default: m.FluidShaderDistortion,
+  })),
+)
+const LazyPourScroll = lazy(() =>
+  import('@/components/motion/effects/PourScroll').then((m) => ({ default: m.PourScroll })),
+)
+const LazyScrollSvgDraw = lazy(() =>
+  import('@/components/motion/scroll/ScrollSvgDraw').then((m) => ({ default: m.ScrollSvgDraw })),
+)
+const LazyCurtainReveal = lazy(() =>
+  import('@/components/motion/transitions/CurtainReveal').then((m) => ({ default: m.CurtainReveal })),
+)
+const LazyProceduralFabricWaves = lazy(() =>
+  import('@/components/motion/webgl/ProceduralFabricWaves').then((m) => ({
+    default: m.ProceduralFabricWaves,
+  })),
+)
+const LazyChromaticPrismSpectrum = lazy(() =>
+  import('@/components/motion/webgl/ChromaticPrismSpectrum').then((m) => ({
+    default: m.ChromaticPrismSpectrum,
+  })),
+)
+const LazyPhotoTrail = lazy(() =>
+  import('@/components/motion/effects/PhotoTrail').then((m) => ({ default: m.PhotoTrail })),
+)
+const LazyCardStack3D = lazy(() =>
+  import('@/components/motion/scroll/CardStack3D').then((m) => ({ default: m.CardStack3D })),
+)
+const LazyParticleAttraction = lazy(() =>
+  import('@/components/motion/cursor-physics/ParticleAttraction').then((m) => ({
+    default: m.ParticleAttraction,
+  })),
+)
 
-const featureCards = [
-  {
-    icon: ScaleIcon,
-    eyebrow: 'Compare clearly',
-    title: 'See more than one answer at a time.',
-    description: 'Run a prompt across the models you choose and compare latency, usage, and output in one focused workspace.',
-    accent: 'blue',
-  },
-  {
-    icon: BoltIcon,
-    eyebrow: 'Route intelligently',
-    title: 'The right model for the task.',
-    description: 'Set a routing profile around quality, speed, or budget. OmniAI explains the route before you send.',
-    accent: 'amber',
-  },
-  {
-    icon: CircleStackIcon,
-    eyebrow: 'Keep context close',
-    title: 'Projects that remember what matters.',
-    description: 'Organize conversations, documents, and instructions into durable workspaces with clear boundaries.',
-    accent: 'emerald',
-  },
-]
-
-const workflowSteps = [
-  { number: '01', title: 'Connect', description: 'Bring your approved provider accounts or use a platform connection.' },
-  { number: '02', title: 'Compose', description: 'Start with a conversation, project, comparison, or agent.' },
-  { number: '03', title: 'Understand', description: 'Track sources, latency, tokens, and cost as you work.' },
-]
-
-const plans = [
-  { name: 'Starter', price: '$0', description: 'For exploring a multi-model workflow.', features: ['Core model access', 'Conversation history', 'Personal projects'], action: 'Start free', featured: false },
-  { name: 'Pro', price: '$24', description: 'For builders who want more control.', features: ['Everything in Starter', 'Model comparison', 'Consensus and Auto Mode', 'Usage analytics'], action: 'Choose Pro', featured: true },
-  { name: 'Team', price: 'Custom', description: 'For teams with shared context and governance.', features: ['Everything in Pro', 'Shared projects and agents', 'Centralized controls', 'Priority support'], action: 'Talk to us', featured: false },
-]
-
-function LogoMark() {
-  return (
-    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--primary)] text-white shadow-lg shadow-blue-200 dark:shadow-blue-950/40" aria-hidden="true">
-      <SparklesIcon className="h-5 w-5" />
-    </span>
-  )
+interface WorkspacePillar {
+  id: string
+  index: string
+  title: string
+  summary: string
+  href: string
+  icon: typeof MessageSquare
+  bullets: readonly string[]
 }
 
+const PLATFORM_PILLARS: readonly WorkspacePillar[] = [
+  {
+    id: 'chat',
+    index: '01',
+    title: 'Multi-Model Chat',
+    summary: 'Stream across configured OpenAI, Anthropic, Google Gemini, and local Ollama models in one clean workspace.',
+    href: '/workspace/chat',
+    icon: MessageSquare,
+    bullets: ['Streaming responses & file attachments', 'Auto-route or explicit model selection', 'Private workspace conversation history'],
+  },
+  {
+    id: 'ai-studio',
+    index: '02',
+    title: 'AI Studio',
+    summary: 'Optimize prompts automatically, build visual workflows, and evaluate structured instructions side by side.',
+    href: '/workspace/ai-studio',
+    icon: Sparkles,
+    bullets: ['Deterministic prompt compiler & debugger', 'Visual drag-and-drop workflow canvas', 'Read-only Paperclip orchestration sync'],
+  },
+  {
+    id: 'research',
+    index: '03',
+    title: 'Deep Research',
+    summary: 'Turn a focused question into structured research plans, multi-source citations, and clean reports.',
+    href: '/workspace/research',
+    icon: Search,
+    bullets: ['Question strategist & source filters', 'Structured citation tracking', 'Markdown, JSON, CSV, and DOCX export'],
+  },
+  {
+    id: 'media',
+    index: '04',
+    title: 'Media Studio',
+    summary: 'Generate images with guided prompts and explore curated visual discovery inside separated studio tabs.',
+    href: '/workspace/media',
+    icon: Film,
+    bullets: ['Guided style & aspect ratio presets', 'Full-screen image viewer & inspection', 'Isolated protected media boundaries'],
+  },
+  {
+    id: 'intelligence',
+    index: '05',
+    title: 'Projects & Knowledge',
+    summary: 'Organize threads into projects, index private documents for RAG, and analyze structured tables in Data Lab.',
+    href: '/workspace/projects',
+    icon: Database,
+    bullets: ['Project instructions & OMNI Canvas', 'Private RAG document collections', 'CSV/XLSX SQL & chart analysis'],
+  },
+]
+
+const SECURITY_ITEMS = [
+  {
+    title: 'Isolated Accounts & Passkeys',
+    detail: 'Email verification, Auth.js session versioning, WebAuthn passkeys, and role-based admin controls.',
+    icon: ShieldCheck,
+  },
+  {
+    title: 'Encrypted Provider Credentials',
+    detail: 'API keys stay server-side with strict same-origin guards and zero client secret exposure.',
+    icon: Lock,
+  },
+  {
+    title: 'Transparent Usage & Plans',
+    detail: 'Live token metering, clear monthly allowances, and instant guest trial without account creation.',
+    icon: Sparkles,
+  },
+] as const
+
+const FALLBACK_WORKSPACES: readonly PromptWorkspaceTarget[] = ['chat', 'research', 'image']
+const FALLBACK_FAMILIES: readonly PromptTargetFamily[] = ['general', 'openai', 'anthropic', 'gemini', 'local-ollama']
+
 export default function LandingPage() {
-  const [menuOpen, setMenuOpen] = useState(false)
   const { theme, toggleTheme } = useTheme()
-  const darkMode = theme === 'dark'
+  const { effectiveQuality } = useMotion()
+  const isDark = theme === 'dark'
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [activePillarId, setActivePillarId] = useState<string>(PLATFORM_PILLARS[0].id)
+  const [demoInput, setDemoInput] = useState('Research renewable energy grid storage breakthroughs for 2026')
+  const [demoWorkspace, setDemoWorkspace] = useState<PromptWorkspaceTarget>('research')
+  const [demoFamily, setDemoFamily] = useState<PromptTargetFamily>('general')
+
+  const activePillarIndex = Math.max(
+    0,
+    PLATFORM_PILLARS.findIndex((p) => p.id === activePillarId),
+  )
+  const activePillar = PLATFORM_PILLARS[activePillarIndex] ?? PLATFORM_PILLARS[0]
+
+  const workspaceOptions = ACTIVE_WORKSPACE_TARGETS?.length ? ACTIVE_WORKSPACE_TARGETS : FALLBACK_WORKSPACES
+  const familyOptions = ACTIVE_TARGET_FAMILIES?.length ? ACTIVE_TARGET_FAMILIES : FALLBACK_FAMILIES
+
+  const compiled = useMemo(
+    () =>
+      compilePrompt({
+        prompt: demoInput,
+        workspace: demoWorkspace,
+        targetFamily: demoFamily,
+      }),
+    [demoFamily, demoInput, demoWorkspace],
+  )
+
+  const cubeFaces = useMemo(
+    () =>
+      PLATFORM_PILLARS.map((pillar) => {
+        const Icon = pillar.icon
+        return {
+          id: pillar.id,
+          content: (
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel-2)]/90 p-5">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ds-text-3)]">
+                  Surface {pillar.index}
+                </span>
+                <Icon className="h-4 w-4 text-[var(--ds-accent)]" />
+              </div>
+              <div className="mt-4">
+                <p className="text-base font-semibold text-[var(--ds-text)]">{pillar.title}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--ds-text-2)]">{pillar.summary}</p>
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-[var(--ds-line)] pt-3 text-[11px] text-[var(--ds-text-3)]">
+                <span>Ready in Studio</span>
+                <Link href={pillar.href} className="font-medium text-[var(--ds-text)] hover:underline">
+                  Launch →
+                </Link>
+              </div>
+            </div>
+          ),
+        }
+      }),
+    [],
+  )
+
+  const creativeStackCards = useMemo(
+    () => [
+      {
+        id: 'stack-routing',
+        content: (
+          <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6 shadow-sm">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ds-text-3)]">01 · Routing</span>
+            <h3 className="mt-2 text-lg font-semibold text-[var(--ds-text)]">Multi-Provider Model Orchestration</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--ds-text-2)]">
+              Switch effortlessly between OpenAI, Anthropic, Google Gemini, DeepSeek, Mistral, and local Ollama without losing conversation context.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: 'stack-research',
+        content: (
+          <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6 shadow-sm">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ds-text-3)]">02 · Grounding</span>
+            <h3 className="mt-2 text-lg font-semibold text-[var(--ds-text)]">Citation-First Deep Research</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--ds-text-2)]">
+              Inspect source provenance, export structured Markdown, JSON, CSV, or DOCX reports, and organize findings into private knowledge collections.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: 'stack-studio',
+        content: (
+          <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6 shadow-sm">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ds-text-3)]">03 · Execution</span>
+            <h3 className="mt-2 text-lg font-semibold text-[var(--ds-text)]">Deterministic AI Studio & Workflows</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--ds-text-2)]">
+              Compile prompts with semantic diagnostics, chain visual workflow nodes, and inspect Paperclip orchestration safely.
+            </p>
+          </div>
+        ),
+      },
+    ],
+    [],
+  )
+
+  const dockItems = useMemo(
+    () => [
+      { id: 'dock-chat', label: 'Chat', href: '/workspace/chat', icon: <MessageSquare className="h-4 w-4" /> },
+      { id: 'dock-studio', label: 'AI Studio', href: '/workspace/ai-studio', icon: <Sparkles className="h-4 w-4" /> },
+      { id: 'dock-research', label: 'Research', href: '/workspace/research', icon: <Search className="h-4 w-4" /> },
+      { id: 'dock-media', label: 'Media', href: '/workspace/media', icon: <Film className="h-4 w-4" /> },
+      { id: 'dock-projects', label: 'Projects', href: '/workspace/projects', icon: <FolderKanban className="h-4 w-4" /> },
+      { id: 'dock-datalab', label: 'Data Lab', href: '/workspace/data-lab', icon: <BarChart3 className="h-4 w-4" /> },
+      { id: 'dock-agents', label: 'Agents', href: '/workspace/agents', icon: <Bot className="h-4 w-4" /> },
+    ],
+    [],
+  )
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
-      <div className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[640px] bg-[radial-gradient(circle_at_70%_10%,rgba(44,110,237,0.16),transparent_42%),radial-gradient(circle_at_10%_30%,rgba(32,87,193,0.09),transparent_34%)]" />
+    <div className="min-h-dvh bg-[var(--ds-bg)] text-[var(--ds-text)]">
+      {/* 1. Sticky LiquidGlass Header */}
+      <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <LiquidGlass className="rounded-2xl px-4 py-2.5 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <OmniBrand href="/" />
 
-      <header className="relative z-20 border-b border-[var(--border)]/70 bg-[var(--background)]/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
-          <Link href="/" className="flex items-center gap-3" aria-label="OmniAI Studio home">
-            <LogoMark />
-            <span className="text-[15px] font-semibold tracking-[-0.02em]">OmniAI <span className="text-[var(--text-secondary)]">Studio</span></span>
-          </Link>
+              <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
+                <a href="#workspaces" className="text-xs font-medium text-[var(--ds-text-2)] transition-colors hover:text-[var(--ds-text)]">
+                  <RollingText text="Workspaces" />
+                </a>
+                <a href="#engine" className="text-xs font-medium text-[var(--ds-text-2)] transition-colors hover:text-[var(--ds-text)]">
+                  <RollingText text="Engine" />
+                </a>
+                <a href="#ai-studio" className="text-xs font-medium text-[var(--ds-text-2)] transition-colors hover:text-[var(--ds-text)]">
+                  <RollingText text="AI Studio" />
+                </a>
+                <a href="#security" className="text-xs font-medium text-[var(--ds-text-2)] transition-colors hover:text-[var(--ds-text)]">
+                  <RollingText text="Security" />
+                </a>
+              </nav>
 
-          <nav className="hidden items-center gap-8 md:flex" aria-label="Primary navigation">
-            {navItems.map((item) => <a key={item.label} href={item.href} className="text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--foreground)]">{item.label}</a>)}
-          </nav>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] text-[var(--ds-text-2)] transition-colors hover:text-[var(--ds-text)]"
+                >
+                  <span
+                    key={theme}
+                    data-motion-id="MOTION-0138"
+                    style={{
+                      animation:
+                        effectiveQuality === 'static'
+                          ? 'none'
+                          : 'omniCelestialSwap 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both',
+                    }}
+                    className="inline-flex items-center justify-center"
+                  >
+                    {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                  </span>
+                </button>
 
-          <div className="hidden items-center gap-3 md:flex">
-            <button onClick={toggleTheme} className="btn-ghost h-9 w-9 p-0 text-[var(--text-secondary)]" aria-label={darkMode ? 'Use light theme' : 'Use dark theme'}>
-              {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-            </button>
-            <Link href="/workspace" className="btn-ghost">Sign in</Link>
-            <Link href="/workspace" className="btn-primary">Open workspace <ArrowRightIcon className="ml-2 h-4 w-4" /></Link>
-          </div>
+                <Link
+                  href="/auth/signin"
+                  className="hidden h-8 items-center rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] px-3 text-xs font-medium text-[var(--ds-text)] transition-colors hover:bg-[var(--ds-hover)] sm:inline-flex"
+                >
+                  Sign In / Create Account
+                </Link>
 
-          <button onClick={() => setMenuOpen((open) => !open)} className="btn-ghost h-10 w-10 p-0 md:hidden" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}>
-            {menuOpen ? <XMarkIcon className="h-5 w-5" /> : <Bars3Icon className="h-5 w-5" />}
-          </button>
-        </div>
-        {menuOpen && (
-          <div className="border-t border-[var(--border)] bg-[var(--sidebar)] px-5 py-4 md:hidden">
-            <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-              {navItems.map((item) => <a key={item.label} onClick={() => setMenuOpen(false)} href={item.href} className="rounded-lg px-3 py-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--background)] hover:text-[var(--foreground)]">{item.label}</a>)}
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-4">
-                <Link href="/workspace" className="btn-outline">Sign in</Link>
-                <Link href="/workspace" className="btn-primary">Open workspace</Link>
+                <MagneticButton className="inline-flex">
+                  <Link
+                    href="/guest"
+                    className="inline-flex h-8 items-center rounded-lg bg-[var(--ds-text)] px-3 text-xs font-medium text-[var(--ds-bg)] transition-opacity hover:opacity-90"
+                  >
+                    Try Without Login
+                  </Link>
+                </MagneticButton>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen((v) => !v)}
+                  aria-label="Toggle navigation menu"
+                  aria-expanded={mobileMenuOpen}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] md:hidden"
+                >
+                  <MorphingMenuIcon open={mobileMenuOpen} size={15} />
+                </button>
               </div>
-            </nav>
-          </div>
-        )}
+            </div>
+
+            <ExpandingNavigation open={mobileMenuOpen} className="md:hidden">
+              <div className="mt-3 flex flex-col gap-2 border-t border-[var(--ds-line)] pt-3 text-xs">
+                <a href="#workspaces" onClick={() => setMobileMenuOpen(false)} className="py-1 text-[var(--ds-text-2)]">
+                  Workspaces
+                </a>
+                <a href="#engine" onClick={() => setMobileMenuOpen(false)} className="py-1 text-[var(--ds-text-2)]">
+                  Engine
+                </a>
+                <a href="#ai-studio" onClick={() => setMobileMenuOpen(false)} className="py-1 text-[var(--ds-text-2)]">
+                  AI Studio
+                </a>
+                <a href="#security" onClick={() => setMobileMenuOpen(false)} className="py-1 text-[var(--ds-text-2)]">
+                  Security
+                </a>
+                <Link href="/auth/signin" onClick={() => setMobileMenuOpen(false)} className="py-1 font-medium text-[var(--ds-text)]">
+                  Sign In / Create Account
+                </Link>
+              </div>
+            </ExpandingNavigation>
+          </LiquidGlass>
+        </div>
       </header>
 
-      <section className="relative z-10 mx-auto grid max-w-7xl items-center gap-14 px-5 pb-24 pt-20 sm:px-8 sm:pt-28 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16 lg:px-10 lg:pb-32">
-        <div className="max-w-2xl">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--sidebar)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-sm">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
-            A clearer way to work with AI
-          </div>
-          <h1 className="max-w-3xl text-5xl font-semibold leading-[1.06] tracking-[-0.055em] sm:text-6xl lg:text-[72px]">One workspace.<br /><span className="text-[var(--primary)]">Every useful model.</span></h1>
-          <p className="mt-7 max-w-xl text-base leading-7 text-[var(--text-secondary)] sm:text-lg sm:leading-8">Bring your models, context, and AI workflows together. Compare answers, route work intelligently, and build a system that stays understandable as it grows.</p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Link href="/guest" className="btn-primary h-12 px-5">Try Without Login <ArrowRightIcon className="ml-2 h-4 w-4" /></Link>
-            <Link href="/auth/signin" className="btn-outline h-12 px-5">Sign Up / Log In</Link>
-          </div>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-[var(--text-secondary)]">
-            <span className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--success)]" />No credit card required</span>
-            <span className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--success)]" />Your keys, your control</span>
-          </div>
+      {/* Chapter 1: Cinematic Hero (SilkPage + InteractiveParticleCloud + FollowText + OrbitSystem3D) */}
+      <section data-motion-id="MOTION-0139" className="mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-6 sm:pt-12">
+        <Suspense
+          fallback={
+            <div className="rounded-3xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-8 sm:p-12">
+              <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+                One Studio. Endless Possibilities.
+              </h1>
+            </div>
+          }
+        >
+          <LazySilkPage
+            intensity={0.78}
+            className="rounded-3xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-8 sm:p-12"
+          >
+            <div className="grid items-center gap-10 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--ds-line)] bg-[var(--ds-bg)]/80 px-3 py-1 text-[11px] font-medium text-[var(--ds-text-2)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                  Unified Multi-Model AI Workspace
+                </div>
+
+                <FollowText
+                  as="h1"
+                  text="One Studio. Endless Possibilities."
+                  intensity={0.85}
+                  className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-[var(--ds-text)] sm:text-5xl"
+                />
+
+                <MaskedTextReveal
+                  as="p"
+                  lines={['Chat, research, create, analyze, and automate with leading AI models in one calm, focused workspace.']}
+                  delay={0.06}
+                  className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--ds-text-2)] sm:text-base"
+                />
+
+                <div className="mt-7 flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/workspace"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[var(--ds-text)] px-4 py-2.5 text-xs font-medium text-[var(--ds-bg)] transition-opacity hover:opacity-90 sm:text-sm"
+                  >
+                    <MagneticButton className="inline-flex items-center gap-2">
+                      <span>Launch OmniAI Studio</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </MagneticButton>
+                  </Link>
+                  <Link
+                    href="/guest"
+                    className="inline-flex items-center rounded-xl border border-[var(--ds-line)] bg-[var(--ds-bg)]/70 px-4 py-2.5 text-xs font-medium text-[var(--ds-text)] transition-colors hover:bg-[var(--ds-hover)] sm:text-sm"
+                  >
+                    Try Without Login
+                  </Link>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5">
+                <Suspense
+                  fallback={
+                    <div className="flex h-[320px] items-center justify-center rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-bg)]/85 text-xs text-[var(--ds-text-3)]">
+                      OmniAI Model Constellation
+                    </div>
+                  }
+                >
+                  <LazyOmniModelConstellationHero className="h-[320px] w-full" />
+                </Suspense>
+              </div>
+            </div>
+          </LazySilkPage>
+        </Suspense>
+      </section>
+
+      {/* Chapter 2: Fluid Scroll Storytelling (WebGL2 FluidShaderDistortion + PourScroll + ScrollSvgDraw) */}
+      <section id="engine" data-motion-id="MOTION-0140" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <Suspense fallback={<div className="h-72 rounded-3xl border border-[var(--ds-line)] bg-[var(--ds-panel)]" />}>
+          <LazyPourScroll className="rounded-3xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6 sm:p-10">
+            <div className="grid items-center gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-6">
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ds-text-3)]">
+                  Adaptive Model Engine
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--ds-text)] sm:text-3xl">
+                  One fluid pipeline from draft thought to verified execution.
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-[var(--ds-text-2)]">
+                  OmniAI routes prompts across configured flagship and local models while preserving citations, file context, and structured workflow state.
+                </p>
+                <div className="mt-6">
+                  <Suspense fallback={null}>
+                    <LazyScrollSvgDraw
+                      ariaLabel="Multi-model routing architecture diagram"
+                      className="h-24 w-full"
+                    />
+                  </Suspense>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6">
+                <div className="relative overflow-hidden rounded-2xl border border-[var(--ds-line)]">
+                  <Suspense fallback={<div className="h-64 bg-[var(--ds-panel-2)]" />}>
+                    <LazyFluidShaderDistortion intensity={0.95} className="h-64 w-full" />
+                  </Suspense>
+                  <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/60 px-2.5 py-1 font-mono text-[10px] font-medium text-sky-100 backdrop-blur-md">
+                      <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
+                      WebGL2 Fluid Advection
+                    </span>
+                    <span className="rounded-full border border-white/20 bg-slate-950/55 px-2.5 py-1 font-mono text-[10px] text-white/85 backdrop-blur-md">
+                      Input → Router → Verified Output
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </LazyPourScroll>
+        </Suspense>
+      </section>
+
+      {/* Chapter 3: Interactive 5-Workspace Showcase (SpringPhysicsCard + CurtainReveal + Cube3DTransition) */}
+      <section id="workspaces" data-motion-id="MOTION-0141" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="mb-6">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ds-text-3)]">
+            Workspaces
+          </p>
+          <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--ds-text)]">
+            Five focused surfaces, one account.
+          </h2>
         </div>
 
-        <div className="relative mx-auto w-full max-w-[560px] lg:ml-auto">
-          <div className="absolute -inset-5 rounded-[32px] bg-blue-200/25 blur-3xl dark:bg-blue-950/25" />
-          <div className="relative rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-2 shadow-2xl shadow-blue-900/10">
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
-              <div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[var(--success)]" /><span className="text-xs font-medium">Comparison workspace</span></div>
-              <span className="rounded-md bg-[var(--background)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">Draft</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3">
-              {['Model A', 'Model B', 'Model C'].map((model, index) => <div key={model} className={`rounded-xl border border-[var(--border)] p-3 ${index === 0 ? 'bg-blue-50/70 dark:bg-blue-950/20' : 'bg-[var(--background)]'}`}><div className="mb-4 flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">{model}</span><span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" /></div><div className="space-y-2"><div className="h-2 w-4/5 rounded bg-[var(--border)]" /><div className="h-2 w-full rounded bg-[var(--border)]" /><div className="h-2 w-3/5 rounded bg-[var(--border)]" /></div><div className="mt-8 flex justify-between text-[9px] text-[var(--text-secondary)]"><span>Ready</span><span>—</span></div></div>)}
-            </div>
-            <div className="m-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)] p-4"><div className="flex items-center gap-2 text-xs font-medium"><CommandLineIcon className="h-4 w-4 text-[var(--primary)]" /> Add a prompt to compare selected models</div><div className="mt-3 h-9 rounded-lg border border-[var(--border)] bg-[var(--sidebar)]" /></div>
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="space-y-2 lg:col-span-5">
+            {PLATFORM_PILLARS.map((pillar) => {
+              const Icon = pillar.icon
+              const selected = pillar.id === activePillar.id
+              return (
+                <SpringPhysicsCard key={pillar.id}>
+                  <button
+                    type="button"
+                    onClick={() => setActivePillarId(pillar.id)}
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+                      selected
+                        ? 'border-[var(--ds-text)] bg-[var(--ds-panel)]'
+                        : 'border-[var(--ds-line)] bg-transparent hover:bg-[var(--ds-panel)]/60'
+                    }`}
+                  >
+                    <span className="font-mono text-[11px] text-[var(--ds-text-3)]">{pillar.index}</span>
+                    <Icon className="h-4 w-4 shrink-0 text-[var(--ds-text-2)]" />
+                    <span className="text-sm font-medium text-[var(--ds-text)]">{pillar.title}</span>
+                  </button>
+                </SpringPhysicsCard>
+              )
+            })}
           </div>
-          <div className="absolute -bottom-6 -left-5 hidden rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-3 shadow-xl sm:block"><div className="flex items-center gap-2"><div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"><ShieldCheckIcon className="h-4 w-4" /></div><div><p className="text-[10px] font-semibold">Usage visible</p><p className="text-[9px] text-[var(--text-secondary)]">Tokens · latency · cost</p></div></div></div>
+
+          <div className="grid gap-4 lg:col-span-7">
+            <CursorMomentumTilt maxTiltDeg={4}>
+              <Suspense
+                fallback={
+                  <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6">
+                    <h3 className="text-lg font-semibold">{activePillar.title}</h3>
+                    <p className="mt-2 text-sm text-[var(--ds-text-2)]">{activePillar.summary}</p>
+                  </div>
+                }
+              >
+                <LazyCurtainReveal
+                  activeKey={activePillar.id}
+                  className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6 sm:p-8"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ds-text-3)]">
+                      Workspace {activePillar.index}
+                    </span>
+                    <Link
+                      href={activePillar.href}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ds-text)] hover:underline"
+                    >
+                      <span>Open {activePillar.title}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+
+                  <h3 className="mt-3 text-xl font-semibold tracking-tight text-[var(--ds-text)]">
+                    {activePillar.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--ds-text-2)]">
+                    {activePillar.summary}
+                  </p>
+
+                  <ul className="mt-5 space-y-2 border-t border-[var(--ds-line)] pt-4">
+                    {activePillar.bullets.map((item) => (
+                      <li key={item} className="flex items-center gap-2 text-xs text-[var(--ds-text-2)]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--ds-text-3)]" aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </LazyCurtainReveal>
+              </Suspense>
+            </CursorMomentumTilt>
+
+            <Cube3DTransition faces={cubeFaces} activeIndex={activePillarIndex} className="min-h-[168px]" />
+          </div>
         </div>
       </section>
 
-      <section id="product" className="border-y border-[var(--border)] bg-[var(--sidebar)] py-20 sm:py-24">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-          <div className="max-w-2xl"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">Designed for signal</p><h2 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">AI gets more useful when the system around it is clear.</h2><p className="mt-4 text-base leading-7 text-[var(--text-secondary)]">OmniAI Studio gives every interaction a home, every provider a boundary, and every decision enough context to be understood.</p></div>
-          <div className="mt-12 grid gap-4 lg:grid-cols-3">{featureCards.map((feature) => { const Icon = feature.icon; return <article key={feature.title} className="group rounded-2xl border border-[var(--border)] bg-[var(--background)] p-6 transition-transform hover:-translate-y-1"><div className={`flex h-11 w-11 items-center justify-center rounded-xl ${feature.accent === 'blue' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : feature.accent === 'amber' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'}`}><Icon className="h-5 w-5" /></div><p className="mt-8 text-xs font-semibold uppercase tracking-[0.13em] text-[var(--text-secondary)]">{feature.eyebrow}</p><h3 className="mt-3 text-xl font-semibold tracking-[-0.025em]">{feature.title}</h3><p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">{feature.description}</p><a href="#how-it-works" className="mt-6 inline-flex items-center text-sm font-medium text-[var(--primary)]">Explore the workflow <ArrowRightIcon className="ml-1.5 h-4 w-4 transition-transform group-hover:translate-x-1" /></a></article> })}</div>
+      {/* Chapter 4: Creative & Optical Stage (ProceduralFabricWaves + DynamicCausticLighting + PhotoTrail + CardStack3D) */}
+      <section data-motion-id="MOTION-0142" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <div className="relative overflow-hidden rounded-3xl border border-[var(--ds-line)] bg-[var(--ds-panel)]">
+              <Suspense fallback={<div className="h-80 bg-[var(--ds-panel)]" />}>
+                <LazyProceduralFabricWaves className="absolute inset-0 h-full w-full opacity-55" />
+              </Suspense>
+              <div className="relative z-10 p-6 sm:p-8">
+                <div className="max-w-md">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ds-text-3)]">
+                    Creative Studio Surface
+                  </p>
+                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--ds-text)]">
+                    Move across the canvas to explore OmniAI surfaces.
+                  </h2>
+                  <p className="mt-2 text-xs leading-relaxed text-[var(--ds-text-2)]">
+                    Interactive media generation, structured research artifacts, and visual workflows live inside calm, high-contrast workspaces.
+                  </p>
+                </div>
+                <Suspense fallback={<div className="mt-4 h-44" />}>
+                  <LazyPhotoTrail className="mt-4 min-h-[180px]" />
+                </Suspense>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-4 lg:col-span-5">
+            <div className="overflow-hidden rounded-2xl border border-[var(--ds-line)]">
+              <Suspense fallback={<div className="h-32 bg-[var(--ds-panel)]" />}>
+                <LazyChromaticPrismSpectrum className="h-32 w-full" />
+              </Suspense>
+            </div>
+            <Suspense fallback={null}>
+              <LazyCardStack3D cards={creativeStackCards} topOffsetPx={84} />
+            </Suspense>
+          </div>
         </div>
       </section>
 
-      <section id="how-it-works" className="mx-auto grid max-w-7xl gap-14 px-5 py-20 sm:px-8 sm:py-24 lg:grid-cols-[0.8fr_1.2fr] lg:px-10"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">A calmer workflow</p><h2 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">From first prompt to repeatable system.</h2><p className="mt-5 max-w-md text-base leading-7 text-[var(--text-secondary)]">Start small, then add structure only where it helps. OmniAI Studio is built to make the next good decision obvious.</p></div><div className="grid gap-3">{workflowSteps.map((step) => <div key={step.number} className="flex gap-5 rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-5 sm:p-6"><span className="font-mono text-sm text-[var(--primary)]">{step.number}</span><div><h3 className="font-semibold">{step.title}</h3><p className="mt-1.5 text-sm leading-6 text-[var(--text-secondary)]">{step.description}</p></div></div>)}</div></section>
+      {/* Chapter 5: Live AI Studio Prompt Intelligence (FlashlightMode + LiquidMorphTransition + TextScramble) */}
+      <section id="ai-studio" data-motion-id="MOTION-0143" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <FlashlightMode variant="chrome" radiusPx={280}>
+          <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6 sm:p-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ds-text-3)]">
+                  <TextScramble text="AI STUDIO PREVIEW" />
+                </p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight text-[var(--ds-text)]">
+                  Try deterministic prompt optimization right here.
+                </h2>
+              </div>
 
-      <section id="security" className="border-y border-[var(--border)] bg-[var(--sidebar)] py-16 sm:py-20"><div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-10"><div className="flex max-w-2xl gap-4"><ShieldCheckIcon className="mt-1 h-7 w-7 shrink-0 text-[var(--primary)]" /><div><h2 className="text-2xl font-semibold tracking-[-0.03em]">Built for control, not mystery.</h2><p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">Provider credentials stay separated from workspace content. Usage is visible. Sensitive actions can require approval. The foundation is designed to make responsible AI operations easier to audit.</p></div></div><Link href="/workspace" className="btn-outline shrink-0">View workspace <ArrowRightIcon className="ml-2 h-4 w-4" /></Link></div></section>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Target workspace"
+                  value={demoWorkspace}
+                  onChange={(e) => setDemoWorkspace(e.target.value as PromptWorkspaceTarget)}
+                  className="h-8 rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel-2)] px-2.5 text-xs text-[var(--ds-text)]"
+                >
+                  {workspaceOptions.map((ws) => (
+                    <option key={ws} value={ws}>
+                      {WORKSPACE_LABELS[ws] ?? ws}
+                    </option>
+                  ))}
+                </select>
 
-      <section id="pricing" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24 lg:px-10"><div className="text-center"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">Simple starting points</p><h2 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Choose the shape of your workspace.</h2><p className="mx-auto mt-4 max-w-xl text-base text-[var(--text-secondary)]">Plans are designed around how much structure and collaboration you need. Upgrade when the work asks for it.</p></div><div className="mx-auto mt-12 grid max-w-5xl gap-4 lg:grid-cols-3">{plans.map((plan) => <article key={plan.name} className={`relative rounded-2xl border p-6 ${plan.featured ? 'border-[var(--primary)] bg-blue-50/50 shadow-xl shadow-blue-900/10 dark:bg-blue-950/20' : 'border-[var(--border)] bg-[var(--sidebar)]'}`}>{plan.featured && <span className="absolute -top-3 left-6 rounded-full bg-[var(--primary)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white">Most popular</span>}<h3 className="font-semibold">{plan.name}</h3><p className="mt-3 text-sm text-[var(--text-secondary)]">{plan.description}</p><p className="mt-6 text-3xl font-semibold tracking-[-0.04em]">{plan.price}{plan.price.startsWith('$') && <span className="text-sm font-normal text-[var(--text-secondary)]"> / month</span>}</p><ul className="mt-6 space-y-3 border-t border-[var(--border)] pt-6">{plan.features.map((feature) => <li key={feature} className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"><CheckIcon className="h-4 w-4 text-[var(--success)]" />{feature}</li>)}</ul><Link href="/workspace" className={plan.featured ? 'btn-primary mt-8 w-full' : 'btn-outline mt-8 w-full'}>{plan.action}</Link></article>)}</div></section>
+                <select
+                  aria-label="Target model family"
+                  value={demoFamily}
+                  onChange={(e) => setDemoFamily(e.target.value as PromptTargetFamily)}
+                  className="h-8 rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel-2)] px-2.5 text-xs text-[var(--ds-text)]"
+                >
+                  {familyOptions.map((fam) => (
+                    <option key={fam} value={fam}>
+                      {TARGET_FAMILY_LABELS[fam] ?? fam}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
-      <footer className="border-t border-[var(--border)]"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10"><div className="flex items-center gap-2"><LogoMark /><span>© 2026 OmniAI Studio</span></div><div className="flex flex-wrap gap-5"><a href="#product" className="hover:text-[var(--foreground)]">Product</a><a href="#security" className="hover:text-[var(--foreground)]">Security</a><a href="#pricing" className="hover:text-[var(--foreground)]">Pricing</a><Link href="/workspace" className="hover:text-[var(--foreground)]">Workspace</Link></div></div></footer>
-    </main>
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              <textarea
+                rows={4}
+                value={demoInput}
+                onChange={(e) => setDemoInput(e.target.value)}
+                aria-label="Draft prompt"
+                className="w-full rounded-xl border border-[var(--ds-line)] bg-[var(--ds-bg)] p-3 text-xs leading-relaxed text-[var(--ds-text)] outline-none focus:border-[var(--ds-line-strong)]"
+              />
+              <LiquidMorphTransition activeKey={`${demoWorkspace}:${demoFamily}`}>
+                <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-xl border border-[var(--ds-line)] bg-[var(--ds-panel-2)] p-3 font-mono text-[11px] leading-relaxed text-[var(--ds-text-2)]">
+                  {compiled.optimizedPrompt}
+                </pre>
+              </LiquidMorphTransition>
+            </div>
+          </div>
+        </FlashlightMode>
+      </section>
+
+      {/* Chapter 6: Magnetic Security Lattice & Quick-Launch Dock Footer (ParticleAttraction + DockMagnification) */}
+      <section id="security" data-motion-id="MOTION-0144" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <Suspense fallback={<div className="rounded-3xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6" />}>
+          <LazyParticleAttraction
+            intensity={0.9}
+            className="rounded-3xl border border-[var(--ds-line)] bg-[var(--ds-panel)] p-6 sm:p-8"
+          >
+            <div className="grid gap-4 md:grid-cols-3">
+              {SECURITY_ITEMS.map((item) => {
+                const Icon = item.icon
+                return (
+                  <SpringPhysicsCard key={item.title}>
+                    <div className="h-full rounded-xl border border-[var(--ds-line)] bg-[var(--ds-bg)]/95 p-5 shadow-xs backdrop-blur-xs">
+                      <Icon className="h-4 w-4 text-[var(--ds-text-2)]" />
+                      <h3 className="mt-3 text-sm font-semibold text-[var(--ds-text)]">{item.title}</h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[var(--ds-text-2)]">{item.detail}</p>
+                    </div>
+                  </SpringPhysicsCard>
+                )
+              })}
+            </div>
+
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 border-t border-[var(--ds-line)] pt-6">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ds-text-3)]">
+                Jump directly into any workspace
+              </p>
+              <DockMagnification items={dockItems} className="max-w-full flex-wrap justify-center" />
+            </div>
+          </LazyParticleAttraction>
+        </Suspense>
+      </section>
+
+      <footer className="mx-auto max-w-6xl border-t border-[var(--ds-line)] px-4 py-8 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--ds-text-3)]">
+          <OmniBrand href="/" />
+          <div className="flex items-center gap-5">
+            <Link href="/workspace" className="hover:text-[var(--ds-text)]">
+              Workspace
+            </Link>
+            <Link href="/auth/signin" className="hover:text-[var(--ds-text)]">
+              Sign In
+            </Link>
+            <Link href="/guest" className="hover:text-[var(--ds-text)]">
+              Guest Mode
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </div>
   )
 }

@@ -1,6 +1,6 @@
 export const USAGE_FEATURES = {
   image: 'Image Studio',
-  video: 'Video Studio',
+  video: 'Video generation',
   other: 'Chat and other model activity',
 } as const
 

@@ -70,12 +70,12 @@ for (const [label, persisted] of [
       subscription: { findFirst: async () => null },
     }
     const db = {
-      aIModel: { findFirst: async () => ({ id: 'model', providerModelId: 'model', provider: { key: 'openai' }, capabilities: {}, contextWindow: null, maxOutputTokens: 100 }) },
+      aIModel: { findFirst: async () => ({ id: 'model', providerModelId: 'gpt-6.2-astra', provider: { key: 'openai' }, capabilities: {}, contextWindow: null, maxOutputTokens: 100 }) },
       $transaction: async (callback) => callback(tx),
     }
     await assert.rejects(reserveChatRequest(db, {
       user: { ...verified, id: 'user', subscriptions: [] },
-      requestId: 'request', modelId: 'model', modelKey: 'openai:model', prompt: 'question', maxOutputTokens: 100,
+      requestId: 'request', modelId: 'model', modelKey: 'openai:gpt-6.2-astra', prompt: 'question', maxOutputTokens: 100,
     }), (error) => error instanceof (label === 'owner role removed' ? EntitlementError : GenerationAccountError))
     assert.match(calls[0], /FOR UPDATE/)
     assert.equal(calls[2], 'read-account')
@@ -114,15 +114,15 @@ test('image chat reserves image units and persists attachments without putting b
     usageReservation: { findUnique: async () => null, aggregate: async () => ({ _sum: { reservedUnits: 0n } }), create: async ({ data }) => { reservation = data } },
     conversation: { create: async () => ({ id: 'conversation' }) },
     message: { findMany: async () => [], create: async ({ data }) => { saved = data; return { id: 'message' } } },
-    subscription: { findFirst: async () => ({ plan: { monthlyTokenAllowance: allowance, featureEntitlements: { features: ['chat'], modelIds: ['gemini:model'] } } }) },
+    subscription: { findFirst: async () => ({ plan: { monthlyTokenAllowance: allowance, featureEntitlements: { features: ['chat'], modelIds: ['gemini:gemini-4-argon'] } } }) },
   }
   const db = {
-    aIModel: { findFirst: async () => ({ id: 'model', providerModelId: 'model', provider: { key: 'gemini' }, capabilities: {}, contextWindow: 8192, maxOutputTokens: 1024 }) },
+    aIModel: { findFirst: async () => ({ id: 'model', providerModelId: 'gemini-4-argon', provider: { key: 'gemini' }, capabilities: {}, contextWindow: 8192, maxOutputTokens: 1024 }) },
     $transaction: async (callback) => callback(tx),
   }
-  const input = { user: { ...verified, id: 'user', role: 'USER', subscriptions: [] }, requestId: 'request', modelId: 'model', modelKey: 'gemini:model', prompt: '', attachments: [image], maxOutputTokens: 1024 }
+  const input = { user: { ...verified, id: 'user', role: 'USER', subscriptions: [] }, requestId: 'request', modelId: 'model', modelKey: 'gemini:gemini-4-argon', prompt: '', attachments: [image], maxOutputTokens: 1024 }
   const result = await reserveChatRequest(db, input)
-  assert.equal(result.imageTokens, 4096)
+  assert.equal(result.mediaTokens, 4096)
   assert.equal(reservation.estimatedInputTokens, 4096n)
   assert.ok(reservation.reservedUnits >= 4096n + 1024n)
   assert.equal(saved.content, '')
@@ -149,8 +149,8 @@ test('continuation uses the owned latest partial, retains quota checks, and reje
       create: async ({ data }) => { saved = data; return { id: 'continuation-user' } },
     },
   }
-  const db = { aIModel: { findFirst: async () => ({ id: 'model', providerModelId: 'model', provider: { key: 'openai' }, capabilities: {}, contextWindow: 32000, maxOutputTokens: 16384 }) }, $transaction: async (callback) => callback(tx) }
-  const input = { user: { ...verified, id: 'user', subscriptions: [] }, requestId: 'request', modelId: 'model', modelKey: 'openai:model', prompt: 'arbitrary text must not replace continuation instruction', conversationId: 'conversation', continuationMessageId: 'partial', maxOutputTokens: 8192 }
+  const db = { aIModel: { findFirst: async () => ({ id: 'model', providerModelId: 'gpt-6.2-astra', provider: { key: 'openai' }, capabilities: {}, contextWindow: 32000, maxOutputTokens: 16384 }) }, $transaction: async (callback) => callback(tx) }
+  const input = { user: { ...verified, id: 'user', subscriptions: [] }, requestId: 'request', modelId: 'model', modelKey: 'openai:gpt-6.2-astra', prompt: 'arbitrary text must not replace continuation instruction', conversationId: 'conversation', continuationMessageId: 'partial', maxOutputTokens: 8192 }
   const result = await reserveChatRequest(db, input)
   assert.ok(result.history.some((message) => message.role === 'assistant' && message.content === latest.content))
   assert.equal(result.maxOutputTokens, 8192)

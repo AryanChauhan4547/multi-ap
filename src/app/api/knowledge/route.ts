@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/current-user'
 import { hasPlatformAccess, isOwnerAccount } from '@/lib/access-control'
 import { isTrustedSameOrigin, isTrustedSameOriginRead } from '@/lib/http-security'
-import { consumeRateLimit } from '@/lib/rate-limit'
+import { consumeRateLimit, isRateLimitAllowed } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { getPrisma } from '@/lib/prisma'
 import { z } from 'zod'
@@ -32,8 +32,9 @@ async function requireAuth(request: Request) {
   if (!(request.method === 'GET' ? isTrustedSameOriginRead(request) : isTrustedSameOrigin(request))) {
     return { response: jsonError('Request origin rejected.', 403) } as const
   }
-  const rateResult = await consumeRateLimit('knowledge-base', user.id, 60, 3600)
-  if (!rateResult) return { response: jsonError('Rate limit reached.', 429) } as const
+  const rateStatus = isRateLimitAllowed(await consumeRateLimit('knowledge-base', user.id, 60, 3600))
+  if (rateStatus === 'limited') return { response: jsonError('Rate limit reached.', 429) } as const
+  if (rateStatus === 'unavailable') return { response: jsonError('Rate limiting is temporarily unavailable.', 503) } as const
   return { user } as const
 }
 

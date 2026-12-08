@@ -44,7 +44,9 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
   const createResult = await consumeRateLimit('project-create', user.id, 120, 3600)
-  if (!createResult) return NextResponse.json({ error: 'Too many project changes. Try again later.' }, { status: 429 })
+  const createStatus = typeof createResult === 'boolean' ? (createResult ? 'ok' : 'limited') : createResult.status
+  if (createStatus === 'limited') return NextResponse.json({ error: 'Too many project changes. Try again later.' }, { status: 429 })
+  if (createStatus === 'unavailable') return NextResponse.json({ error: 'Rate limiting unavailable.' }, { status: 503 })
   const body = await readBoundedJsonRequest(request, 4096)
   if (!body.ok) return NextResponse.json({ error: 'Invalid project payload.' }, { status: body.reason === 'too_large' ? 413 : 400 })
   const parsed = createSchema.safeParse(body.value)

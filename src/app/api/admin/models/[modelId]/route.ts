@@ -16,7 +16,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ model
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   if (!isOwnerAccount(user)) return NextResponse.json({ error: 'Owner access required.' }, { status: 403 })
   if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
-  if (!(await consumeRateLimit('admin-model-pricing', user.id, 60, 3600))) return NextResponse.json({ error: 'Model pricing update limit reached.' }, { status: 429 })
+  const rl = (await consumeRateLimit('admin-model-pricing', user.id, 60, 3600)) as { status: string } | boolean
+  if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+    const limited = (typeof rl === 'boolean' ? !rl : rl.status === 'limited')
+    return NextResponse.json({ error: limited ? 'Model pricing update limit reached.' : 'Rate limiting unavailable.' }, { status: limited ? 429 : 503 })
+  }
 
   const { modelId } = await context.params
   if (!modelId || modelId.length > 64) return NextResponse.json({ error: 'Model not found.' }, { status: 404 })

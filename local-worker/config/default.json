@@ -1,0 +1,43 @@
+{
+  "worker": {
+    "id": "mac-worker-01",
+    "name": "Mac Local Worker",
+    "type": "local",
+    "capabilities": ["chat", "image-generation"],
+    "maxConcurrentJobs": 2,
+    "heartbeatIntervalMs": 30000,
+    "jobPollIntervalMs": 5000
+  },
+  "router": {
+    "url": "http://localhost:3000",
+    "apiPath": "/api/worker",
+    "jwtSecret": "",
+    "mtlsCertPath": "",
+    "mtlsKeyPath": ""
+  },
+  "ollama": {
+    "baseUrl": "http://127.0.0.1:11434",
+    "enabled": true,
+    "models": [
+      { "id": "llama3.1:8b", "name": "Llama 3.1 8B", "contextWindow": 128000, "maxOutputTokens": 8192, "capabilities": ["chat", "reasoning"] },
+      { "id": "llama3.1:70b", "name": "Llama 3.1 70B", "contextWindow": 128000, "maxOutputTokens": 8192, "capabilities": ["chat", "reasoning"] },
+      { "id": "qwen2.5:7b", "name": "Qwen 2.5 7B", "contextWindow": 32768, "maxOutputTokens": 8192, "capabilities": ["chat"] },
+      { "id": "qwen2.5:32b", "name": "Qwen 2.5 32B", "contextWindow": 32768, "maxOutputTokens": 8192, "capabilities": ["chat", "reasoning"] },
+      { "id": "phi3:14b", "name": "Phi-3 14B", "contextWindow": 128000, "maxOutputTokens": 8192, "capabilities": ["chat", "reasoning"] },
+      { "id": "mistral:7b", "name": "Mistral 7B", "contextWindow": 32768, "maxOutputTokens": 8192, "capabilities": ["chat"] },
+      { "id": "codellama:13b", "name": "CodeLlama 13B", "contextWindow": 16384, "maxOutputTokens": 8192, "capabilities": ["chat", "code"] },
+      { "id": "deepseek-coder:6.7b", "name": "DeepSeek Coder 6.7B", "contextWindow": 16384, "maxOutputTokens": 8192, "capabilities": ["chat", "code"] }
+    ]
+  },
+  "zimage": {
+    "enabled": true,
+    "modelId": "z-image-turbo-q4",
+    "supportedSizes": ["256x256", "512x512", "1024x1024", "1792x1024", "1024x1792"],
+    "maxConcurrent": 1,
+    "timeoutMs": 1800000
+  },
+  "logging": {
+    "level": "info",
+    "format": "json"
+  }
+}

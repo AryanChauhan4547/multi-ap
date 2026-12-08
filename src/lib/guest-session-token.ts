@@ -13,3 +13,11 @@ export function guestIpDigest(identity: string, secret: string): string {
   if (secret.length < 32 || !identity.trim() || identity.length > 256) throw new Error('GUEST_SESSION_CONFIGURATION_INVALID')
   return createHmac('sha256', secret).update(`omniai-guest-ip:${identity.trim().toLowerCase()}`).digest('hex')
 }
+
+export function getGuestCookieConfig() {
+  const secure = process.env.NODE_ENV === 'production' && Boolean(process.env.NEXTAUTH_URL?.startsWith('https://'))
+  return {
+    name: secure ? '__Host-omniai-guest' : 'omniai-guest',
+    secure,
+  }
+}

@@ -18,7 +18,11 @@ export async function POST(request: Request) {
   if (!user) return error('Authentication required.', 401)
   if (isOwnerAccount(user)) return error('The owner account is exempt from platform billing.', 400)
   if (!isTrustedSameOrigin(request)) return error('Request origin rejected.', 403)
-  if (!(await consumeRateLimit('billing-cancel', user.id, 5, 3600))) return error('Cancellation limit reached. Try again later.', 429)
+  const rl = (await consumeRateLimit('billing-cancel', user.id, 5, 3600)) as { status: string } | boolean
+  if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+    const limited = (typeof rl === 'boolean' ? !rl : rl.status === 'limited')
+    return error(limited ? 'Cancellation limit reached. Try again later.' : 'Rate limiting unavailable.', limited ? 429 : 503)
+  }
   const secret = process.env.STRIPE_SECRET_KEY
   if (!secret) return error('Stripe cancellation is not configured on this server.', 503)
 

@@ -1,58 +1,108 @@
-import Link from 'next/link'
-import { FilmIcon, MusicalNoteIcon, SparklesIcon, PhotoIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+'use client'
 
-export type MediaTab = 'prompt-gen' | 'video-search' | 'video-gen' | 'audio-gen' | 'animation-gen' | 'image-gen'
+import { useEffect, useRef } from 'react'
+import Link from 'next/link'
+import { Film, Image as ImageIcon, Lock, Search } from 'lucide-react'
+import { useMotion } from '@/providers/MotionProvider'
+
+export type MediaTab = 'video-search' | 'image-gen' | 'image-search'
 
 interface MediaStudioTabsProps {
   activeTab: MediaTab
-  canVideo: boolean
-  canAudio: boolean
-  canAnimation: boolean
   canImage: boolean
+  canImageSearch: boolean
+  canVideoSearch?: boolean
 }
 
-export function MediaStudioTabs({ activeTab, canVideo, canAudio, canAnimation, canImage }: MediaStudioTabsProps) {
+export function MediaStudioTabs({
+  activeTab,
+  canImage,
+  canImageSearch,
+  canVideoSearch = true,
+}: MediaStudioTabsProps) {
+  const { effectiveQuality } = useMotion()
+  const isStatic = effectiveQuality === 'static'
+  const trackRef = useRef<HTMLDivElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({})
 
   const tabConfig = [
-    { id: 'video-search' as MediaTab, label: 'Video Search', icon: FilmIcon, canAccess: true },
-    { id: 'video-gen' as MediaTab, label: 'Video Gen', icon: FilmIcon, canAccess: canVideo },
-    { id: 'audio-gen' as MediaTab, label: 'Audio Gen', icon: MusicalNoteIcon, canAccess: canAudio },
-    { id: 'animation-gen' as MediaTab, label: 'Animation Gen', icon: SparklesIcon, canAccess: canAnimation },
-    { id: 'image-gen' as MediaTab, label: 'Image Gen', icon: PhotoIcon, canAccess: canImage },
-    { id: 'prompt-gen' as MediaTab, label: 'Prompt Gen', icon: SparklesIcon, canAccess: true },
-  ]
+    { id: 'image-gen' as MediaTab, label: 'Image Studio', icon: ImageIcon, canAccess: canImage, visible: true },
+    { id: 'video-search' as MediaTab, label: '18+ Video Search', icon: Film, canAccess: canVideoSearch, visible: canVideoSearch },
+    { id: 'image-search' as MediaTab, label: 'Image Search', icon: Search, canAccess: canImageSearch, visible: true },
+  ].filter((tab) => tab.visible)
+
+  useEffect(() => {
+    const updatePill = () => {
+      const pill = pillRef.current
+      const activeEl = itemRefs.current[activeTab]
+      if (!pill || !activeEl) return
+      pill.style.width = `${activeEl.offsetWidth}px`
+      pill.style.transform = `translate3d(${activeEl.offsetLeft}px, 0, 0)`
+      pill.style.opacity = '1'
+    }
+    updatePill()
+    window.addEventListener('resize', updatePill, { passive: true })
+    return () => window.removeEventListener('resize', updatePill)
+  }, [activeTab, canVideoSearch])
 
   return (
-    <nav
-      className="flex gap-1 overflow-x-auto px-4 py-2 border-b border-border bg-background/50 scrollbar-hide"
-      aria-label="Media Studio tabs"
-    >
-      {tabConfig.map((tab) => {
-        const Icon = tab.icon
-        const isActive = activeTab === tab.id
-        return (
-          <Link
-            key={tab.id}
-            href={`/workspace/media?tab=${tab.id}`}
-            scroll={false}
-            aria-current={isActive ? 'page' : undefined}
-            className={`
-              flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200
-              ${isActive
-                ? 'bg-primary text-primary-foreground shadow-sm border-b-2 border-primary'
-                : tab.canAccess
-                  ? 'text-text-secondary hover:text-foreground hover:bg-background'
-                  : 'text-text-tertiary opacity-60'
-              }
-            `}
-            title={!tab.canAccess ? 'Requires active subscription with appropriate entitlement' : undefined}
-          >
-            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{tab.label}</span>
-            {!tab.canAccess && <LockClosedIcon className="h-3 w-3" aria-hidden="true" />}
-          </Link>
-        )
-      })}
-    </nav>
+    <div className="border-b border-[var(--omni-border)] bg-[var(--omni-surface)]">
+      <nav
+        data-motion-id="MOTION-000415"
+        data-motion-tier="S"
+        className="mx-auto flex max-w-[1440px] items-center gap-2 overflow-x-auto px-4 py-2 sm:px-6"
+        aria-label="Media Studio tabs"
+      >
+        <div
+          ref={trackRef}
+          data-motion-id="MOTION-000176"
+          className="relative inline-flex items-center gap-1 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)] p-1"
+        >
+          <span
+            ref={pillRef}
+            data-motion-id="MOTION-000416"
+            data-motion-tier="S+"
+            aria-hidden="true"
+            style={{ opacity: 0 }}
+            className={`pointer-events-none absolute inset-y-1 left-0 rounded-lg bg-[var(--omni-surface)] shadow-[var(--omni-shadow-xs)] ring-1 ring-inset ring-[var(--omni-border-strong)] ${
+              isStatic
+                ? ''
+                : 'transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]'
+            }`}
+          />
+          {tabConfig.map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeTab === tab.id
+            return (
+              <Link
+                key={tab.id}
+                ref={(el) => {
+                  itemRefs.current[tab.id] = el
+                }}
+                href={`/workspace/media?tab=${tab.id}`}
+                scroll={false}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative z-10 inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omni-ring)] ${
+                  isActive
+                    ? 'text-[var(--omni-text)]'
+                    : tab.canAccess
+                      ? 'text-[var(--omni-text-muted)] hover:bg-[var(--omni-surface)]/40 hover:text-[var(--omni-text)]'
+                      : 'text-[var(--omni-text-subtle)] opacity-60'
+                }`}
+                title={!tab.canAccess ? 'Requires active subscription with appropriate entitlement' : undefined}
+              >
+                <Icon
+                  className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[var(--omni-accent)]' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{tab.label}</span>
+                {!tab.canAccess && <Lock className="h-3 w-3" aria-hidden="true" />}
+              </Link>
+            )
+          })}
+        </div>
+      </nav>
+    </div>
   )
 }

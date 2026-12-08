@@ -22,6 +22,7 @@ async function api(user, trusted = true, activationReady = false) {
     '@/lib/http-security': { isTrustedSameOrigin: () => trusted },
     '@/lib/bounded-json-request': { readBoundedJsonRequest },
     '@/lib/rate-limit': { consumeRateLimit: async () => true },
+    '@/lib/admin-auth': { isRateLimitAllowed: (result) => typeof result === 'boolean' ? (result ? 'ok' : 'limited') : result.status },
   }
   const source = await readFile(new URL('../src/app/api/admin/guest-policy/route.ts', import.meta.url), 'utf8')
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {

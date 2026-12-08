@@ -56,20 +56,92 @@ export default function AdminGuestPolicy() {
     finally { setSaving(false) }
   }
   return (
-    <section className="rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-6">
-      <h2 className="text-lg font-semibold">Guest access settings</h2>
-      <p className="mt-2 text-sm text-[var(--text-secondary)]">Control anonymous chat, temporary history and spending. Activation requires signed trusted ingress and operational, priced streaming models. Provider quotas still apply.</p>
-      {notice && <p role="status" className="mt-3 text-sm">{notice}</p>}
-      {loading ? <p className="mt-4 text-sm">Loading guest settings…</p> : loaded ? <form className="mt-4 space-y-4" onSubmit={save}>
-        <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2">
-          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={policy.enabled} onChange={(event) => setPolicy({ ...policy, enabled: event.target.checked })} />Enable Guest Mode</label>
-          {limits.map(([key, label, max]) => <label key={key} className="text-sm">{label}<input className="input mt-1" type="number" min={1} max={max} step={1} required value={policy[key]} onChange={(event) => setPolicy({ ...policy, [key]: Number(event.target.value) })} /></label>)}
-          <label className="text-sm">Daily anonymous spending cap (USD)<input className="input mt-1" required inputMode="decimal" value={policy.dailySpendLimitUsd} onChange={(event) => setPolicy({ ...policy, dailySpendLimitUsd: event.target.value })} /></label>
-          <div className="space-y-2 text-sm sm:col-span-2"><p>Choose guest models from the operational registry. Activation also checks pricing, context and provider configuration.</p>{choices.map((model) => <label key={model.id} className="flex items-start gap-2"><input type="checkbox" checked={models.split(/\n|,/).map((id) => id.trim()).includes(model.id)} onChange={(event) => { const ids = models.split(/\n|,/).map((id) => id.trim()).filter(Boolean); setModels((event.target.checked ? [...new Set([...ids, model.id])] : ids.filter((id) => id !== model.id)).join('\n')) }} /><span>{model.provider.name} · {model.displayName}</span></label>)}</div>
-          <label className="text-sm sm:col-span-2">Allowed model registry IDs, one per line<textarea className="input mt-1" rows={3} maxLength={2600} value={models} onChange={(event) => setModels(event.target.value)} /></label>
-        </fieldset>
-        <button className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save guest settings'}</button>
-      </form> : <p className="mt-4 text-sm">Reload this page to retry loading settings.</p>}
+    <section data-motion-id="MOTION-000342" className="ds-panel omni-section-settle p-5">
+      <h2 className="text-lg font-semibold text-[var(--omni-text)]">Guest access settings</h2>
+      <p className="mt-2 text-sm text-[var(--omni-text-muted)]">Control anonymous chat, temporary history and spending. Activation requires signed trusted ingress and operational, priced streaming models. Provider quotas still apply.</p>
+      {notice && (
+        <p role="status" className="mt-3 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)] px-3.5 py-2.5 text-sm text-[var(--omni-text)]">
+          {notice}
+        </p>
+      )}
+      {loading ? (
+        <p className="mt-4 text-sm text-[var(--omni-text-muted)]">Loading guest settings…</p>
+      ) : loaded ? (
+        <form className="mt-4 space-y-4" onSubmit={save}>
+          <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2">
+            <label className="flex items-center gap-2 text-sm font-medium text-[var(--omni-text)] sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={policy.enabled}
+                onChange={(event) => setPolicy({ ...policy, enabled: event.target.checked })}
+                className="accent-[var(--omni-accent-solid)]"
+              />
+              Enable Guest Mode
+            </label>
+            {limits.map(([key, label, max]) => (
+              <label key={key} className="text-sm font-medium text-[var(--omni-text)]">
+                {label}
+                <input
+                  className="omni-input mt-1.5"
+                  type="number"
+                  min={1}
+                  max={max}
+                  step={1}
+                  required
+                  value={policy[key]}
+                  onChange={(event) => setPolicy({ ...policy, [key]: Number(event.target.value) })}
+                />
+              </label>
+            ))}
+            <label className="text-sm font-medium text-[var(--omni-text)]">
+              Daily anonymous spending cap (USD)
+              <input
+                className="omni-input mt-1.5"
+                required
+                inputMode="decimal"
+                value={policy.dailySpendLimitUsd}
+                onChange={(event) => setPolicy({ ...policy, dailySpendLimitUsd: event.target.value })}
+              />
+            </label>
+            <div className="space-y-2 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)] p-4 text-sm sm:col-span-2">
+              <p className="text-xs text-[var(--omni-text-muted)]">
+                Choose guest models from the operational registry. Activation also checks pricing, context and provider configuration.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {choices.map((model) => (
+                  <label key={model.id} className="flex items-start gap-2 text-sm text-[var(--omni-text)]">
+                    <input
+                      type="checkbox"
+                      checked={models.split(/\n|,/).map((id) => id.trim()).includes(model.id)}
+                      onChange={(event) => {
+                        const ids = models.split(/\n|,/).map((id) => id.trim()).filter(Boolean)
+                        setModels((event.target.checked ? [...new Set([...ids, model.id])] : ids.filter((id) => id !== model.id)).join('\n'))
+                      }}
+                      className="mt-1 accent-[var(--omni-accent-solid)]"
+                    />
+                    <span>{model.provider.name} · {model.displayName}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <label className="text-sm font-medium text-[var(--omni-text)] sm:col-span-2">
+              Allowed model registry IDs, one per line
+              <textarea
+                className="omni-input mt-1.5 font-mono text-xs"
+                rows={3}
+                maxLength={2600}
+                value={models}
+                onChange={(event) => setModels(event.target.value)}
+              />
+            </label>
+          </fieldset>
+          <button className="omni-btn-primary" disabled={saving}>
+            {saving ? 'Saving…' : 'Save guest settings'}
+          </button>
+        </form>
+      ) : (
+        <p className="mt-4 text-sm text-[var(--omni-text-muted)]">Reload this page to retry loading settings.</p>
+      )}
     </section>
   )
 }

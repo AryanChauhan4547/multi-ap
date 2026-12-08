@@ -31,12 +31,37 @@ services:
         condition: service_healthy
     restart: "no"
 
+  sandbox:
+    build:
+      context: .
+      target: sandbox-runner
+    environment:
+      RUNNER_SHARED_SECRET: "${RUNNER_SHARED_SECRET:?Set RUNNER_SHARED_SECRET in .env}"
+      RUNNER_JOBS_VOLUME: omniai_runner_jobs
+    volumes:
+      - ${DOCKER_HOST_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - runner_jobs:/runner-jobs
+    ports:
+      - "127.0.0.1:${RUNNER_PORT:-8081}:8080"
+    networks:
+      - runner_internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(async r => { const d = await r.json(); process.exit(r.ok && d.configured ? 0 : 1) }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    init: true
+    restart: unless-stopped
+
   web:
     build:
       context: .
       target: runner
     environment:
       NODE_ENV: production
+      RUNNER_URL: http://sandbox:8080
+      RUNNER_SHARED_SECRET: "${RUNNER_SHARED_SECRET:?Set RUNNER_SHARED_SECRET in .env}"
       DATABASE_URL: "postgresql://${POSTGRES_USER:-omniai}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-omniai}?schema=public"
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
       TRUSTED_PROXY: ${TRUSTED_PROXY:-false}
@@ -77,6 +102,11 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      sandbox:
+        condition: service_healthy
+    networks:
+      - default
+      - runner_internal
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
@@ -88,3 +118,9 @@ services:
 
 volumes:
   postgres_data:
+  runner_jobs:
+    name: omniai_runner_jobs
+
+networks:
+  runner_internal:
+    internal: true

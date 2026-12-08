@@ -4,9 +4,10 @@ import { mkdtemp, readFile, rm, open, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createImageStepTracker } from '../image-progress'
+import { getProjectRoot } from '../project-root'
 import type { ImageProviderAdapter, ImageGenerationInput } from '../image-providers'
 
-const root = path.join(process.cwd(), '.local')
+const root = path.join(getProjectRoot(), '.local')
 export async function isLocalImageReady() {
   try { await access(path.join(root, 'z-image-ready')); return true } catch { return false }
 }
@@ -30,15 +31,23 @@ export class LocalZImageAdapter implements ImageProviderAdapter {
       input.onProgress?.({ progress: 0.01, message: 'Loading local model and encoding prompt…' })
       const trackSteps = createImageStepTracker(input.quality === 'hd' ? 9 : 4, input.onProgress)
       await new Promise<void>((resolve, reject) => {
+        let stderrTail = ''
         const child = spawn(path.join(root, 'z-image-venv/bin/mflux-generate-z-image-turbo'), [
           '--model', 'mflux-community/z-image-turbo-mflux-q4', '--base-model', 'z-image-turbo',
           '--low-ram', '--width', width, '--height', height, '--steps', input.quality === 'hd' ? '9' : '4',
           '--seed', String(input.seed ?? Math.floor(Math.random() * 2147483647)), '--prompt', styledPrompt, '--output', output,
         ], { env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: process.env.NODE_ENV, HF_HUB_OFFLINE: '1' }, stdio: ['ignore', 'ignore', 'pipe'], signal, timeout: 1800000 })
         child.stderr?.setEncoding('utf8')
-        child.stderr?.on('data', (chunk: string) => trackSteps(chunk))
+        child.stderr?.on('data', (chunk: string) => {
+          stderrTail = (stderrTail + chunk).slice(-800)
+          trackSteps(chunk)
+        })
         child.on('error', reject)
-        child.on('close', code => code === 0 ? resolve() : reject(new Error('Local image generation failed or timed out.')))
+        child.on('close', (code) => {
+          if (code === 0) return resolve()
+          const detail = stderrTail.trim().split('\n').pop()?.trim()
+          reject(new Error(detail ? `Local image generation failed: ${detail}` : 'Local image generation failed or timed out.'))
+        })
       })
       input.onProgress?.({ progress: 0.99, message: 'Image generated; reading output…' })
       const bytes = await readFile(output)

@@ -5,9 +5,7 @@ import { getPrisma } from '@/lib/prisma'
 import { isTextProviderConfigured } from '@/lib/providers'
 import { isImageProviderConfigured } from '@/lib/image-providers'
 import { supportsTextStreaming } from '@/lib/model-capabilities'
-import { isAllowedChatModel, isFlagshipModel } from '@/lib/flagship-models'
-import { listProviderModels, type ListedModel } from '@/lib/providers/list-models'
-import { getProviderApiKey } from '@/lib/providers/credentials'
+import { isFlagshipModel } from '@/lib/flagship-models'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,6 +30,8 @@ export async function GET(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
 
+  if (mediaType === 'video') return NextResponse.json({ models: [] })
+
   // Fetch static models from database (flagship + verified)
   const dbModels = await getPrisma().aIModel.findMany({
     where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' } },
@@ -53,7 +53,7 @@ export async function GET(request: Request) {
   })
 
   // Convert DB models to client format
-  const dbModelsForClient: ModelForClient[] = dbModels.map(m => ({
+  const models: ModelForClient[] = dbModels.map(m => ({
     id: m.id,
     providerModelId: m.providerModelId,
     displayName: m.displayName,
@@ -68,36 +68,6 @@ export async function GET(request: Request) {
     provider: { key: m.provider.key, name: m.provider.name, costCurrency: m.provider.costCurrency, status: m.provider.status },
   }))
 
-  // Fetch dynamic MeshAPI models if configured and not filtered by media type
-  let meshapiModels: ModelForClient[] = []
-  if (!mediaType) {
-    try {
-      if (await isTextProviderConfigured('meshapi')) {
-        const meshapiResult = await listProviderModels('meshapi', request.signal, await getProviderApiKey('meshapi'))
-        // Convert MeshAPI models to same format as DB models
-        meshapiModels = meshapiResult.models.map(model => ({
-          id: `meshapi:${model.id}`,
-          providerModelId: model.id,
-          displayName: model.displayName,
-          contextWindow: model.contextWindow ?? null,
-          maxOutputTokens: model.maxOutputTokens ?? null,
-          capabilities: model.capabilities ?? {},
-          inputPricePerMTok: model.inputPricePerMTok ?? null,
-          outputPricePerMTok: model.outputPricePerMTok ?? null,
-          status: 'OPERATIONAL',
-          lastVerifiedAt: new Date(),
-          knowledgeCutoff: null, // MeshAPI models typically don't have fixed knowledge cutoffs
-          provider: { key: 'meshapi', name: 'MeshAPI', costCurrency: 'USD', status: 'OPERATIONAL' },
-        }))
-      }
-    } catch {
-      // Silently fail - MeshAPI models are optional enhancement
-    }
-  }
-
-  // Combine DB models and MeshAPI models
-  const models = [...dbModelsForClient, ...meshapiModels]
-
   // Determine capability filter based on media type
   let mediaCapability: string | null = null
   let filterFn: (capabilities: unknown) => boolean
@@ -108,11 +78,6 @@ export async function GET(request: Request) {
       mediaCapability = 'imageGeneration'
       filterFn = (caps) => typeof caps === 'object' && caps !== null && !Array.isArray(caps) && (caps as Record<string, unknown>).imageGeneration === true
       entitlementFeature = 'image'
-      break
-    case 'video':
-      mediaCapability = 'videoGeneration'
-      filterFn = (caps) => typeof caps === 'object' && caps !== null && !Array.isArray(caps) && (caps as Record<string, unknown>).videoGeneration === true
-      entitlementFeature = 'video'
       break
     case 'audio':
       mediaCapability = 'audioGeneration'
@@ -144,15 +109,13 @@ export async function GET(request: Request) {
       filterFn(model.capabilities)
     )
   } else {
-    // For chat: include flagship models, Ollama, and all MeshAPI models
     configuredModels = models.filter((model) => {
       const isFlagship = isFlagshipModel(model.provider.key, model.providerModelId)
-      const isOllama = model.provider.key === 'ollama' && model.providerModelId === 'gemma4:12b'
-      const isMeshapi = model.provider.key === 'meshapi'
+      const isOllama = model.provider.key === 'ollama' && model.providerModelId === 'qwen3.5:4b'
       const isConfigured = configuredProviderKeys.has(model.provider.key)
       const supportsStreaming = supportsTextStreaming(model.capabilities)
 
-      return (isFlagship || isOllama || isMeshapi) && isConfigured && supportsStreaming
+      return (isFlagship || isOllama) && isConfigured && supportsStreaming
     })
   }
 

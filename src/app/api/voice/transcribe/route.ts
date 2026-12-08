@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     text: '',
-    error: 'Voice transcription requires a dedicated audio model (e.g., Whisper). Please enable an audio provider in admin settings.',
+    error: 'Voice transcription requires a dedicated audio model. Please enable an audio provider in admin settings.',
     supported: false,
   })
 }

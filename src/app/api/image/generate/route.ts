@@ -6,7 +6,7 @@ import { getCurrentUser } from '@/lib/current-user'
 import { hasPlatformAccess, isOwnerAccount, hasFeatureEntitlement, isModelEntitled } from '@/lib/access-control'
 import { isTrustedSameOrigin } from '@/lib/http-security'
 import { getPrisma } from '@/lib/prisma'
-import { consumeRateLimit } from '@/lib/rate-limit'
+import { consumeRateLimit, isRateLimitAllowed } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { getImageProvider, isImageProviderConfigured, IMAGE_PROVIDER_KEYS, type ImageProviderKey } from '@/lib/image-providers'
 
@@ -37,8 +37,9 @@ export async function POST(request: Request) {
   if (!hasPlatformAccess(user)) return jsonError('An active subscription or trial is required.', 402)
   if (!isTrustedSameOrigin(request)) return jsonError('Request origin rejected.', 403)
 
-  const rateLimitResult = await consumeRateLimit('image-generate', user.id, 20, 3600)
-  if (!rateLimitResult) return jsonError('Image generation limit reached. Try again later.', 429)
+  const rateStatus = isRateLimitAllowed(await consumeRateLimit('image-generate', user.id, 20, 3600))
+  if (rateStatus === 'limited') return jsonError('Image generation limit reached. Try again later.', 429)
+  if (rateStatus === 'unavailable') return jsonError('Rate limiting is temporarily unavailable.', 503)
 
   const body = await readBoundedJsonRequest(request, 16_000)
   if (!body.ok) return jsonError('Invalid request body.', 400)
@@ -55,11 +56,17 @@ export async function POST(request: Request) {
   if (parsed.data.modelId && !model) return jsonError('The selected image model is unavailable. Choose another model.', 409)
 
   if (!model) {
-    model = await db.aIModel.findFirst({
+    const candidates = await db.aIModel.findMany({
       where: { capabilities: { path: ['imageGeneration'], equals: true }, status: 'OPERATIONAL', provider: { key: { in: [...IMAGE_PROVIDER_KEYS] }, status: 'OPERATIONAL' } },
       orderBy: { id: 'asc' },
       include: { provider: { select: { key: true, name: true, costCurrency: true } } },
     })
+    for (const candidate of candidates) {
+      if (await isImageProviderConfigured(candidate.provider.key)) {
+        model = candidate
+        break
+      }
+    }
   }
 
   if (!model || !(await isImageProviderConfigured(model.provider.key))) {
@@ -74,6 +81,36 @@ export async function POST(request: Request) {
   }
 
   const providerKey = model.provider.key as ImageProviderKey
+
+  if (providerKey === 'local-z-image') {
+    const { aiRouterIntegration } = await import('@/lib/ai-router/integration')
+    let execResult: any = null
+    try {
+      execResult = await aiRouterIntegration.executeImageJob({
+        requestId: randomUUID(),
+        userId: user.id,
+        prompt: parsed.data.prompt,
+        size: parsed.data.size ?? '1024x1024',
+        quality: parsed.data.quality ?? 'standard',
+        seed: parsed.data.seed,
+        style: parsed.data.style,
+        modelId: model.id,
+      })
+    } catch {
+      execResult = null
+    }
+    if (!execResult) {
+      return jsonError('Local image model is currently offline. Start your local worker.', 503)
+    }
+    const completion = await aiRouterIntegration.waitForJobCompletion(execResult.jobId, 300000)
+    if (completion.status !== 'completed') {
+      return jsonError('Image generation failed.', 502)
+    }
+    const result: any = completion.result
+    const url = result?.url ?? result?.urls?.[0] ?? result?.imageUrl
+    if (!url) return jsonError('No image returned.', 502)
+    return NextResponse.json({ images: [{ url }], model: model.displayName })
+  }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {

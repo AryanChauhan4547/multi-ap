@@ -8,6 +8,8 @@ import { getProviderErrorCode } from '@/lib/providers/errors'
 import { supportsTextStreaming } from '@/lib/model-capabilities'
 import { isAllowedChatModel, requiresTrainingConsent } from '@/lib/flagship-models'
 import { estimateProviderTokenCost } from '@/lib/provider-cost'
+import { buildRuntimeDateContext } from '@/lib/date-context'
+import { classifyChatRequest, formatLiveSourcesPrompt, retrieveLiveWebContext } from '@/lib/live-search-router'
 import type { ProviderUsage, TextProviderKey } from '@/lib/providers/types'
 
 const MAX_CONTEXT_TOKENS = 4096
@@ -40,18 +42,40 @@ export async function streamGuestTurn(db: PrismaClient, identity: { token: strin
   const abort = new AbortController()
   const combined = signal ? AbortSignal.any([signal, abort.signal, AbortSignal.timeout(240_000)]) : AbortSignal.any([abort.signal, AbortSignal.timeout(240_000)])
   let response: Response
+  let promptTokens = reserved.inputTokens
   try {
     if (!isAllowedChatModel(reserved.providerKey, reserved.providerModelId) || requiresTrainingConsent(reserved.providerKey, reserved.providerModelId) || !supportsTextStreaming(reserved.capabilities)) throw new Error('GUEST_MODEL_UNAVAILABLE')
     const adapter = await getTextProvider(reserved.providerKey)
     // Fetch bounded context for this session from server-side history only.
     const { messages: contextMessages, contextTokens } = await fetchGuestContext(db, reserved.sessionId, MAX_CONTEXT_TOKENS)
-    const promptTokens = reserved.inputTokens + contextTokens
+    promptTokens = reserved.inputTokens + contextTokens
+    const dateSystem = { role: 'system' as const, content: buildRuntimeDateContext() }
+    const behaviorSystem = {
+      role: 'system' as const,
+      content: [
+        '[Assistant Behavior]',
+        '- For casual greetings (e.g., "hi", "hii", "hello", "namaste", "kaise ho", "kya haal hai"), reply naturally and concisely in the user’s language; never treat greetings as acronyms or research topics.',
+        '- Give direct, clear answers without unnecessary disclaimers or raw chain-of-thought leakage.',
+      ].join('\n'),
+    }
+    const routeKind = classifyChatRequest(reserved.prompt)
+    const systemPrefix: Array<{ role: 'system'; content: string }> = [dateSystem, behaviorSystem]
+    if (routeKind === 'live_search') {
+      try {
+        const live = await retrieveLiveWebContext(reserved.prompt, combined)
+        if (live.sources.length > 0) {
+          systemPrefix.push({ role: 'system', content: formatLiveSourcesPrompt(live.sources, live.retrievedAt) })
+        }
+      } catch {
+        // Proceed with verified date context and honest uncertainty if live search times out
+      }
+    }
     // Ensure context + current prompt fit within the model's context window
     if (promptTokens > reserved.maxOutputTokens + 500) {
       // Context too large; reserve full capacity for current turn
-      response = await adapter.streamText(reserved.providerModelId, [{ role: 'user', content: reserved.prompt }], combined, reserved.maxOutputTokens)
+      response = await adapter.streamText(reserved.providerModelId, [...systemPrefix, { role: 'user', content: reserved.prompt }], combined, reserved.maxOutputTokens)
     } else {
-      const allMessages = [...contextMessages, { role: 'user' as const, content: reserved.prompt }]
+      const allMessages = [...systemPrefix, ...contextMessages, { role: 'user' as const, content: reserved.prompt }]
       response = await adapter.streamText(reserved.providerModelId, allMessages, combined, reserved.maxOutputTokens)
     }
     if (!response.ok) {
@@ -87,7 +111,7 @@ export async function streamGuestTurn(db: PrismaClient, identity: { token: strin
         usage = result.usage ?? usage
         if (combined.aborted) throw new Error('GUEST_CANCELED')
         if (!textReceived) throw new Error('GUEST_EMPTY_RESPONSE')
-        if (usage && (usage.inputTokens > reserved.inputTokens || usage.outputTokens > reserved.maxOutputTokens)) throw new Error('GUEST_PROVIDER_LIMIT_EXCEEDED')
+        if (usage && (usage.inputTokens > promptTokens + 512 || usage.outputTokens > reserved.maxOutputTokens)) throw new Error('GUEST_PROVIDER_LIMIT_EXCEEDED')
         const actualCost = usage?.providerCostUsd ?? (usage ? estimateProviderTokenCost(usage.inputTokens, usage.outputTokens, reserved.inputPricePerMTok, reserved.outputPricePerMTok) : null)
         const settled = await finishGuestRequest(db, reserved.id, reserved.sessionId, actualCost, { responseText, success: true, inputTokens: usage?.inputTokens ?? reserved.inputTokens, outputTokens: usage?.outputTokens ?? reserved.maxOutputTokens, tokenCountsEstimated: !usage })
         if (settled.count !== 1) throw new Error('GUEST_SETTLEMENT_UNAVAILABLE')

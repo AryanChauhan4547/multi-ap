@@ -58,14 +58,14 @@ export default function ProviderVerificationForm({
   }
 
   return (
-    <form onSubmit={submit} className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-      <label className="flex-1 text-sm font-medium">{providerName} model identifier
-        <input className="input mt-1.5" required maxLength={128} value={modelId} onChange={(event) => { setModelId(event.target.value); setDisplayName('') }} placeholder="Enter a model identifier enabled for this API key" />
+    <form onSubmit={submit} data-motion-id="MOTION-000307" className="omni-section-settle mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <label className="flex-1 text-sm font-medium text-[var(--omni-text)]">{providerName} model identifier
+        <input className="omni-input mt-1.5" required maxLength={128} value={modelId} onChange={(event) => { setModelId(event.target.value); setDisplayName('') }} placeholder="Enter a model identifier enabled for this API key" />
       </label>
-      <button className="btn-secondary self-end" type="button" onClick={loadModels} disabled={loadingModels || busy}>{loadingModels ? 'Loading...' : 'Load available models'}</button>
-      <button className="btn-primary self-end" type="submit" disabled={busy}>{busy ? 'Testing...' : 'Run real generation test'}</button>
-      {models.length > 0 && <label className="w-full text-sm font-medium">Available models
-        <select className="input mt-1.5" value="" onChange={(event) => {
+      <button className="omni-btn-secondary self-end" type="button" onClick={loadModels} disabled={loadingModels || busy}>{loadingModels ? 'Loading...' : 'Load available models'}</button>
+      <button className="omni-btn-primary self-end" type="submit" disabled={busy}>{busy ? 'Verifying…' : 'Run real generation test'}</button>
+      {models.length > 0 && <label className="w-full text-sm font-medium text-[var(--omni-text)]">Available models
+        <select className="omni-input mt-1.5" value="" onChange={(event) => {
           const selected = models.find((model) => model.id === event.target.value)
           if (selected) {
             setModelId(selected.id)
@@ -76,9 +76,9 @@ export default function ProviderVerificationForm({
           {models.map((model) => <option key={model.id} value={model.id}>{model.displayName} ({model.id})</option>)}
         </select>
       </label>}
-      {result && <p role="status" className="w-full text-sm text-[var(--text-secondary)] sm:basis-full">{result}</p>}
-      {result.startsWith('OpenAI API credit') && <a className="text-sm underline sm:basis-full" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">Open OpenAI API billing</a>}
-      {result.startsWith('Google blocked generation') && <a className="text-sm underline sm:basis-full" href="https://ai.google.dev/gemini-api/docs/rate-limits" target="_blank" rel="noopener noreferrer">Check Gemini quotas and rate limits</a>}
+      {result && <p role="status" className="w-full text-sm text-[var(--omni-text-muted)] sm:basis-full">{result}</p>}
+      {result.startsWith('OpenAI API credit') && <a className="text-sm text-[var(--omni-accent)] underline sm:basis-full" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">Open OpenAI API billing</a>}
+      {result.startsWith('Google blocked generation') && <a className="text-sm text-[var(--omni-accent)] underline sm:basis-full" href="https://ai.google.dev/gemini-api/docs/rate-limits" target="_blank" rel="noopener noreferrer">Check Gemini quotas and rate limits</a>}
     </form>
   )
 }

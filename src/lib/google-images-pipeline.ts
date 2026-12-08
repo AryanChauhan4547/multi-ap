@@ -1,5 +1,4 @@
 // import { AbortSignal } from 'node:abort_controller'
-import { getCachedImages, setCachedImages } from './image-cache.ts'
 import type { ResearchMedia } from './research-media.ts'
 import { fetchJson } from './research-media.ts'
 
@@ -88,7 +87,9 @@ export async function searchGoogleImagesUnlimited(
 
   // 1. Check cache first
   if (useCache && offset === 0) {
-    const cached = await getCachedImages(cleanQuery)
+    const cached = await import('./image-cache.ts')
+      .then(({ getCachedImages }) => getCachedImages(cleanQuery))
+      .catch(() => null)
     if (cached && cached.length > 0) {
       return cached.slice(offset, offset + limit)
     }
@@ -112,6 +113,10 @@ export async function searchGoogleImagesUnlimited(
       break // Got enough results
     } catch (e) {
       // Key exhausted or error, rotation will try next
+      const errorMessage = e instanceof Error ? e.message : String(e)
+      if (errorMessage === 'QUOTA_EXCEEDED' || errorMessage === 'CAPTCHA_REQUIRED') {
+        continue
+      }
       continue
     }
   }
@@ -138,7 +143,9 @@ export async function searchGoogleImagesUnlimited(
 
   // 6. Cache results
   if (useCache && offset === 0 && deduplicated.length > 0) {
-    await setCachedImages(cleanQuery, deduplicated, 'pipeline')
+    await import('./image-cache.ts')
+      .then(({ setCachedImages }) => setCachedImages(cleanQuery, deduplicated, 'pipeline'))
+      .catch(() => undefined)
   }
 
   return deduplicated
@@ -161,6 +168,19 @@ async function searchGoogleCSE(
     start: String(Math.min(91, offset + 1))
   })
   const data = await fetchJson(`https://www.googleapis.com/customsearch/v1?${params}`, signal)
+
+  // Check for quota exceeded or CAPTCHA
+  if (data.error) {
+    const errorMessage = data.error.message ?? ''
+    if (errorMessage.includes('quotaExceeded') || errorMessage.includes('dailyLimitExceeded')) {
+      throw new Error('QUOTA_EXCEEDED')
+    }
+    if (errorMessage.includes('captchaRequired') || errorMessage.includes('CAPTCHA')) {
+      throw new Error('CAPTCHA_REQUIRED')
+    }
+    throw new Error(errorMessage)
+  }
+
   return (data.items ?? []).map((item: any) => ({
     id: `google:${item.link}`,
     kind: 'image' as const,

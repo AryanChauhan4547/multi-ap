@@ -1,104 +1,69 @@
-name: CI
+name: OMNI AI Studio Quality & Release Gate
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
-env:
-  NODE_ENV: test
+permissions:
+  contents: read
 
 jobs:
-  test:
-    name: Test
+  quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-    services:
-      postgres:
-        image: postgres:16-alpine
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma validate & generate
+        run: npx prisma validate && npx prisma generate
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: ESLint check
+        run: npx eslint --quiet .
+
+      - name: Run automated test suite
+        run: npm test
+
+      - name: Dependency vulnerability check
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Production Next.js build
         env:
-          POSTGRES_USER: omniai
-          POSTGRES_PASSWORD: testpassword
-          POSTGRES_DB: omniai
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: 'package.json'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Set test environment variables
-        run: |
-          echo "DATABASE_URL=postgresql://omniai:testpassword@localhost:5432/omniai?schema=public" >> $GITHUB_ENV
-          echo "DIRECT_URL=postgresql://omniai:testpassword@localhost:5432/omniai?schema=public" >> $GITHUB_ENV
-          echo "AUTH_SECRET=$(openssl rand -base64 32)" >> $GITHUB_ENV
-          echo "NEXTAUTH_URL=http://localhost:3000" >> $GITHUB_ENV
-          echo "AUTH_TRUST_HOST=true" >> $GITHUB_ENV
-          echo "TRUSTED_PROXY=false" >> $GITHUB_ENV
-          echo "NODE_ENV=test" >> $GITHUB_ENV
-
-      - name: Generate Prisma client
-        run: npm run db:generate
-
-      - name: Validate Prisma schema
-        run: npm run db:validate
-
-      - name: Run database migrations
-        run: npm run db:deploy
-
-      - name: Run linting
-        run: npm run lint
-
-      - name: Run tests
-        run: npm run test
-
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: test
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: 'package.json'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Set build environment variables
-        run: |
-          echo "DATABASE_URL=postgresql://omniai:testpassword@localhost:5432/omniai?schema=public" >> $GITHUB_ENV
-          echo "DIRECT_URL=postgresql://omniai:testpassword@localhost:5432/omniai?schema=public" >> $GITHUB_ENV
-          echo "AUTH_SECRET=$(openssl rand -base64 32)" >> $GITHUB_ENV
-          echo "NEXTAUTH_URL=http://localhost:3000" >> $GITHUB_ENV
-          echo "AUTH_TRUST_HOST=true" >> $GITHUB_ENV
-          echo "TRUSTED_PROXY=false" >> $GITHUB_ENV
-          echo "NODE_ENV=production" >> $GITHUB_ENV
-
-      - name: Generate Prisma client
-        run: npm run db:generate
-
-      - name: Build application
+          SKIP_ENV_VALIDATION: 'true'
         run: npm run build
+
+      - name: Verify standalone release artifact
+        run: |
+          test -f .next/standalone/server.js
+          test -d .next/static
+
+  deploy-staging:
+    needs: quality
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging deployment gate
+        run: echo "Configure staging deploy hook / secrets in GitHub Environment 'staging' before enabling."
+
+  deploy-production:
+    needs: deploy-staging
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Production deployment gate
+        run: echo "Requires manual approval in GitHub Environment 'production' and production secrets."

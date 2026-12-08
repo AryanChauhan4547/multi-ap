@@ -763,13 +763,386 @@ model PaperclipIntegration {
 
 model ImageCache {
   id         String   @id @default(cuid())
-  query      String   @db.VarChar(200)
+  query      String   @unique @db.VarChar(200)
   imagesJson Json     // Array of ResearchMedia
   provider   String   @db.VarChar(50)  // 'google-cse' | 'serpapi' | 'brave' | 'duckduckgo'
   expiresAt  DateTime
   createdAt  DateTime @default(now())
 
-  @@index([query])
   @@index([expiresAt])
   @@map("image_cache")
+}
+
+enum ImageSourceStatus {
+  ACTIVE
+  ACTIVE_VERIFIED
+  ACTIVE_LOW_VOLUME
+  NO_QUALIFIED_IMAGES
+  CONFIGURED
+  RATE_LIMITED
+  FAILING
+  UNSUPPORTED
+  AUTH_REQUIRED
+  BLOCKED
+  ROBOTS_DISALLOWED
+  DNS_FAILED
+  TIMEOUT
+  TLS_ERROR
+  INVALID_IMAGE_CONTENT
+  TEMPORARILY_UNAVAILABLE
+}
+
+enum ImageSourcePriority {
+  CREATOR
+  HIGH
+  NORMAL
+  LOW
+}
+
+enum IngestionJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  RETRYING
+}
+
+model ImageSource {
+  id                      String              @id @default(cuid())
+  domain                  String              @unique @db.VarChar(255)
+  name                    String              @db.VarChar(255)
+  category                String              @default("web") @db.VarChar(64)
+  connectorType           String              @default("unimplemented") @map("connector_type") @db.VarChar(64)
+  endpointUrl             String?             @map("endpoint_url")
+  status                  ImageSourceStatus   @default(CONFIGURED)
+  priority                ImageSourcePriority @default(NORMAL)
+  authRequired            Boolean             @default(false) @map("auth_required")
+  isVerified              Boolean             @default(false) @map("is_verified")
+  lastCheckedAt           DateTime?           @map("last_checked_at")
+  lastSuccessAt           DateTime?           @map("last_success_at")
+  lastPublishedAt         DateTime?           @map("last_published_at")
+  nextCheckAt             DateTime?           @map("next_check_at")
+  failureCount            Int                 @default(0) @map("failure_count")
+  consecutiveFailures     Int                 @default(0) @map("consecutive_failures")
+  retryStatus             String              @default("idle") @map("retry_status") @db.VarChar(32)
+  rateLimitStatus         String              @default("ok") @map("rate_limit_status") @db.VarChar(32)
+  rateLimitResetAt        DateTime?           @map("rate_limit_reset_at")
+  rateLimitErrors         Int                 @default(0) @map("rate_limit_errors")
+  lastError               String?             @map("last_error")
+  uniqueImagesCount       Int                 @default(0) @map("unique_images_count")
+  duplicatesRejectedCount Int                 @default(0) @map("duplicates_rejected_count")
+  avgDiscoveryDelaySec    Int?                @map("avg_discovery_delay_sec")
+  checkpoint              Json?
+  createdAt               DateTime            @default(now()) @map("created_at")
+  updatedAt               DateTime            @updatedAt @map("updated_at")
+  images                  IndexedImage[]
+  jobs                    ImageIngestionJob[]
+  checks                  ImageSourceCheck[]
+
+  @@index([status, priority])
+  @@index([nextCheckAt])
+  @@index([category])
+  @@map("image_sources")
+}
+
+model IndexedImage {
+  id                  String       @id @default(cuid())
+  canonicalUrl        String       @unique @map("canonical_url")
+  fullUrl             String       @map("full_url")
+  thumbUrl            String       @map("thumb_url")
+  sourceUrl           String       @map("source_url")
+  domain              String       @db.VarChar(255)
+  sourceId            String?      @map("source_id")
+  title               String       @db.VarChar(500)
+  description         String?
+  creatorName         String?      @map("creator_name") @db.VarChar(200)
+  subjectTags         String[]     @default([]) @map("subject_tags")
+  category            String       @default("web") @db.VarChar(64)
+  provider            String       @db.VarChar(80)
+  width               Int          @default(0)
+  height              Int          @default(0)
+  aspectRatio         Float?       @map("aspect_ratio")
+  fileSizeBytes       Int?         @map("file_size_bytes")
+  mimeType            String?      @map("mime_type") @db.VarChar(64)
+  license             String?      @db.VarChar(120)
+  attribution         String?      @db.VarChar(255)
+  verificationStatus  String       @default("verified") @map("verification_status") @db.VarChar(32)
+  contentHash         String?      @map("content_hash") @db.VarChar(64)
+  perceptualHash      String?      @map("perceptual_hash") @db.VarChar(32)
+  cdnKey              String?      @map("cdn_key") @db.VarChar(255)
+  filenameStemKey     String?      @map("filename_stem_key") @db.VarChar(255)
+  clusterId           String?      @map("cluster_id") @db.VarChar(64)
+  publishedAt         DateTime?    @map("published_at")
+  publishedAtVerified Boolean      @default(false) @map("published_at_verified")
+  discoveredAt        DateTime     @default(now()) @map("discovered_at")
+  indexedAt           DateTime     @default(now()) @map("indexed_at")
+  isCleanPhoto        Boolean      @default(true) @map("is_clean_photo")
+  isAiGenerated       Boolean      @default(false) @map("is_ai_generated")
+  isNewsThumbnail     Boolean      @default(false) @map("is_news_thumbnail")
+  isAdult             Boolean      @default(false) @map("is_adult")
+  relevanceConfidence Float        @default(0.5) @map("relevance_confidence")
+  engagementScore     Float        @default(0) @map("engagement_score")
+  searchHits          Int          @default(0) @map("search_hits")
+  downloadCount       Int          @default(0) @map("download_count")
+  sourceCredibility   Float        @default(0.5) @map("source_credibility")
+  trendingScore       Float        @default(0) @map("trending_score")
+  hasTrendingSignals  Boolean      @default(false) @map("has_trending_signals")
+  source              ImageSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  @@index([publishedAt(sort: Desc)])
+  @@index([discoveredAt(sort: Desc)])
+  @@index([indexedAt(sort: Desc)])
+  @@index([trendingScore(sort: Desc)])
+  @@index([width, height])
+  @@index([domain])
+  @@index([creatorName])
+  @@index([perceptualHash])
+  @@index([contentHash])
+  @@index([cdnKey])
+  @@index([filenameStemKey])
+  @@index([category, isCleanPhoto, isAdult])
+  @@map("indexed_images")
+}
+
+model ImageIngestionJob {
+  id                 String             @id @default(cuid())
+  jobType            String             @map("job_type") @db.VarChar(64)
+  sourceId           String?            @map("source_id")
+  targetKey          String?            @map("target_key") @db.VarChar(255)
+  status             IngestionJobStatus @default(QUEUED)
+  priority           Int                @default(50)
+  attempts           Int                @default(0)
+  maxAttempts        Int                @default(5) @map("max_attempts")
+  nextRetryAt        DateTime?          @map("next_retry_at")
+  checkpoint         Json?
+  imagesDiscovered   Int                @default(0) @map("images_discovered")
+  imagesIndexed      Int                @default(0) @map("images_indexed")
+  duplicatesRejected Int                @default(0) @map("duplicates_rejected")
+  rateLimitErrors    Int                @default(0) @map("rate_limit_errors")
+  errorMessage       String?            @map("error_message")
+  startedAt          DateTime?          @map("started_at")
+  completedAt        DateTime?          @map("completed_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  source             ImageSource?       @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  logs               IngestionJobLog[]
+
+  @@index([status, priority, nextRetryAt])
+  @@index([jobType, completedAt(sort: Desc)])
+  @@index([sourceId])
+  @@map("image_ingestion_jobs")
+}
+
+model MonitoredCreator {
+  id                        String    @id @default(cuid())
+  name                      String    @unique @db.VarChar(200)
+  slug                      String    @unique @db.VarChar(200)
+  aliases                   String[]  @default([])
+  officialSources           Json      @default("[]") @map("official_sources")
+  achievableRefreshDelaySec Int       @default(900) @map("achievable_refresh_delay_sec")
+  platformLimitations       String?   @map("platform_limitations")
+  priority                  Int       @default(100)
+  isActive                  Boolean   @default(true) @map("is_active")
+  lastCheckedAt             DateTime? @map("last_checked_at")
+  lastNewImageAt            DateTime? @map("last_new_image_at")
+  nextCheckAt               DateTime? @map("next_check_at")
+  totalIndexedImages        Int       @default(0) @map("total_indexed_images")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  @@index([isActive, nextCheckAt])
+  @@map("monitored_creators")
+}
+
+model ImageSearchQueryStat {
+  id              String   @id @default(cuid())
+  queryNormalized String   @unique @map("query_normalized") @db.VarChar(180)
+  displayQuery    String   @map("display_query") @db.VarChar(180)
+  searchCount     Int      @default(1) @map("search_count")
+  recent24hCount  Int      @default(1) @map("recent_24h_count")
+  lastSearchedAt  DateTime @default(now()) @map("last_searched_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([recent24hCount(sort: Desc), lastSearchedAt(sort: Desc)])
+  @@map("image_search_query_stats")
+}
+
+model ImageSourceCheck {
+  id              String            @id @default(cuid())
+  sourceId        String?           @map("source_id")
+  domain          String            @db.VarChar(255)
+  status          ImageSourceStatus
+  httpStatus      Int?              @map("http_status")
+  dnsOk           Boolean           @default(false) @map("dns_ok")
+  tlsOk           Boolean           @default(false) @map("tls_ok")
+  robotsAllowed   Boolean           @default(true) @map("robots_allowed")
+  qualifiedImages Int               @default(0) @map("qualified_images")
+  rejectedImages  Int               @default(0) @map("rejected_images")
+  latencyMs       Int               @default(0) @map("latency_ms")
+  error           String?
+  checkedAt       DateTime          @default(now()) @map("checked_at")
+  source          ImageSource?      @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([domain, checkedAt(sort: Desc)])
+  @@index([sourceId, checkedAt(sort: Desc)])
+  @@map("image_source_checks")
+}
+
+model IngestionJobLog {
+  id        String            @id @default(cuid())
+  jobId     String            @map("job_id")
+  level     String            @default("info") @db.VarChar(16)
+  message   String
+  meta      Json?
+  createdAt DateTime          @default(now()) @map("created_at")
+  job       ImageIngestionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+  @@map("ingestion_job_logs")
+}
+
+model ProviderHealth {
+  id             String    @id @default(cuid())
+  providerId     String    @unique @map("provider_id") @db.VarChar(64)
+  name           String    @db.VarChar(120)
+  status         String    @default("ACTIVE") @db.VarChar(32)
+  authRequired   Boolean   @default(false) @map("auth_required")
+  avgLatencyMs   Int       @default(0) @map("avg_latency_ms")
+  successCount   Int       @default(0) @map("success_count")
+  errorCount     Int       @default(0) @map("error_count")
+  rateLimitCount Int       @default(0) @map("rate_limit_count")
+  lastSuccessAt  DateTime? @map("last_success_at")
+  lastErrorAt    DateTime? @map("last_error_at")
+  lastError      String?   @map("last_error")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@map("provider_health")
+}
+
+model Worker {
+  id                 String   @id @default(cuid())
+  name               String
+  type               WorkerType @default(LOCAL)
+  capabilities       Json     // ModelCapability[]
+  maxConcurrentJobs  Int      @default(1) @map("max_concurrent_jobs")
+  activeJobs         Int      @default(0) @map("active_jobs")
+  status             WorkerStatus @default(IDLE)
+  ollamaModels       String[] @default([]) @map("ollama_models")
+  zimageEnabled      Boolean  @default(false) @map("zimage_enabled")
+  systemInfo         Json     @map("system_info")
+  lastHeartbeatAt    DateTime @map("last_heartbeat_at")
+  registeredAt       DateTime @default(now()) @map("registered_at")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([type])
+  @@index([lastHeartbeatAt])
+  @@map("workers")
+}
+
+model Job {
+  id            String       @id @default(cuid())
+  type          JobType
+  payload       Json
+  priority      Int          @default(0)
+  timeoutMs     Int          @default(300000) @map("timeout_ms")
+  status        JobStatus    @default(QUEUED)
+  claimedBy     String?      @map("claimed_by")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  claimedAt     DateTime?    @map("claimed_at")
+  startedAt     DateTime?    @map("started_at")
+  completedAt   DateTime?    @map("completed_at")
+  result        Json?
+  error         String?
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([type, status, priority, createdAt])
+  @@index([claimedBy])
+  @@map("jobs")
+}
+
+enum WorkerType {
+  LOCAL
+  CLOUD_GPU
+}
+
+enum WorkerStatus {
+  IDLE
+  BUSY
+  OFFLINE
+}
+
+enum JobType {
+  CHAT
+  IMAGE_GENERATION
+}
+
+enum JobStatus {
+  QUEUED
+  CLAIMED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model DomainAuditResult {
+  id                  String            @id @default(cuid())
+  domain              String            @unique @db.VarChar(255)
+  canonicalDomain     String            @map("canonical_domain") @db.VarChar(255)
+  status              ImageSourceStatus @default(CONFIGURED)
+  httpStatus          Int?              @map("http_status")
+  dnsOk               Boolean           @default(false) @map("dns_ok")
+  tlsOk               Boolean           @default(false) @map("tls_ok")
+  robotsAllowed       Boolean           @default(true) @map("robots_allowed")
+  qualifiedImageCount Int               @default(0) @map("qualified_image_count")
+  rejectedImageCount  Int               @default(0) @map("rejected_image_count")
+  sampleImageUrl      String?           @map("sample_image_url")
+  sampleWidth         Int?              @map("sample_width")
+  sampleHeight        Int?              @map("sample_height")
+  sampleBytes         Int?              @map("sample_bytes")
+  discoverySource     String            @default("tranco") @map("discovery_source") @db.VarChar(64)
+  lastVerifiedAt      DateTime?         @map("last_verified_at")
+  lastIngestedAt      DateTime?         @map("last_ingested_at")
+  nextCheckAt         DateTime?         @map("next_check_at")
+  failureCount        Int               @default(0) @map("failure_count")
+  lastError           String?           @map("last_error")
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+
+  @@index([status, qualifiedImageCount(sort: Desc)])
+  @@index([canonicalDomain])
+  @@index([nextCheckAt])
+  @@map("domain_audit_results")
+}
+
+model ImageDuplicate {
+  id            String   @id @default(cuid())
+  canonicalUrl  String   @map("canonical_url")
+  duplicateOfId String?  @map("duplicate_of_id")
+  matchReason   String   @map("match_reason") @db.VarChar(32)
+  domain        String   @db.VarChar(255)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([domain, createdAt(sort: Desc)])
+  @@index([matchReason])
+  @@map("image_duplicates")
+}
+
+model SourceDiscoveryQueue {
+  id              String    @id @default(cuid())
+  domain          String    @unique @db.VarChar(255)
+  discoverySource String    @default("web") @map("discovery_source") @db.VarChar(64)
+  priority        Int       @default(50)
+  status          String    @default("QUEUED") @db.VarChar(24)
+  attempts        Int       @default(0)
+  nextAttemptAt   DateTime? @map("next_attempt_at")
+  lastError       String?   @map("last_error")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([status, priority(sort: Desc), nextAttemptAt])
+  @@map("source_discovery_queue")
 }

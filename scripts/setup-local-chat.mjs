@@ -2,7 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../src/generated/prisma/client.ts'
 const url = process.env.DATABASE_URL
 const modelId = process.env.LOCAL_MODEL_ID
-const modelNames = { 'qwen2.5:0.5b': 'Qwen 2.5 0.5B', 'gemma3:1b': 'Google Gemma 3 1B' }
+const modelNames = { 'qwen2.5:0.5b': 'Qwen 2.5 0.5B' }
 if (!Object.hasOwn(modelNames, modelId)) throw new Error('Unsupported local setup model')
 const email = process.env.LOCAL_CHAT_EMAIL?.trim().toLowerCase()
 if (!email && process.env.LOCAL_CHAT_ALL_VERIFIED !== 'true') throw new Error('Set LOCAL_CHAT_EMAIL or explicitly opt in to all verified local accounts.')

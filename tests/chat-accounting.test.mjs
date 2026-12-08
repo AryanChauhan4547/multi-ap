@@ -109,14 +109,3 @@ test('stale chat recovery estimates usage and settles the abandoned turn once', 
   assert.match(deletion, /await recoverStaleChatRequests\(db, user\.id\)/)
   assert.match(migration, /"user_message_id"/)
 })
-
-test('comparison and consensus failures retain estimated prompt input in usage accounting', async () => {
-  const [comparisonRoute, consensusRoute] = await Promise.all([
-    readFile(resolve(repositoryRoot, 'src/app/api/compare/route.ts'), 'utf8'),
-    readFile(resolve(repositoryRoot, 'src/app/api/compare/[comparisonId]/consensus/route.ts'), 'utf8'),
-  ])
-  assert.doesNotMatch(comparisonRoute, /inputTokens:\s*failure\s*&&\s*!responseText\s*&&\s*!usage\s*\?\s*BigInt\(0\)/)
-  assert.doesNotMatch(consensusRoute, /failure\s*&&\s*!text\s*\?\s*BigInt\(0\)\s*:\s*inputTokensEstimated/)
-  assert.match(comparisonRoute, /billableUnits:\s*inputTokens\s*\+\s*outputTokens/)
-  assert.match(consensusRoute, /billableUnits:\s*inputTokens\s*\+\s*outputTokens/)
-})

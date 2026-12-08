@@ -1,150 +1,117 @@
-import { NextResponse } from 'next/server'
-import { isOwnerAccount } from '@/lib/access-control'
-import { getCurrentUser } from '@/lib/current-user'
-import { isTrustedSameOrigin } from '@/lib/http-security'
-import { getPrisma } from '@/lib/prisma'
-import { consumeRateLimit } from '@/lib/rate-limit'
+import { z } from 'zod'
+import { Prisma } from '@/generated/prisma/client'
+import { jsonNoStore, requireAdminApi } from '@/lib/admin-auth'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
+import { getPrisma } from '@/lib/prisma'
+import { isTestFixturePlan } from '@/lib/plan-catalog'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-function jsonError(error: string, status: number) {
-  return NextResponse.json({ error }, { status, headers: { 'cache-control': 'no-store' } })
-}
+const createSchema = z.object({
+  code: z.string().trim().toUpperCase().min(2).max(40).regex(/^[A-Z0-9_-]+$/),
+  discountPercentage: z.number().int().min(1).max(100).optional().nullable(),
+  discountAmount: z.string().regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/).optional().nullable(),
+  expiresAt: z.string().datetime().optional().nullable(),
+  maxUses: z.number().int().min(1).max(1_000_000).optional().nullable(),
+  perUserLimit: z.number().int().min(1).max(100).optional().nullable(),
+  subscriptionPlanId: z.string().min(1).max(64).optional().nullable(),
+}).strict().refine(
+  (v) => (v.discountPercentage != null) !== (v.discountAmount != null),
+  { message: 'Provide either discountPercentage or discountAmount.' },
+)
 
-async function prepare(request: Request) {
-  const user = await getCurrentUser()
-  if (!user) return { response: jsonError('Authentication required.', 401) } as const
-  if (!isOwnerAccount(user)) return { response: jsonError('Owner access required.', 403) } as const
-  if (!isTrustedSameOrigin(request)) return { response: jsonError('Request origin rejected.', 403) } as const
-  if (!(await consumeRateLimit('admin-coupons', user.id, 30, 3600))) return { response: jsonError('Coupon management limit reached.', 429) } as const
-
-  const body = await readBoundedJsonRequest(request, 8192)
-  if (!body.ok) return { response: jsonError(body.reason === 'too_large' ? 'Coupon request is too large.' : 'Invalid coupon request.', body.reason === 'too_large' ? 413 : 400) } as const
-  return { user, coupon: body.value } as const
-}
+const updateSchema = z.object({
+  couponId: z.string().min(1).max(64),
+  isActive: z.boolean().optional(),
+  maxUses: z.number().int().min(1).max(1_000_000).optional().nullable(),
+  expiresAt: z.string().datetime().optional().nullable(),
+}).strict()
 
 export async function GET(request: Request) {
-  const prepared = await prepare(request)
-  if ('response' in prepared) return prepared.response
-
-  const url = new URL(request.url)
-  const type = url.searchParams.get('type') ?? 'all'
+  const authz = await requireAdminApi({
+    request,
+    permission: 'plans.read',
+    isRead: true,
+    rateLimitScope: 'admin-coupons-read',
+    rateLimitMax: 120,
+  })
+  if ('response' in authz) return authz.response
 
   const db = getPrisma()
+  const [coupons, plans] = await Promise.all([
+    db.coupon.findMany({
+      orderBy: [{ createdAt: 'desc' }],
+      take: 100,
+      select: {
+        id: true,
+        code: true,
+        discountPercentage: true,
+        discountAmount: true,
+        expiresAt: true,
+        maxUses: true,
+        perUserLimit: true,
+        usedCount: true,
+        isActive: true,
+        subscriptionPlanId: true,
+        createdAt: true,
+        subscriptionPlan: { select: { id: true, key: true, name: true, currency: true } },
+      },
+    }),
+    db.subscriptionPlan.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: { id: true, key: true, name: true, currency: true, description: true },
+    }),
+  ])
+  const visiblePlans = plans
+    .filter((p) => !isTestFixturePlan(p))
+    .map(({ id, key, name, currency }) => ({ id, key, name, currency }))
 
-  // Note: coupons table may not exist yet - this is a placeholder for future implementation
-  // In the meantime, return available subscription plans that can have coupons applied
-  const plans = await db.subscriptionPlan.findMany({
-    where: { isActive: true },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      id: true,
-      key: true,
-      name: true,
-      currency: true,
-      monthlyPriceMinor: true,
-      yearlyPriceMinor: true,
-      trialDays: true,
-    },
-  })
-
-  return NextResponse.json({ plans, coupons: [] }, {
-    headers: { 'cache-control': 'no-store' },
+  return jsonNoStore({
+    coupons: coupons.map((c) => ({
+      ...c,
+      discountAmount: c.discountAmount?.toString() ?? null,
+      expiresAt: c.expiresAt?.toISOString() ?? null,
+      createdAt: c.createdAt.toISOString(),
+    })),
+    plans: visiblePlans,
   })
 }
 
 export async function POST(request: Request) {
-  const prepared = await prepare(request)
-  if ('response' in prepared) return prepared.response
+  const authz = await requireAdminApi({
+    request,
+    permission: 'plans.write',
+    isRead: false,
+    rateLimitScope: 'admin-coupons-write',
+    rateLimitMax: 30,
+  })
+  if ('response' in authz) return authz.response
 
-  const coupon = prepared.coupon as { type?: string; planId?: string; code?: string; discountPercentage?: number; discountAmount?: number; expiresAt?: string; maxUses?: number; perUserLimit?: number }
-  const { type, planId, code, discountPercentage, discountAmount, expiresAt, maxUses, perUserLimit } = coupon
-
-  const db = getPrisma()
-
-  try {
-    if (type === 'create' && planId && code) {
-      // Create a new coupon for a plan
-      const coupon = await db.coupon.create({
-        data: {
-          code,
-          discountPercentage,
-          discountAmount,
-          expiresAt: expiresAt ? new Date(expiresAt) : null,
-          maxUses: maxUses ?? null,
-          perUserLimit: perUserLimit ?? null,
-          subscriptionPlan: { connect: { id: planId } },
-        },
-        select: {
-          id: true,
-          code: true,
-          discountPercentage: true,
-          discountAmount: true,
-          expiresAt: true,
-          maxUses: true,
-          perUserLimit: true,
-          usedCount: true,
-          subscriptionPlan: {
-            select: { id: true, name: true, key: true },
-          },
-        },
-      })
-      return NextResponse.json(coupon, {
-        headers: { 'cache-control': 'no-store' },
-      })
-    } else if (type === 'list' && planId) {
-      // List coupons for a plan
-      const coupons = await db.coupon.findMany({
-        where: { subscriptionPlanId: planId },
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          code: true,
-          discountPercentage: true,
-          discountAmount: true,
-          expiresAt: true,
-          maxUses: true,
-          perUserLimit: true,
-          usedCount: true,
-        },
-      })
-      return NextResponse.json({ coupons }, {
-        headers: { 'cache-control': 'no-store' },
-      })
-    } else {
-      return jsonError('Invalid coupon operation.', 400)
-    }
-  } catch (error) {
-    console.error('Coupon management error:', error)
-    return jsonError('Could not manage coupons.', 503)
+  const body = await readBoundedJsonRequest(request, 4096)
+  if (!body.ok) return jsonNoStore({ error: 'Invalid coupon payload.' }, 400)
+  const parsed = createSchema.safeParse(body.value)
+  if (!parsed.success) {
+    return jsonNoStore({ error: parsed.error.issues[0]?.message ?? 'Invalid coupon details.' }, 400)
   }
-}
-
-export async function PUT(request: Request) {
-  const prepared = await prepare(request)
-  if ('response' in prepared) return prepared.response
-
-  const coupon = prepared.coupon as { type?: string; couponId?: string; planId?: string; code?: string; discountPercentage?: number; discountAmount?: number; expiresAt?: string; maxUses?: number; perUserLimit?: number; isActive?: boolean }
-  const { type, couponId, planId, code, discountPercentage, discountAmount, expiresAt, maxUses, perUserLimit, isActive } = coupon
 
   const db = getPrisma()
-
   try {
-    if (type === 'update' && couponId) {
-      const updateData: any = {}
-      if (code !== undefined) updateData.code = code
-      if (discountPercentage !== undefined) updateData.discountPercentage = discountPercentage
-      if (discountAmount !== undefined) updateData.discountAmount = discountAmount
-      if (expiresAt !== undefined) updateData.expiresAt = expiresAt ? new Date(expiresAt) : null
-      if (maxUses !== undefined) updateData.maxUses = maxUses
-      if (perUserLimit !== undefined) updateData.perUserLimit = perUserLimit
-      if (isActive !== undefined) updateData.isActive = isActive
+    const existing = await db.coupon.findUnique({ where: { code: parsed.data.code }, select: { id: true } })
+    if (existing) return jsonNoStore({ error: 'A coupon with this code already exists.' }, 409)
 
-      const coupon = await db.coupon.update({
-        where: { id: couponId },
-        data: updateData,
+    const created = await db.$transaction(async (tx) => {
+      const coupon = await tx.coupon.create({
+        data: {
+          code: parsed.data.code,
+          discountPercentage: parsed.data.discountPercentage ?? null,
+          discountAmount: parsed.data.discountAmount ? new Prisma.Decimal(parsed.data.discountAmount) : null,
+          expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null,
+          maxUses: parsed.data.maxUses ?? null,
+          perUserLimit: parsed.data.perUserLimit ?? null,
+          subscriptionPlanId: parsed.data.subscriptionPlanId || null,
+        },
         select: {
           id: true,
           code: true,
@@ -155,24 +122,115 @@ export async function PUT(request: Request) {
           perUserLimit: true,
           usedCount: true,
           isActive: true,
-          subscriptionPlan: {
-            select: { id: true, name: true, key: true },
-          },
+          subscriptionPlan: { select: { id: true, key: true, name: true, currency: true } },
         },
       })
-      return NextResponse.json(coupon, {
-        headers: { 'cache-control': 'no-store' },
+      await tx.auditLog.create({
+        data: {
+          actorId: authz.context.user.id,
+          action: 'ADMIN_COUPON_CREATED',
+          targetType: 'coupon',
+          targetId: coupon.id,
+          metadata: { code: coupon.code, planId: parsed.data.subscriptionPlanId ?? null },
+        },
       })
-    } else if (type === 'delete' && couponId) {
-      await db.coupon.delete({ where: { id: couponId } })
-      return NextResponse.json({ success: true }, {
-        headers: { 'cache-control': 'no-store' },
+      return coupon
+    })
+
+    return jsonNoStore(
+      {
+        ...created,
+        discountAmount: created.discountAmount?.toString() ?? null,
+        expiresAt: created.expiresAt?.toISOString() ?? null,
+      },
+      201,
+    )
+  } catch {
+    return jsonNoStore({ error: 'Could not create coupon.' }, 503)
+  }
+}
+
+export async function PATCH(request: Request) {
+  const authz = await requireAdminApi({
+    request,
+    permission: 'plans.write',
+    isRead: false,
+    rateLimitScope: 'admin-coupons-write',
+    rateLimitMax: 30,
+  })
+  if ('response' in authz) return authz.response
+
+  const body = await readBoundedJsonRequest(request, 4096)
+  if (!body.ok) return jsonNoStore({ error: 'Invalid coupon update.' }, 400)
+  const parsed = updateSchema.safeParse(body.value)
+  if (!parsed.success) return jsonNoStore({ error: 'Invalid coupon update fields.' }, 400)
+
+  const db = getPrisma()
+  try {
+    const updated = await db.$transaction(async (tx) => {
+      const coupon = await tx.coupon.update({
+        where: { id: parsed.data.couponId },
+        data: {
+          ...(parsed.data.isActive !== undefined ? { isActive: parsed.data.isActive } : {}),
+          ...(parsed.data.maxUses !== undefined ? { maxUses: parsed.data.maxUses } : {}),
+          ...(parsed.data.expiresAt !== undefined
+            ? { expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null }
+            : {}),
+        },
+        select: { id: true, code: true, isActive: true },
       })
-    } else {
-      return jsonError('Invalid coupon operation.', 400)
-    }
-  } catch (error) {
-    console.error('Coupon management error:', error)
-    return jsonError('Could not manage coupons.', 503)
+      await tx.auditLog.create({
+        data: {
+          actorId: authz.context.user.id,
+          action: 'ADMIN_COUPON_UPDATED',
+          targetType: 'coupon',
+          targetId: coupon.id,
+          metadata: { code: coupon.code, isActive: coupon.isActive },
+        },
+      })
+      return coupon
+    })
+    return jsonNoStore(updated)
+  } catch {
+    return jsonNoStore({ error: 'Could not update coupon.' }, 503)
+  }
+}
+
+export async function DELETE(request: Request) {
+  const authz = await requireAdminApi({
+    request,
+    permission: 'plans.write',
+    isRead: false,
+    rateLimitScope: 'admin-coupons-write',
+    rateLimitMax: 30,
+  })
+  if ('response' in authz) return authz.response
+
+  const url = new URL(request.url)
+  const couponId = url.searchParams.get('id')
+  if (!couponId || !/^[A-Za-z0-9_-]{1,64}$/.test(couponId)) {
+    return jsonNoStore({ error: 'Invalid coupon ID.' }, 400)
+  }
+
+  const db = getPrisma()
+  try {
+    await db.$transaction(async (tx) => {
+      const deleted = await tx.coupon.delete({
+        where: { id: couponId },
+        select: { id: true, code: true },
+      })
+      await tx.auditLog.create({
+        data: {
+          actorId: authz.context.user.id,
+          action: 'ADMIN_COUPON_DELETED',
+          targetType: 'coupon',
+          targetId: deleted.id,
+          metadata: { code: deleted.code },
+        },
+      })
+    })
+    return jsonNoStore({ deleted: true, id: couponId })
+  } catch {
+    return jsonNoStore({ error: 'Could not delete coupon.' }, 503)
   }
 }

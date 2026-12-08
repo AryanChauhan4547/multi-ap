@@ -29,8 +29,8 @@ export async function GET(request: Request) {
   const allowance = isPlatformBillingExempt(user) ? null : (plan?.monthlyTokenAllowance ?? null)
   const isOwner = isOwnerAccount(user)
 
-  // Aggregate usage for current period
-  const [usageAgg, byModel, byProvider, byFeature] = await Promise.all([
+  // Aggregate usage and active reservations for current period
+  const [usageAgg, byModel, byProvider, byFeature, reservationsAgg] = await Promise.all([
     db.usageRecord.aggregate({
       where: { userId: user.id, createdAt: { gte: monthStart, lt: nextMonthStart } },
       _sum: { billableUnits: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, reasoningTokens: true, providerCost: true },
@@ -59,6 +59,11 @@ export async function GET(request: Request) {
       })
       return { feature, label: USAGE_FEATURES[feature], ...result }
     })),
+    db.usageReservation.aggregate({
+      where: { userId: user.id, createdAt: { gte: monthStart }, expiresAt: { gt: now } },
+      _sum: { reservedUnits: true },
+      _count: { _all: true },
+    }),
   ])
 
   // Get model names for breakdown
@@ -68,13 +73,6 @@ export async function GET(request: Request) {
     select: { id: true, displayName: true, provider: { select: { key: true, name: true } } },
   }) : []
   const modelMap = new Map(models.map(m => [m.id, m]))
-
-  // Active reservations (not yet settled)
-  const reservationsAgg = await db.usageReservation.aggregate({
-    where: { userId: user.id, createdAt: { gte: monthStart }, expiresAt: { gt: now } },
-    _sum: { reservedUnits: true },
-    _count: { _all: true },
-  })
 
   const used = usageAgg._sum.billableUnits ?? BigInt(0)
   const reserved = reservationsAgg._sum.reservedUnits ?? BigInt(0)

@@ -47,11 +47,19 @@ export class OpenAIResponsesAdapter implements TextProviderAdapter {
     return body.output_text
   }
 
-  async streamText(modelId: string, messages: ChatInputMessage[], signal?: AbortSignal, maxOutputTokens = 1024): Promise<Response> {
+  async streamText(
+    modelId: string,
+    messages: ChatInputMessage[],
+    signal?: AbortSignal,
+    maxOutputTokens = 1024,
+    options?: { reasoningEffort?: 'none' | 'low' | 'medium' | 'high' },
+  ): Promise<Response> {
+    const reasoningEffort = options?.reasoningEffort
     return this.request({
       model: modelId,
       input: messages.map(({ role, content }) => ({ role, content })),
       max_output_tokens: maxOutputTokens,
+      ...(reasoningEffort && reasoningEffort !== 'none' ? { reasoning: { effort: reasoningEffort } } : {}),
       stream: true,
       store: false,
     }, signal)

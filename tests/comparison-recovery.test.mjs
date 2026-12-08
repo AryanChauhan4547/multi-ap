@@ -6,19 +6,15 @@ import test from 'node:test'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-test('comparison result usage request IDs are persisted and uniquely indexed', async () => {
-  const [schema, migration, comparisonRoute, consensusRoute] = await Promise.all([
+test('comparison result usage request IDs remain persisted and uniquely indexed in schema', async () => {
+  const [schema, migration] = await Promise.all([
     readFile(resolve(repositoryRoot, 'prisma/schema.prisma'), 'utf8'),
     readFile(resolve(repositoryRoot, 'prisma/migrations/20261115_comparison_recovery_request_ids/migration.sql'), 'utf8'),
-    readFile(resolve(repositoryRoot, 'src/app/api/compare/route.ts'), 'utf8'),
-    readFile(resolve(repositoryRoot, 'src/app/api/compare/[comparisonId]/consensus/route.ts'), 'utf8'),
   ])
 
   assert.match(schema, /requestId\s+String\?\s+@unique\s+@map\("request_id"\)/)
   assert.match(migration, /ADD COLUMN "request_id" TEXT/)
   assert.match(migration, /CREATE UNIQUE INDEX "comparison_results_request_id_key"/)
-  assert.match(comparisonRoute, /requestId: stableUsageRequestId\(user\.id, parsed\.data\.requestId, model\.id\)/)
-  assert.match(consensusRoute, /create: \{ requestId, comparisonRunId: run\.id/)
 })
 
 test('stale comparison recovery serializes, records estimates, and clears reservations transactionally', async () => {

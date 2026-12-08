@@ -1,0 +1,2222 @@
+{
+  "generatedAt": "2026-12-07T04:42:07.890Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "publicRoutes": [
+    {
+      "route": "/",
+      "finalUrl": "http://127.0.0.1:3000/",
+      "status": 200,
+      "fps": {
+        "fps": 29,
+        "avgFrameMs": 34.62,
+        "worstFrameMs": 66.7,
+        "frameCount": 26
+      },
+      "overflowPx": 0,
+      "effectsCount": 53,
+      "effects": [
+        {
+          "effect": "liquid-glass",
+          "number": "10",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "rolling-text",
+          "number": "45",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "expanding-navigation",
+          "number": "71",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "silk-page",
+          "number": "02",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "follow-text",
+          "number": "08",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "masked-text-reveal",
+          "number": "41",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "magnetic-buttons",
+          "number": "21",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "orbit-system-3d",
+          "number": "51",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "interactive-particle-cloud",
+          "number": "53",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "particle-attraction",
+          "number": "25",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "character-stagger",
+          "number": "42",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "wave-typography",
+          "number": "46",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "curtain-reveal",
+          "number": "11",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "masked-window-reveal",
+          "number": "15",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "text-scramble",
+          "number": "44",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "word-cascade",
+          "number": "43",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "variable-font-morph",
+          "number": "47",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "multi-layer-parallax",
+          "number": "31",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "perspective-text-rotation",
+          "number": "50",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "pour-scroll",
+          "number": "04",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "sunset-scroll",
+          "number": "07",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "radial-text-marquee",
+          "number": "49",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "infinite-draggable-gallery",
+          "number": "61",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "photo-trail",
+          "number": "06",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "pond-ripple",
+          "number": "05",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "image-accordion",
+          "number": "66",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "polaroid-scatter",
+          "number": "69",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "layered-image-slider",
+          "number": "64",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "depth-tiles-carousel",
+          "number": "70",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "interactive-comparison-slider",
+          "number": "97",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "fluid-shader-distortion",
+          "number": "52",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "optical-refraction-lens",
+          "number": "55",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "dynamic-caustic-lighting",
+          "number": "56",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "cursor-momentum-tilt",
+          "number": "30",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "repulsion-field",
+          "number": "26",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "interactive-gravity-field",
+          "number": "29",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "elastic-cursor",
+          "number": "22",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "cursor-inertia",
+          "number": "23",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "gooey-cursor-trail",
+          "number": "24",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "gpu-smoke-simulation",
+          "number": "57",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "image-displacement-reveal",
+          "number": "62",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "scroll-driven-svg-drawing",
+          "number": "38",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "book-flip",
+          "number": "09",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sticky-chapter-reveal",
+          "number": "37",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "card-stack-3d",
+          "number": "32",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "scroll-driven-camera",
+          "number": "34",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "scroll-controlled-video",
+          "number": "35",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "radial-scroll-carousel",
+          "number": "39",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "scroll-driven-zoom-tunnel",
+          "number": "40",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "flashlight-mode",
+          "number": "03",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "glass-shatter",
+          "number": "01",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "text-outline-drawing",
+          "number": "48",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/",
+      "finalUrl": "http://127.0.0.1:3000/",
+      "status": 200,
+      "fps": {
+        "fps": 12,
+        "avgFrameMs": 84.84,
+        "worstFrameMs": 100,
+        "frameCount": 11
+      },
+      "overflowPx": 0,
+      "effectsCount": 53,
+      "effects": [
+        {
+          "effect": "liquid-glass",
+          "number": "10",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "rolling-text",
+          "number": "45",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "expanding-navigation",
+          "number": "71",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "silk-page",
+          "number": "02",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "follow-text",
+          "number": "08",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "masked-text-reveal",
+          "number": "41",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "magnetic-buttons",
+          "number": "21",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "orbit-system-3d",
+          "number": "51",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "interactive-particle-cloud",
+          "number": "53",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "particle-attraction",
+          "number": "25",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "character-stagger",
+          "number": "42",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "wave-typography",
+          "number": "46",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "curtain-reveal",
+          "number": "11",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "masked-window-reveal",
+          "number": "15",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "text-scramble",
+          "number": "44",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "word-cascade",
+          "number": "43",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "variable-font-morph",
+          "number": "47",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "multi-layer-parallax",
+          "number": "31",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "perspective-text-rotation",
+          "number": "50",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "pour-scroll",
+          "number": "04",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "sunset-scroll",
+          "number": "07",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "radial-text-marquee",
+          "number": "49",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "infinite-draggable-gallery",
+          "number": "61",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "photo-trail",
+          "number": "06",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "pond-ripple",
+          "number": "05",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "image-accordion",
+          "number": "66",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "polaroid-scatter",
+          "number": "69",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "layered-image-slider",
+          "number": "64",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "depth-tiles-carousel",
+          "number": "70",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "interactive-comparison-slider",
+          "number": "97",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "fluid-shader-distortion",
+          "number": "52",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "optical-refraction-lens",
+          "number": "55",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "dynamic-caustic-lighting",
+          "number": "56",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "cursor-momentum-tilt",
+          "number": "30",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "repulsion-field",
+          "number": "26",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "interactive-gravity-field",
+          "number": "29",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "elastic-cursor",
+          "number": "22",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "cursor-inertia",
+          "number": "23",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "gooey-cursor-trail",
+          "number": "24",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "gpu-smoke-simulation",
+          "number": "57",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "image-displacement-reveal",
+          "number": "62",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "scroll-driven-svg-drawing",
+          "number": "38",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "book-flip",
+          "number": "09",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sticky-chapter-reveal",
+          "number": "37",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "card-stack-3d",
+          "number": "32",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "scroll-driven-camera",
+          "number": "34",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "scroll-controlled-video",
+          "number": "35",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "radial-scroll-carousel",
+          "number": "39",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "scroll-driven-zoom-tunnel",
+          "number": "40",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "flashlight-mode",
+          "number": "03",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "glass-shatter",
+          "number": "01",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "text-outline-drawing",
+          "number": "48",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/auth/signin",
+      "finalUrl": "http://127.0.0.1:3000/auth/signin",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 54
+      },
+      "overflowPx": 0,
+      "effectsCount": 2,
+      "effects": [
+        {
+          "effect": "text-outline-drawing",
+          "number": "48",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "masked-text-reveal",
+          "number": "41",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    }
+  ],
+  "authenticatedRoutes": [
+    {
+      "route": "/workspace",
+      "finalUrl": "http://127.0.0.1:3000/workspace",
+      "status": 200,
+      "fps": {
+        "fps": 41,
+        "avgFrameMs": 24.12,
+        "worstFrameMs": 33.4,
+        "frameCount": 38
+      },
+      "overflowPx": 0,
+      "effectsCount": 16,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "command-palette-reveal",
+          "number": "76",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "10",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "flashlight-mode",
+          "number": "03",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "silk-page",
+          "number": "02",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "procedural-fabric-waves",
+          "number": "54",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "follow-text",
+          "number": "08",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "cube-3d-transition",
+          "number": "12",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "pour-scroll",
+          "number": "04",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "animated-number-interpolation",
+          "number": "99",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "spring-physics",
+          "number": "27",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sunset-scroll",
+          "number": "07",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "dock-magnification",
+          "number": "78",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/chat",
+      "finalUrl": "http://127.0.0.1:3000/workspace/chat",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 54
+      },
+      "overflowPx": 0,
+      "effectsCount": 7,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "staggered-dropdown",
+          "number": "74",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "model-selection-morph",
+          "number": "87",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/ai-studio",
+      "finalUrl": "http://127.0.0.1:3000/workspace/ai-studio",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.66,
+        "worstFrameMs": 16.8,
+        "frameCount": 54
+      },
+      "overflowPx": 0,
+      "effectsCount": 21,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "silk-page",
+          "number": "02",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "follow-text",
+          "number": "08",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "elastic-tab-indicator",
+          "number": "73",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "metaball-morphing",
+          "number": "59",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "horizontal-panel-wipe",
+          "number": "20",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-morph-transition",
+          "number": "14",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "message-layout-transition",
+          "number": "89",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "streaming-text-reveal",
+          "number": "81",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "drag-and-drop-inertia",
+          "number": "93",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "task-completion-morph",
+          "number": "85",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "node-connection-drawing",
+          "number": "84",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "workflow-signal-propagation",
+          "number": "83",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "approval-gate-transition",
+          "number": "86",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "execution-timeline-animation",
+          "number": "90",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "panel-resize-spring",
+          "number": "98",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "character-stagger",
+          "number": "42",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/research",
+      "finalUrl": "http://127.0.0.1:3000/workspace/research",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 54
+      },
+      "overflowPx": 0,
+      "effectsCount": 6,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "paper-fold-transition",
+          "number": "17",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/image",
+      "finalUrl": "http://127.0.0.1:3000/workspace/image",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.7,
+        "frameCount": 55
+      },
+      "overflowPx": 0,
+      "effectsCount": 5,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/media?tab=image-gen",
+      "finalUrl": "http://127.0.0.1:3000/workspace/media?tab=image-gen",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.66,
+        "worstFrameMs": 16.8,
+        "frameCount": 54
+      },
+      "overflowPx": 0,
+      "effectsCount": 15,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "shared-element-morph",
+          "number": "19",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "cover-flow-3d",
+          "number": "63",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "masonry-layout-morph",
+          "number": "65",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "filmstrip-motion",
+          "number": "67",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "horizontal-scroll-gallery",
+          "number": "33",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "elastic-scroll-grid",
+          "number": "36",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "circular-iris-transition",
+          "number": "16",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "pixel-dissolve",
+          "number": "13",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "image-lens-zoom",
+          "number": "68",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "cursor-image-lens",
+          "number": "28",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "pond-ripple",
+          "number": "05",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/data-lab",
+      "finalUrl": "http://127.0.0.1:3000/workspace/data-lab",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.66,
+        "worstFrameMs": 16.8,
+        "frameCount": 55
+      },
+      "overflowPx": 0,
+      "effectsCount": 10,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "interactive-voxel-field",
+          "number": "58",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "data-flow-particles",
+          "number": "92",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "animated-number-interpolation",
+          "number": "99",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "animated-segmented-control",
+          "number": "80",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "animated-chart-morph",
+          "number": "91",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/knowledge",
+      "finalUrl": "http://127.0.0.1:3000/workspace/knowledge",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 55
+      },
+      "overflowPx": 0,
+      "effectsCount": 9,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "procedural-ink-diffusion",
+          "number": "60",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "data-flow-particles",
+          "number": "92",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "skeleton-to-content-transition",
+          "number": "95",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "expandable-detail-morph",
+          "number": "94",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/projects",
+      "finalUrl": "http://127.0.0.1:3000/workspace/projects",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 54
+      },
+      "overflowPx": 0,
+      "effectsCount": 8,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "perspective-zoom-transition",
+          "number": "18",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "photo-trail",
+          "number": "06",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "depth-tiles-carousel",
+          "number": "70",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/agents",
+      "finalUrl": "http://127.0.0.1:3000/workspace/agents",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 55
+      },
+      "overflowPx": 0,
+      "effectsCount": 6,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "agent-activity-pulse",
+          "number": "82",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/history",
+      "finalUrl": "http://127.0.0.1:3000/workspace/history",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.7,
+        "frameCount": 55
+      },
+      "overflowPx": 0,
+      "effectsCount": 6,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "animated-number-interpolation",
+          "number": "99",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/usage",
+      "finalUrl": "http://127.0.0.1:3000/workspace/usage",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.66,
+        "worstFrameMs": 16.8,
+        "frameCount": 54
+      },
+      "overflowPx": 0,
+      "effectsCount": 7,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "live-progress-ring",
+          "number": "88",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "animated-number-interpolation",
+          "number": "99",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/premium",
+      "finalUrl": "http://127.0.0.1:3000/workspace/premium",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 55
+      },
+      "overflowPx": 0,
+      "effectsCount": 6,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "animated-segmented-control",
+          "number": "80",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "/workspace/settings",
+      "finalUrl": "http://127.0.0.1:3000/workspace/settings",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 55
+      },
+      "overflowPx": 0,
+      "effectsCount": 8,
+      "effects": [
+        {
+          "effect": "glass-shatter",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": true
+        },
+        {
+          "effect": "morphing-menu-icon",
+          "number": "72",
+          "quality": "full",
+          "visibleArea": false,
+          "hasCanvas": false
+        },
+        {
+          "effect": "liquid-glass",
+          "number": "",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "breadcrumb-slide-transition",
+          "number": "79",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "success-checkmark-drawing",
+          "number": "100",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "contextual-popover-morph",
+          "number": "77",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "spatial-notification-stack",
+          "number": "96",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    }
+  ],
+  "adminRoutes": [
+    {
+      "route": "/admin",
+      "finalUrl": "http://127.0.0.1:3000/admin",
+      "status": 200,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.67,
+        "worstFrameMs": 16.8,
+        "frameCount": 55
+      },
+      "overflowPx": 0,
+      "effectsCount": 2,
+      "effects": [
+        {
+          "effect": "sidebar-accordion-motion",
+          "number": "75",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        },
+        {
+          "effect": "success-checkmark-drawing",
+          "number": "100",
+          "quality": "full",
+          "visibleArea": true,
+          "hasCanvas": false
+        }
+      ],
+      "forbiddenChecks": {
+        "hasLegacyQualityButtons": false,
+        "mentionsCompareModels": false,
+        "mentionsCodingWorkspace": false
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    }
+  ],
+  "reducedMotionCheck": {
+    "route": "/",
+    "totalEffects": 50,
+    "staticEffects": 50,
+    "passed": true
+  },
+  "mobileChecks": [
+    {
+      "route": "/",
+      "overflowPx": 0,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.66,
+        "worstFrameMs": 16.8,
+        "frameCount": 54
+      },
+      "effectsCount": 53,
+      "passed": true
+    },
+    {
+      "route": "/workspace",
+      "overflowPx": 0,
+      "fps": {
+        "fps": 60,
+        "avgFrameMs": 16.66,
+        "worstFrameMs": 16.7,
+        "frameCount": 54
+      },
+      "effectsCount": 14,
+      "passed": true
+    }
+  ],
+  "observedEffectNumbers": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "10",
+    "100",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "24",
+    "25",
+    "26",
+    "27",
+    "28",
+    "29",
+    "30",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40",
+    "41",
+    "42",
+    "43",
+    "44",
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51",
+    "52",
+    "53",
+    "54",
+    "55",
+    "56",
+    "57",
+    "58",
+    "59",
+    "60",
+    "61",
+    "62",
+    "63",
+    "64",
+    "65",
+    "66",
+    "67",
+    "68",
+    "69",
+    "70",
+    "71",
+    "72",
+    "73",
+    "74",
+    "75",
+    "76",
+    "77",
+    "78",
+    "79",
+    "80",
+    "81",
+    "82",
+    "83",
+    "84",
+    "85",
+    "86",
+    "87",
+    "88",
+    "89",
+    "90",
+    "91",
+    "92",
+    "93",
+    "94",
+    "95",
+    "96",
+    "97",
+    "98",
+    "99"
+  ],
+  "missingEffectNumbersInLiveRoutes": [],
+  "notes": []
+}

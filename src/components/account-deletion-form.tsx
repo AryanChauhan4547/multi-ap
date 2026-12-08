@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { signOut } from 'next-auth/react'
+import { AlertTriangle } from 'lucide-react'
 
 export default function AccountDeletionForm({
   email,
@@ -55,28 +56,81 @@ export default function AccountDeletionForm({
   }
 
   return (
-    <section className="mt-8 rounded-2xl border border-rose-300 bg-[var(--sidebar)] p-6 dark:border-rose-900">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-rose-700 dark:text-rose-300">Danger zone</p>
-      <h2 className="mt-2 text-lg font-semibold">Delete account</h2>
-      <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">This permanently removes your profile, sign-in methods, subscriptions, conversations, comparisons, and saved workspace data. Accounting usage rows are retained without your email or profile so provider costs and quota records remain consistent.</p>
-      {isOwner ? (
-        <p className="mt-4 rounded-lg border border-[var(--border)] p-3 text-sm">The configured Super Admin owner account is protected from self-service deletion.</p>
-      ) : token ? (
-        <div className="mt-4">
-          <p className="text-sm">Confirmation link for <strong>{email}</strong>. This link is single-use and expires after one hour.</p>
-          <button type="button" className="btn-primary mt-4 bg-rose-700 hover:bg-rose-800" disabled={busy || hasActiveStripeSubscription || hasPendingCheckout} onClick={() => void confirmDeletion()}>{busy ? 'Deleting…' : 'Confirm permanent account deletion'}</button>
-          {hasActiveStripeSubscription && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">Cancel your active Stripe subscription first. Deletion stays disabled until Stripe confirms cancellation.</p>}
-          {hasPendingCheckout && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">A Stripe checkout is still open for this account. Complete or wait for it to expire before deleting the account.</p>}
+    <section id="danger-zone" data-motion-id="MOTION-000303" className="omni-card omni-section-settle overflow-hidden border-rose-500/25">
+      <div className="flex items-center gap-2.5 border-b border-rose-500/20 bg-rose-500/5 px-5 py-4 sm:px-6">
+        <AlertTriangle className="h-4 w-4 text-rose-500" />
+        <div>
+          <h2 className="text-sm font-semibold tracking-tight text-rose-500">Danger zone</h2>
+          <p className="text-xs text-[var(--omni-text-muted)]">Permanent, irreversible account removal</p>
         </div>
-      ) : (
-        <div className="mt-4">
-          <p className="text-sm">We will send a single-use confirmation link to <strong>{email}</strong>. You must sign back into this account to confirm.</p>
-          {hasActiveStripeSubscription && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">Your account has an active Stripe subscription. You must cancel it and wait for Stripe to confirm cancellation before deletion can complete.</p>}
-          {hasPendingCheckout && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">A Stripe checkout is still open for this account. Complete or wait for it to expire before requesting deletion.</p>}
-          <button type="button" className="btn-outline mt-4 border-rose-300 text-rose-700 dark:border-rose-900 dark:text-rose-300" disabled={busy || hasActiveStripeSubscription || hasPendingCheckout} onClick={() => void requestDeletion()}>{busy ? 'Sending…' : 'Email me a deletion confirmation link'}</button>
-        </div>
-      )}
-      {message && <p role="status" className="mt-4 text-sm text-[var(--text-secondary)]">{message}</p>}
+      </div>
+
+      <div className="p-5 sm:p-6">
+        <h3 className="text-sm font-semibold text-[var(--omni-text)]">Delete account</h3>
+        <p className="mt-1.5 text-xs leading-5 text-[var(--omni-text-muted)]">
+          This permanently removes your profile, sign-in methods, subscriptions, conversations, comparisons, and saved workspace data. Accounting usage rows are retained without your email or profile so provider costs and quota records remain consistent.
+        </p>
+
+        {isOwner ? (
+          <p className="mt-4 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/60 p-3.5 text-xs text-[var(--omni-text-muted)]">
+            The configured Super Admin owner account is protected from self-service deletion.
+          </p>
+        ) : token ? (
+          <div className="mt-4 space-y-3">
+            <p className="text-xs text-[var(--omni-text)]">
+              Confirmation link for <strong>{email}</strong>. This link is single-use and expires after one hour.
+            </p>
+            <button
+              type="button"
+              className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-45"
+              disabled={busy || hasActiveStripeSubscription || hasPendingCheckout}
+              onClick={() => void confirmDeletion()}
+            >
+              {busy ? 'Deleting…' : 'Confirm permanent account deletion'}
+            </button>
+            {hasActiveStripeSubscription && (
+              <p className="text-xs text-amber-500">
+                Cancel your active Stripe subscription first. Deletion stays disabled until Stripe confirms cancellation.
+              </p>
+            )}
+            {hasPendingCheckout && (
+              <p className="text-xs text-amber-500">
+                A Stripe checkout is still open for this account. Complete or wait for it to expire before deleting the account.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">
+            <p className="text-xs text-[var(--omni-text-muted)]">
+              We will send a single-use confirmation link to <strong className="text-[var(--omni-text)]">{email}</strong>. You must sign back into this account to confirm.
+            </p>
+            {hasActiveStripeSubscription && (
+              <p className="text-xs text-amber-500">
+                Your account has an active Stripe subscription. You must cancel it and wait for Stripe to confirm cancellation before deletion can complete.
+              </p>
+            )}
+            {hasPendingCheckout && (
+              <p className="text-xs text-amber-500">
+                A Stripe checkout is still open for this account. Complete or wait for it to expire before requesting deletion.
+              </p>
+            )}
+            <button
+              type="button"
+              className="omni-btn-secondary h-9 border-rose-500/30 px-4 text-xs text-rose-500 hover:bg-rose-500/10"
+              disabled={busy || hasActiveStripeSubscription || hasPendingCheckout}
+              onClick={() => void requestDeletion()}
+            >
+              {busy ? 'Sending…' : 'Email me a deletion confirmation link'}
+            </button>
+          </div>
+        )}
+
+        {message && (
+          <p role="status" className="mt-4 text-xs font-medium text-[var(--omni-text-muted)]">
+            {message}
+          </p>
+        )}
+      </div>
     </section>
   )
 }

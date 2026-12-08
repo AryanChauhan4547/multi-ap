@@ -1,4 +1,4 @@
-import { ImageProviderAdapter, ImageGenerationInput, ImageGenerationResult, VideoGenerationInput, VideoGenerationResult } from '../image-providers'
+import { ImageProviderAdapter, ImageGenerationInput, ImageGenerationResult } from '../image-providers'
 
 export class GeminiImageAdapter implements ImageProviderAdapter {
   readonly providerKey = 'gemini' as const
@@ -37,49 +37,6 @@ export class GeminiImageAdapter implements ImageProviderAdapter {
     const urls = data.predictions?.map((p: any) => p.bytesBase64Encoded ? `data:image/png;base64,${p.bytesBase64Encoded}` : p.imageUrl).filter(Boolean) || []
 
     return { urls }
-  }
-
-  async generateVideo(input: VideoGenerationInput, signal?: AbortSignal): Promise<VideoGenerationResult> {
-    const { prompt, modelId, duration = 5, fps = 24, format = 'mp4', n = 1 } = input
-
-    // Gemini Video API
-    const body = {
-      instances: [{ prompt }],
-      parameters: {
-        sampleCount: Math.min(n, 4),
-        frameRate: fps,
-        duration: duration,
-        aspectRatio: '16:9',
-      },
-    }
-
-    const response = await fetch(`${this.baseUrl}/models/${modelId}:predict`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': this.apiKey,
-      },
-      body: JSON.stringify(body),
-      signal,
-    })
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}))
-      throw new Error(error.error?.message || `Gemini video generation failed: ${response.status}`)
-    }
-
-    const data = await response.json()
-    const urls = data.predictions?.map((p: any) => p.bytesBase64Encoded ? `data:video/${format};base64,${p.bytesBase64Encoded}` : p.videoUrl).filter(Boolean) || []
-
-    return {
-      urls,
-      metadata: {
-        duration,
-        fps,
-        format,
-        size: '1024x1024',  // Gemini video default size
-      },
-    }
   }
 
   private sizeToAspectRatio(size: string): string {

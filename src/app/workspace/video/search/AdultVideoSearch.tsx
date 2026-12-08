@@ -1,8 +1,24 @@
 'use client'
 
-import Image from 'next/image'
-import { FilmIcon, GlobeAltIcon, Cog6ToothIcon, ClockIcon, EyeIcon, XMarkIcon, PlayIcon, PauseIcon } from '@heroicons/react/24/outline'
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Copy,
+  ExternalLink,
+  Eye,
+  Film,
+  Heart,
+  Play,
+  Star,
+  X,
+} from 'lucide-react'
+import { filterAdultVideoResults, type AdultVideoSource, type DurationFilter } from '@/lib/media-providers/adult-search-options'
+import { epornerListingUrl, epornerThumbnailUrl } from '@/lib/media-providers/eporner-player'
+
+export type { DurationFilter } from '@/lib/media-providers/adult-search-options'
 
 export type Video = {
   id: string
@@ -10,807 +26,520 @@ export type Video = {
   url: string | null
   preview: string | null
   thumbnail?: string | null
-  source: string
+  thumbnails?: string[]
+  source: AdultVideoSource
+  categories?: { slug: string; name: string }[]
   views?: number
   rating?: number
   popularityRank?: number
-  quality?: string
   duration?: number
-  commentCount?: number
-  region?: string
-  uploadDate?: string
-  availableQualities?: string[]
+  uploadDate?: string | null
+  countryCode?: string | null
+  languageCode?: string | null
+  resolution?: string | null
 }
 
-const metricFormat = new Intl.NumberFormat('en-US')
+export type VideoSort = 'views' | 'newest' | 'trending-week' | 'trending-month' | 'top-rated' | 'longest' | 'shortest'
+const compactNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 
-export type VideoSort = 'views' | 'rating' | 'newest' | 'comments'
-export type Region = 'India' | 'United States' | 'United Kingdom' | 'Japan' | 'South Korea' | 'Europe' | 'Other'
-
-export type VideoQuality = 'auto' | '2160p' | '1440p' | '1080p' | '720p' | '480p' | '360p'
-
-const QUALITY_OPTIONS: { value: VideoQuality; label: string }[] = [
-  { value: 'auto', label: 'Auto' },
-  { value: '2160p', label: '4K (2160p)' },
-  { value: '1440p', label: '1440p' },
-  { value: '1080p', label: '1080p' },
-  { value: '720p', label: '720p' },
-  { value: '480p', label: '480p' },
-  { value: '360p', label: '360p' },
-]
-
-const REGION_OPTIONS: { value: Region; label: string }[] = [
-  { value: 'India', label: 'India' },
-  { value: 'United States', label: 'United States' },
-  { value: 'United Kingdom', label: 'United Kingdom' },
-  { value: 'Japan', label: 'Japan' },
-  { value: 'South Korea', label: 'South Korea' },
-  { value: 'Europe', label: 'Europe' },
-  { value: 'Other', label: 'Other' },
-]
-
-type HistoryEntry = {
-  id: string
-  title: string
-  source: string
-  openedAt: number
-  quality?: string
-  thumbnail?: string | null
-  duration?: number
-  progress?: number
-  preview?: string | null
-  url?: string | null
+export function videoKey(video: Pick<Video, 'id' | 'source'>) {
+  return `${video.source}:${video.id}`
 }
 
-interface SortFilterState {
-  sort: VideoSort
-  regions: Region[]
-  quality: VideoQuality
+export function formatDuration(seconds?: number): string {
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return ''
+  const hrs = Math.floor(seconds / 3600)
+  const mins = Math.floor((seconds % 3600) / 60)
+  const secs = Math.floor(seconds % 60)
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+  }
+  return `${mins}:${String(secs).padStart(2, '0')}`
 }
 
-function getDefaultSortFilter(): SortFilterState {
-  if (typeof window !== 'undefined') {
-    const stored = localStorage.getItem('video-sort-filter')
-    if (stored) {
-      try {
-        return JSON.parse(stored)
-      } catch {
-        // Ignore parse errors
-      }
+function resolveThumbnail(video: Video): string | undefined {
+  return epornerThumbnailUrl(video.thumbnail) ?? undefined
+}
+
+function resolvePreviewFrames(video: Video): string[] {
+  const defaultThumb = resolveThumbnail(video)
+  const sanitized = (video.thumbnails ?? [])
+    .map((src) => epornerThumbnailUrl(src))
+    .filter((src): src is string => Boolean(src))
+  return Array.from(new Set([defaultThumb, ...sanitized].filter((src): src is string => Boolean(src))))
+}
+
+function VideoCardThumbnail({
+  video,
+  previewEnabled,
+}: {
+  video: Video
+  previewEnabled: boolean
+}) {
+  const frames = useMemo(() => resolvePreviewFrames(video), [video])
+  const [hovered, setHovered] = useState(false)
+  const [frameIndex, setFrameIndex] = useState(0)
+  const [proxyFrames, setProxyFrames] = useState<Set<string>>(() => new Set())
+  const [brokenSet, setBrokenSet] = useState<Set<string>>(() => new Set())
+  const preloadedRef = useRef(false)
+
+  const usableFrames = useMemo(
+    () => frames.filter((src) => !brokenSet.has(src)),
+    [frames, brokenSet],
+  )
+
+  const resolveSrc = (raw?: string) => {
+    if (!raw) return undefined
+    return proxyFrames.has(raw) ? `/api/media/image-proxy?${new URLSearchParams({ url: raw })}` : raw
+  }
+
+  // Preload all storyboard frames on first hover so playback is smooth and instant
+  useEffect(() => {
+    if (!hovered || !previewEnabled || usableFrames.length <= 1 || preloadedRef.current) return
+    preloadedRef.current = true
+    for (const src of usableFrames) {
+      const img = new window.Image()
+      img.referrerPolicy = 'no-referrer'
+      img.src = resolveSrc(src) ?? src
     }
-  }
-  return { sort: 'views', regions: [], quality: 'auto' }
-}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hovered, previewEnabled, usableFrames.length, proxyFrames])
 
-function formatDuration(seconds?: number): string {
-  if (!seconds) return 'Unknown'
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins}:${secs.toString().padStart(2, '0')}`
-}
+  useEffect(() => {
+    if (!hovered || !previewEnabled || usableFrames.length <= 1) return
+    // Smooth 10–20s continuous storyboard preview (15 frames × 850ms ≈ 12.8s per loop)
+    const interval = window.setInterval(() => {
+      setFrameIndex((prev) => (prev + 1) % usableFrames.length)
+    }, 850)
+    return () => window.clearInterval(interval)
+  }, [hovered, previewEnabled, usableFrames.length])
 
-function formatDate(dateString?: string): string {
-  if (!dateString) return 'Unknown date'
-  try {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    })
-  } catch {
-    return 'Unknown date'
-  }
-}
+  const rawActiveSrc = usableFrames[frameIndex % Math.max(1, usableFrames.length)]
+  const activeSrc = resolveSrc(rawActiveSrc)
+  const showPreviewUi = hovered && previewEnabled && usableFrames.length > 1
 
-function formatRelativeTime(timestamp: number): string {
-  const now = Date.now()
-  const diff = now - timestamp
-  const minutes = Math.floor(diff / 60000)
-  const hours = Math.floor(diff / 3600000)
-  const days = Math.floor(diff / 86400000)
+  return (
+    <span
+      className="relative block h-full w-full"
+      onMouseEnter={() => {
+        setHovered(true)
+        if (previewEnabled && usableFrames.length > 1) {
+          setFrameIndex(1)
+        }
+      }}
+      onMouseLeave={() => {
+        setHovered(false)
+        setFrameIndex(0)
+      }}
+    >
+      {activeSrc ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={activeSrc}
+          src={activeSrc}
+          alt={video.title}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => {
+            if (!rawActiveSrc) return
+            if (!proxyFrames.has(rawActiveSrc)) {
+              setProxyFrames((previous) => new Set(previous).add(rawActiveSrc))
+              preloadedRef.current = false
+              return
+            }
+            setBrokenSet((previous) => new Set(previous).add(rawActiveSrc))
+          }}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />
+      ) : (
+        <span className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-zinc-900 text-xs text-zinc-300">
+          <Film className="h-6 w-6" aria-hidden="true" />
+          <span>Preview unavailable</span>
+        </span>
+      )}
 
-  if (minutes < 1) return 'Just now'
-  if (minutes < 60) return `${minutes}m ago`
-  if (hours < 24) return `${hours}h ago`
-  if (days < 7) return `${days}d ago`
-  return formatDate(new Date(timestamp).toISOString())
+      {activeSrc && (
+        <span
+          className={`absolute inset-0 flex items-center justify-center transition-colors ${
+            showPreviewUi ? 'bg-black/5' : 'bg-black/15 group-hover:bg-black/40'
+          }`}
+        >
+          <span
+            className={`flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-zinc-950 shadow-lg transition-all ${
+              showPreviewUi ? 'scale-90 opacity-65' : 'group-hover:scale-110'
+            }`}
+          >
+            <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
+          </span>
+        </span>
+      )}
+
+      {/* Storyboard preview progress bar */}
+      {showPreviewUi && (
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-black/50">
+          <span
+            className="block h-full bg-[var(--omni-accent)] transition-all duration-150"
+            style={{ width: `${((frameIndex + 1) / usableFrames.length) * 100}%` }}
+          />
+        </span>
+      )}
+    </span>
+  )
 }
 
 export function AdultVideoSearch({
   results,
   unavailable,
-  historyKey,
+  loadedPages,
   showResults,
-  sort: initialSort,
+  sort,
   sorting,
   onSort,
-  onRegionFilter,
-  onQualityChange,
+  durationFilter = 'all',
+  compactGrid = false,
+  savedKeys,
+  onToggleSave,
+  onWatch,
 }: {
   results: Video[]
   unavailable: string[]
-  historyKey: string
+  loadedPages: string
   showResults: boolean
   sort: VideoSort
   sorting: boolean
   onSort: (sort: VideoSort) => void
-  onRegionFilter?: (regions: Region[]) => void
-  onQualityChange?: (quality: VideoQuality) => void
+  durationFilter?: DurationFilter
+  compactGrid?: boolean
+  savedKeys?: Set<string>
+  onToggleSave?: (video: Video) => void
+  onWatch?: (video: Video) => void
 }) {
-  const resultsList = useRef<HTMLUListElement>(null)
-  useEffect(() => { if (resultsList.current) resultsList.current.scrollTop = 0 }, [initialSort])
+  const playerRef = useRef<HTMLElement>(null)
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const [previewEnabled, setPreviewEnabled] = useState(true)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
-  const [selected, setSelected] = useState<Video | null>(null)
-  const [selectedPreview, setSelectedPreview] = useState<string | null>(null)
-  const [previewVideo, setPreviewVideo] = useState<HTMLVideoElement | null>(null)
-  const [hoveredVideoId, setHoveredVideoId] = useState<string | null>(null)
-  const [hoverPreviewLoading, setHoverPreviewLoading] = useState(false)
-  const [hoverPreviewError, setHoverPreviewError] = useState<string | null>(null)
-  const player = useRef<HTMLElement>(null)
+  const filteredResults = useMemo(
+    () => filterAdultVideoResults(results, durationFilter),
+    [results, durationFilter],
+  )
 
-  // Sort, filter, and quality state
-  const [sortFilter, setSortFilter] = useState<SortFilterState>(getDefaultSortFilter)
-
-  // Persist sort/filter preferences
-  useEffect(() => {
-    localStorage.setItem('video-sort-filter', JSON.stringify(sortFilter))
-  }, [sortFilter])
-
-  // Sync with parent sort prop
-  useEffect(() => {
-    if (initialSort !== sortFilter.sort) {
-      setSortFilter(prev => ({ ...prev, sort: initialSort }))
-    }
-  }, [initialSort])
+  const selected = selectedIndex !== null ? filteredResults[selectedIndex] ?? null : null
+  const listingUrl = selected ? epornerListingUrl(selected.url, selected.id) : undefined
 
   useEffect(() => {
-    if (!selectedPreview) return
-    player.current?.focus({ preventScroll: true })
-    player.current?.scrollIntoView({ block: 'center' })
-  }, [selectedPreview])
+    if (!selected) return
+    playerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [selected])
 
-  const [history, setHistory] = useState<HistoryEntry[]>([])
-  const [historyError, setHistoryError] = useState('')
-  const [showFullHistory, setShowFullHistory] = useState(false)
-
-  function readHistory(): HistoryEntry[] {
-    const stored: unknown = JSON.parse(localStorage.getItem(historyKey) ?? '[]')
-    if (!Array.isArray(stored)) return []
-    return stored.filter((entry): entry is HistoryEntry =>
-      entry && typeof entry.title === 'string' && typeof entry.source === 'string' &&
-      typeof entry.openedAt === 'number' && Number.isFinite(new Date(entry.openedAt).getTime())
-    )
+  const selectVideo = (index: number) => {
+    const item = filteredResults[index]
+    if (!item) return
+    setSelectedIndex(index)
+    onWatch?.(item)
   }
 
-  function openPlayer(video: Video, openedAt: number) {
-    if (selectedPreview === video.preview) {
-      player.current?.focus({ preventScroll: true })
-      player.current?.scrollIntoView({ block: 'center' })
-    }
-    setSelected(video)
-    setSelectedPreview(video.preview)
+  const copyVideoLink = async (video: Video) => {
+    const link = epornerListingUrl(video.url, video.id)
+    if (!link) return
     try {
-      const historyEntry: HistoryEntry = {
-        id: video.id,
-        title: video.title,
-        source: video.source,
-        openedAt,
-        quality: video.quality,
-        thumbnail: video.thumbnail,
-        duration: video.duration,
-        progress: 0,
-        preview: video.preview,
-        url: video.url,
-      }
-      const next = [historyEntry, ...readHistory().filter(h => h.id !== video.id)]
-      localStorage.setItem(historyKey, JSON.stringify(next.slice(0, 100)))
-      setHistory(next.slice(0, 100))
-      setHistoryError('')
+      await navigator.clipboard.writeText(link)
+      const key = videoKey(video)
+      setCopiedKey(key)
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500)
     } catch {
-      setHistoryError('The browser could not save this entry.')
+      // clipboard blocked
     }
   }
-
-  function handleCardClick(video: Video) {
-    openPlayer(video, Date.now())
-  }
-
-  function handleHoverEnter(video: Video) {
-    if (video.preview) {
-      setHoveredVideoId(video.id)
-      setHoverPreviewLoading(true)
-      setHoverPreviewError(null)
-    }
-  }
-
-  function handleHoverLeave() {
-    setHoveredVideoId(null)
-    setHoverPreviewLoading(false)
-    setHoverPreviewError(null)
-    if (previewVideo) {
-      previewVideo.pause()
-      previewVideo.currentTime = 0
-    }
-  }
-
-  function handlePreviewLoaded() {
-    setHoverPreviewLoading(false)
-  }
-
-  function handlePreviewError() {
-    setHoverPreviewLoading(false)
-    setHoverPreviewError('Preview unavailable')
-    setHoveredVideoId(null)
-  }
-
-  function handleVideoTimeUpdate(e: React.SyntheticEvent<HTMLVideoElement>) {
-    const video = e.currentTarget
-    if (selected && video.currentTime > 0) {
-      const progress = (video.currentTime / (video.duration || 1)) * 100
-      try {
-        const updated = readHistory().map(entry =>
-          entry.id === selected.id ? { ...entry, progress } : entry
-        )
-        localStorage.setItem(historyKey, JSON.stringify(updated))
-        setHistory(updated)
-      } catch {
-        // Ignore localStorage errors
-      }
-    }
-  }
-
-  function handleQualityChange(quality: VideoQuality) {
-    setSortFilter(prev => ({ ...prev, quality }))
-    onQualityChange?.(quality)
-  }
-
-  function handleRegionChange(region: Region) {
-    const newRegions = sortFilter.regions.includes(region)
-      ? sortFilter.regions.filter(r => r !== region)
-      : [...sortFilter.regions, region]
-    setSortFilter(prev => ({ ...prev, regions: newRegions }))
-    onRegionFilter?.(newRegions)
-  }
-
-  function clearRegionFilters() {
-    setSortFilter(prev => ({ ...prev, regions: [] }))
-    onRegionFilter?.([])
-  }
-
-  function removeHistoryEntry(entryId: string) {
-    try {
-      const next = readHistory().filter(entry => entry.id !== entryId)
-      localStorage.setItem(historyKey, JSON.stringify(next))
-      setHistory(next)
-      setHistoryError('')
-    } catch {
-      setHistoryError('The browser could not remove this entry.')
-    }
-  }
-
-  function clearHistory() {
-    try {
-      localStorage.removeItem(historyKey)
-      setHistory([])
-      setHistoryError('')
-    } catch {
-      setHistoryError('The browser could not clear watch history.')
-    }
-  }
-
-  function getQualityLabel(quality: Video['quality']): string {
-    if (!quality) return ''
-    if (typeof quality === 'number') return `${quality}p`
-    return quality
-  }
-
-  function getAvailableQualities(video: Video): VideoQuality[] {
-    if (video.availableQualities && video.availableQualities.length > 0) {
-      return video.availableQualities as VideoQuality[]
-    }
-    // Default available qualities based on video quality
-    const baseQuality = video.quality ? parseInt(video.quality) : 1080
-    const allQualities: VideoQuality[] = ['auto', '2160p', '1440p', '1080p', '720p', '480p', '360p']
-    return allQualities.filter(q => q === 'auto' || parseInt(q) <= baseQuality)
-  }
-
-  const handleSortChange = useCallback((event: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = event.target.value as VideoSort
-    setSortFilter(prev => ({ ...prev, sort: value }))
-    onSort(value)
-  }, [onSort])
 
   return (
-    <>
-      {/* Watch History */}
-      <details className="rounded-lg border border-border p-3" onToggle={(event) => {
-        if (!event.currentTarget.open) return
-        try {
-          setHistory(readHistory())
-        } catch {
-          setHistoryError('The browser could not load watch history.')
-        }
-      }}>
-        <summary className="cursor-pointer font-medium flex items-center justify-between">
-          Watch history
-          {history.length > 0 && (
-            <span className="text-xs text-text-tertiary bg-background px-2 py-0.5 rounded">
-              {history.length} videos
-            </span>
-          )}
-        </summary>
-        <p className="mt-2 text-sm text-text-secondary">Player openings saved in this browser.</p>
-        {historyError && <p role="status" className="text-sm text-error">{historyError}</p>}
-        {history.length > 0 ? (
-          <>
-            <div className="flex items-center justify-between my-2">
-              <button className="text-sm underline" type="button" onClick={clearHistory}>
-                Clear history
-              </button>
-              <button
-                className="text-sm underline"
-                type="button"
-                onClick={() => setShowFullHistory(!showFullHistory)}
-              >
-                {showFullHistory ? 'Show less' : 'Show all'}
-              </button>
-            </div>
-            <ul className="max-h-64 divide-y divide-border overflow-y-auto text-sm">
-              {(showFullHistory ? history : history.slice(0, 10)).map((entry, index) => (
-                <li key={entry.id} className="py-2 flex items-start gap-3">
-                  {entry.thumbnail && (
-                    <Image
-                      unoptimized
-                      src={entry.thumbnail}
-                      alt=""
-                      width={120}
-                      height={68}
-                      className="rounded object-cover flex-shrink-0"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => { e.currentTarget.hidden = true }}
-                    />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{entry.title}</p>
-                    <p className="text-text-secondary text-xs">
-                      {entry.source} · <time dateTime={new Date(entry.openedAt).toISOString()}>{formatRelativeTime(entry.openedAt)}</time>
-                    </p>
-                    {entry.duration && (
-                      <p className="text-text-tertiary text-xs">
-                        Duration: {formatDuration(entry.duration)}
-                        {entry.progress !== undefined && entry.progress > 0 && (
-                          <> · Watched: {Math.round(entry.progress)}%</>
-                        )}
-                      </p>
-                    )}
-                    {entry.quality && (
-                      <span className="text-[10px] bg-primary/10 text-primary rounded px-1.5 py-0.5 mt-1 inline-block">
-                        {entry.quality}
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-ghost btn-xs h-5 w-5 rounded text-text-tertiary hover:text-error flex-shrink-0"
-                    onClick={() => removeHistoryEntry(entry.id)}
-                    aria-label="Remove from history"
-                  >
-                    <XMarkIcon className="h-3 w-3" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {!showFullHistory && history.length > 10 && (
-              <p className="mt-2 text-sm text-text-tertiary text-center">
-                And {history.length - 10} more entries...
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="mt-2 text-sm">No videos opened yet.</p>
-        )}
-      </details>
-
+    <div className="space-y-5">
+      {/* Results status & sort bar */}
       {showResults && (
-        <div className="mt-4 border-b border-border pb-4">
-          {/* Sort & Filter Bar */}
-          <div className="space-y-3">
-            {/* Sort Selector */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-medium">18+ results</h2>
-              <label className="flex items-center gap-2 text-sm">
-                Sort:
-                <select
-                  className="rounded-lg border border-border bg-background px-2 py-1"
-                  value={sortFilter.sort}
-                  disabled={sorting}
-                  onChange={handleSortChange}
-                >
-                  <option value="views">Most Viewed</option>
-                  <option value="rating">Highest Rated</option>
-                  <option value="newest">Newest</option>
-                  <option value="comments">Most Commented</option>
-                </select>
-              </label>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--omni-border)] pb-3">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="rounded-full border border-[var(--omni-border)] bg-[var(--omni-surface-2)] px-3 py-1 font-medium text-[var(--omni-text)]">
+              {filteredResults.length} {filteredResults.length === 1 ? 'video' : 'videos'}
+            </span>
+            <span role="status" className="text-[var(--omni-text-muted)]">
+              {sorting
+                ? 'Updating Eporner results…'
+                : filteredResults.length > 0
+                  ? `Showing ${loadedPages}`
+                  : unavailable.length > 0
+                    ? 'Eporner is temporarily unavailable. Please retry shortly.'
+                    : results.length > 0
+                      ? 'No videos match the active filters.'
+                      : 'No videos found for this search.'}
+            </span>
+          </div>
 
-            {/* Region Filter */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-text-secondary">Region:</span>
-              <div className="flex flex-wrap gap-1">
-                {REGION_OPTIONS.map(region => (
-                  <button
-                    key={region.value}
-                    type="button"
-                    onClick={() => handleRegionChange(region.value)}
-                    className={`px-3 py-1 text-xs rounded-full transition-all ${
-                      sortFilter.regions.includes(region.value)
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-background text-text-secondary hover:bg-primary/10 hover:text-primary border border-border'
-                    }`}
-                    aria-pressed={sortFilter.regions.includes(region.value)}
-                  >
-                    {region.label}
-                  </button>
-                ))}
-                {sortFilter.regions.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearRegionFilters}
-                    className="px-3 py-1 text-xs rounded-full bg-red-50 text-red-600 hover:bg-red-100 border border-red-200"
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              aria-pressed={previewEnabled}
+              onClick={() => setPreviewEnabled((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+                previewEnabled
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                  : 'border-[var(--omni-border)] bg-[var(--omni-surface-2)] text-[var(--omni-text-muted)] hover:text-[var(--omni-text)]'
+              }`}
+            >
+              {previewEnabled && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+              Thumbnail Preview: {previewEnabled ? 'ON' : 'OFF'}
+            </button>
 
-            {/* Quality Selector */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-text-secondary">Quality:</span>
+            <label className="flex items-center gap-2 text-xs text-[var(--omni-text-muted)]">
+              <span>Sort by</span>
               <select
-                className="rounded-lg border border-border bg-background px-2 py-1 text-sm"
-                value={sortFilter.quality}
-                onChange={(e) => handleQualityChange(e.target.value as VideoQuality)}
+                className="omni-input py-1.5 text-xs"
+                value={sort}
+                disabled={sorting}
+                onChange={(event) => onSort(event.target.value as VideoSort)}
               >
-                {QUALITY_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
+                <option value="views">Most Viewed</option>
+                <option value="newest">Newest</option>
+                <option value="trending-week">Trending this week</option>
+                <option value="trending-month">Trending this month</option>
+                <option value="top-rated">Top rated</option>
+                <option value="longest">Longest</option>
+                <option value="shortest">Shortest</option>
               </select>
-            </div>
-
-            <p role="status" className="mt-2 text-sm">
-              {sorting ? 'Updating results…' : results.length ? `${results.length} results on this page` : unavailable.length ? 'No results from available providers. Submit the search again to retry.' : 'No results found.'}
-            </p>
-            <p className="mt-1 text-xs text-text-tertiary">
-              Sort: {sorting ? 'Updating…' : sortFilter.sort === 'views' ? 'Most Viewed' : sortFilter.sort === 'rating' ? 'Highest Rated' : sortFilter.sort === 'comments' ? 'Most Commented' : 'Newest'}
-              {sortFilter.regions.length > 0 && (
-                <> · Region: {sortFilter.regions.map(r => REGION_OPTIONS.find(o => o.value === r)?.label).join(', ')}</>
-              )}
-              · Quality: {QUALITY_OPTIONS.find(o => o.value === sortFilter.quality)?.label}
-            </p>
-            {!!unavailable.length && <p className="mt-1 text-sm text-error">Search unavailable from {unavailable.join(', ')}.</p>}
+            </label>
           </div>
         </div>
       )}
 
-      {/* Continue Watching */}
-      {history.length > 0 && (
-        <details className="rounded-lg border border-border p-3 mt-4" open>
-          <summary className="cursor-pointer font-medium flex items-center gap-2">
-            <PlayIcon className="h-4 w-4 text-primary" />
-            Continue Watching
-          </summary>
-          <p className="mt-2 text-sm text-text-secondary">Pick up where you left off</p>
-          <div className="space-y-2 text-sm">
-            {history.slice(0, 5).map((entry) => (
-              <button
-                key={entry.id}
-                onClick={() => openPlayer({
-                  id: entry.id,
-                  title: entry.title,
-                  source: entry.source,
-                  preview: entry.preview,
-                  url: entry.url,
-                  quality: entry.quality,
-                  thumbnail: entry.thumbnail,
-                  duration: entry.duration,
-                } as Video, Date.now())}
-                className="w-full text-left flex items-center gap-3 py-2 rounded-lg hover:bg-sidebar-hover transition-colors border border-border"
-              >
-                {entry.thumbnail && (
-                  <div className="relative aspect-video w-24 flex-shrink-0 rounded overflow-hidden bg-background">
-                    <Image
-                      unoptimized
-                      src={entry.thumbnail}
-                      alt=""
-                      fill
-                      sizes="96px"
-                      className="object-cover"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => { e.currentTarget.hidden = true }}
-                    />
-                    {entry.progress !== undefined && entry.progress > 0 && (
-                      <div className="absolute bottom-0 left-0 right-0 h-1 bg-primary/20">
-                        <div
-                          className="h-full bg-primary"
-                          style={{ width: `${Math.min(entry.progress, 100)}%` }}
-                        />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                      <PlayIcon className="h-6 w-6 text-white" />
-                    </div>
-                  </div>
+      {/* Provider link details */}
+      {selected && (
+        <section
+          ref={playerRef}
+          tabIndex={-1}
+          aria-label="Video details and provider link"
+          className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[var(--omni-surface-2)] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.85)]"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--omni-border)] px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="rounded-md bg-[var(--omni-accent-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--omni-accent)]">
+                  {selected.source}
+                </span>
+                {selected.duration !== undefined && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--omni-text-muted)]">
+                    <Clock className="h-3 w-3" aria-hidden="true" />
+                    {formatDuration(selected.duration)}
+                  </span>
                 )}
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">{entry.title}</p>
-                  <p className="text-text-secondary text-xs">
-                    {entry.source} · {formatRelativeTime(entry.openedAt)}
-                  </p>
-                  {entry.duration && (
-                    <p className="text-text-tertiary text-xs">
-                      {formatDuration(entry.duration)}
-                      {entry.progress !== undefined && entry.progress > 0 && (
-                        <> · {Math.round(entry.progress)}% watched</>
-                      )}
-                    </p>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </details>
-      )}
+                {selected.views !== undefined && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--omni-text-muted)]">
+                    <Eye className="h-3 w-3" aria-hidden="true" />
+                    {compactNumber.format(selected.views)} views
+                  </span>
+                )}
+                {selected.rating !== undefined && (
+                  <span className="inline-flex items-center gap-1 text-xs text-amber-400">
+                    <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                    {selected.rating.toFixed(1)}
+                  </span>
+                )}
+              </div>
+              <h2 className="mt-1.5 break-words text-base font-semibold text-[var(--omni-text)]">
+                {selected.title}
+              </h2>
+            </div>
 
-      {/* Video Player */}
-      {selected && selectedPreview && (
-        <section ref={player} tabIndex={-1} aria-label="In-app video player"
-          className="mt-3 rounded-lg border border-border p-3 bg-background">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <div className="flex-1 min-w-0">
-              <p className="min-w-0 truncate text-sm font-medium">{selected.title}</p>
-              <p className="text-xs text-text-tertiary">{selected.source} · {QUALITY_OPTIONS.find(o => o.value === sortFilter.quality)?.label}</p>
-            </div>
-            <button type="button" className="shrink-0 text-sm underline" onClick={() => { setSelected(null); setSelectedPreview(null); }}>Close player</button>
-          </div>
-          <div className="space-y-2">
-            {/* Video Player with Quality Selector */}
-            <div className="relative">
-              {isValidHttpUrl(selectedPreview) && (
-                <>
-                  <video
-                    key={selectedPreview}
-                    className="aspect-video w-full rounded-lg bg-black"
-                    src={selectedPreview}
-                    controls
-                    autoPlay
-                    onTimeUpdate={handleVideoTimeUpdate}
-                    playsInline
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              {selectedIndex !== null && selectedIndex > 0 && (
+                <button
+                  type="button"
+                  onClick={() => selectVideo(selectedIndex - 1)}
+                  className="omni-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs"
+                  aria-label="Previous video"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Prev
+                </button>
+              )}
+              {selectedIndex !== null && selectedIndex < filteredResults.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => selectVideo(selectedIndex + 1)}
+                  className="omni-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs"
+                  aria-label="Next video"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+              {onToggleSave && (
+                <button
+                  type="button"
+                  onClick={() => onToggleSave(selected)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                    savedKeys?.has(videoKey(selected))
+                      ? 'border-rose-500 bg-rose-500 text-white'
+                      : 'border-[var(--omni-border)] bg-[var(--omni-surface)] text-[var(--omni-text)] hover:border-[var(--omni-accent)]'
+                  }`}
+                >
+                  <Heart
+                    className={`h-3.5 w-3.5 ${savedKeys?.has(videoKey(selected)) ? 'fill-current' : ''}`}
+                    aria-hidden="true"
                   />
-                  {/* Quality Selector Overlay */}
-                  <div className="absolute bottom-2 right-2">
-                    <select
-                      className="rounded bg-background/90 backdrop-blur px-2 py-1 text-xs border border-border"
-                      value={sortFilter.quality}
-                      onChange={(e) => handleQualityChange(e.target.value as VideoQuality)}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {getAvailableQualities(selected).map(opt => (
-                        <option key={opt} value={opt}>{QUALITY_OPTIONS.find(o => o.value === opt)?.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                </>
+                  {savedKeys?.has(videoKey(selected)) ? 'Saved' : 'Save'}
+                </button>
               )}
+              <button
+                type="button"
+                onClick={() => void copyVideoLink(selected)}
+                className="omni-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
+              >
+                {copiedKey === videoKey(selected) ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {copiedKey === videoKey(selected) ? 'Copied' : 'Copy'}
+              </button>
+              {listingUrl && (
+                <a
+                  href={listingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="omni-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  Eporner
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedIndex(null)}
+                aria-label="Close video details"
+                className="rounded-lg border border-[var(--omni-border)] bg-[var(--omni-surface)] p-1.5 text-[var(--omni-text-muted)] transition hover:text-[var(--omni-text)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <p className="mt-2 text-sm text-text-secondary">
-              Press Play in the video player. Playback availability depends on the provider and video.
-            </p>
-            <p className="text-xs text-text-tertiary">
-              Some video providers block embedded playback. If the player above doesn&apos;t load, use the buttons below.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {isValidHttpUrl(selectedPreview) && (
-                <button
-                  type="button"
-                  className="btn-primary btn-sm"
-                  onClick={() => window.open(selectedPreview, '_blank', 'noopener,noreferrer')}
-                >
-                  ▶ Open in New Tab (Recommended)
-                </button>
-              )}
-              {selected.url && selected.source !== 'Eporner' && isValidHttpUrl(selected.url) && (
-                <button
-                  type="button"
-                  className="btn-outline btn-sm"
-                  onClick={() => window.open(selected.url!, '_blank', 'noopener,noreferrer')}
-                >
-                  Open on {selected.source}
-                </button>
-              )}
-              {selected.url && selected.source === 'Eporner' && isValidHttpUrl(selected.url) && (
-                <button
-                  type="button"
-                  className="btn-outline btn-sm"
-                  onClick={() => window.open(selected.url!, '_blank', 'noopener,noreferrer')}
-                >
-                  View on Eporner
-                </button>
-              )}
-            </div>
+          </div>
+
+          <div className="flex min-h-32 items-center justify-center bg-black p-4 text-center text-sm text-[var(--omni-text-muted)]">
+            MAU playback is unavailable while Eporner embed authorization is unverified. Use the Eporner link to continue on the provider site.
           </div>
         </section>
       )}
 
-      {/* Video Results Grid */}
-      {results?.length && (
-        <ul ref={resultsList} className="mt-3 grid max-h-[32rem] grid-cols-2 gap-2 overflow-y-auto">
-          {results.map((video) => (
-            <li
-              key={video.source + ':' + video.id}
-              className="min-w-0 overflow-hidden rounded-lg border border-border group cursor-pointer"
-              onClick={() => handleCardClick(video)}
-              onMouseEnter={() => handleHoverEnter(video)}
-              onMouseLeave={handleHoverLeave}
-            >
-              <div className="relative aspect-video bg-background overflow-hidden">
-                {video.thumbnail && (
-                  <Image
-                    unoptimized
-                    fill
-                    sizes="180px"
-                    src={video.thumbnail}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                    onError={(event) => { event.currentTarget.hidden = true }}
-                  />
-                )}
-                {/* Hover Preview */}
-                {hoveredVideoId === video.id && video.preview && (
-                  <div className="absolute inset-0 z-10 bg-black/50">
-                    {hoverPreviewLoading && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                      </div>
-                    )}
-                    {hoverPreviewError && (
-                      <div className="absolute inset-0 flex items-center justify-center text-red-400 text-sm">
-                        {hoverPreviewError}
-                      </div>
-                    )}
-                    {!hoverPreviewLoading && !hoverPreviewError && (
-                      <video
-                        ref={setPreviewVideo}
-                        className="w-full h-full object-cover"
-                        src={video.preview}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
-                        preload="metadata"
-                        onLoadedData={handlePreviewLoaded}
-                        onError={handlePreviewError}
-                        data-testid="preview-video"
-                      />
-                    )}
-                    <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between px-2">
-                      <span className="text-[10px] bg-black/70 text-white rounded px-1.5 py-0.5">
-                        Preview
+      {/* Video Cards Grid */}
+      {filteredResults.length > 0 && (
+        <ul
+          aria-label="Video results"
+          className={
+            compactGrid
+              ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
+              : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'
+          }
+        >
+          {filteredResults.map((video, index) => {
+            const key = videoKey(video)
+            const isSaved = Boolean(savedKeys?.has(key))
+            const isPlaying = selectedIndex === index
+
+            return (
+              <li
+                key={key}
+                data-video-key={key}
+                className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-[var(--omni-surface-2)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-15px_rgba(0,0,0,0.75)] ${
+                  isPlaying
+                    ? 'border-rose-500 ring-2 ring-rose-500/30'
+                    : 'border-white/[0.08] hover:border-rose-500/50'
+                }`}
+              >
+                <div className="relative aspect-video overflow-hidden bg-zinc-950">
+                  <button
+                    type="button"
+                    onClick={() => selectVideo(index)}
+                    aria-label={`Show provider link for ${video.title}`}
+                    className="block h-full w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--omni-accent)]"
+                  >
+                    <VideoCardThumbnail video={video} previewEnabled={previewEnabled} />
+                  </button>
+
+                  {/* Top-left rating badge */}
+                  {video.rating !== undefined && (
+                    <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/75 px-2 py-0.5 text-[11px] font-medium text-amber-400 backdrop-blur-sm">
+                      <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                      {video.rating.toFixed(1)}
+                    </span>
+                  )}
+
+                  {/* Top-right Save button */}
+                  {onToggleSave && (
+                    <button
+                      type="button"
+                      aria-label={isSaved ? `Remove ${video.title} from saved` : `Save ${video.title}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onToggleSave(video)
+                      }}
+                      className={`absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-sm transition ${
+                        isSaved
+                          ? 'bg-rose-500 text-white'
+                          : 'bg-black/65 text-white/90 hover:bg-black/85'
+                      }`}
+                    >
+                      <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {/* Bottom-right duration badge */}
+                  {video.duration !== undefined && (
+                    <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/80 px-2 py-0.5 font-mono text-[11px] font-medium text-white backdrop-blur-sm">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {formatDuration(video.duration)}
+                    </span>
+                  )}
+                </div>
+
+                {/* Card metadata footer */}
+                <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                  <button
+                    type="button"
+                    onClick={() => selectVideo(index)}
+                    title={video.title}
+                    className="line-clamp-2 text-left text-sm font-medium leading-snug text-[var(--omni-text)] transition hover:text-[var(--omni-accent)]"
+                  >
+                    {video.title}
+                  </button>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--omni-text-muted)]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-[var(--omni-surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--omni-text)]">
+                        {video.source}
                       </span>
-                      {video.quality && (
-                        <span className="text-[10px] bg-black/70 text-white rounded px-1.5 py-0.5">
-                          {video.quality}
+                      {video.resolution && (
+                        <span className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-zinc-300">
+                          {video.resolution}
+                        </span>
+                      )}
+                      {video.views !== undefined && (
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="h-3 w-3" aria-hidden="true" />
+                          {compactNumber.format(video.views)}
                         </span>
                       )}
                     </div>
-                  </div>
-                )}
-                {/* Content Rating Badge */}
-                {video.rating && (
-                  <div className="absolute top-2 left-2">
-                    <span className="px-2 py-1 text-xs font-medium rounded bg-primary/90 text-primary-foreground">
-                      {metricFormat.format(video.rating)}/5
-                    </span>
-                  </div>
-                )}
-                {/* Region Badge */}
-                {video.region && (
-                  <div className="absolute top-2 right-2">
-                    <span className="px-2 py-1 text-[10px] font-medium rounded bg-blue-600/90 text-white flex items-center gap-1">
-                      <GlobeAltIcon className="h-2.5 w-2.5" />
-                      {video.region}
-                    </span>
-                  </div>
-                )}
-                {/* Duration Badge */}
-                {video.duration && (
-                  <div className="absolute bottom-2 right-2">
-                    <span className="px-2 py-1 text-xs font-medium rounded bg-black/70 text-white flex items-center gap-1">
-                      <ClockIcon className="h-2.5 w-2.5" />
-                      {formatDuration(video.duration)}
-                    </span>
-                  </div>
-                )}
-                {/* Play Overlay */}
-                <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/30 transition-colors">
-                  <div className="p-2 rounded-full bg-white/90 text-primary opacity-0 group-hover:opacity-100 transition-opacity">
-                    <PlayIcon className="h-6 w-6" />
+                    {isPlaying && (
+                      <span className="font-mono text-[10px] font-semibold uppercase text-[var(--omni-accent)]">
+                        Playing
+                      </span>
+                    )}
                   </div>
                 </div>
-              </div>
-              <div className="space-y-1 p-2 text-xs">
-                <p className="font-medium truncate" title={video.title}>{video.title}</p>
-                <div className="flex flex-wrap gap-x-2 gap-y-1 text-text-secondary">
-                  <span className="font-medium text-text-primary">{video.source}</span>
-                  {video.views !== undefined && (
-                    <span className="flex items-center gap-1">
-                      <EyeIcon className="h-3 w-3" />
-                      {metricFormat.format(video.views)}
-                    </span>
-                  )}
-                  {video.commentCount !== undefined && (
-                    <span className="flex items-center gap-1">
-                      <span>💬</span>
-                      {metricFormat.format(video.commentCount)}
-                    </span>
-                  )}
-                  {video.rating !== undefined && (
-                    <span className="flex items-center gap-1">
-                      <span>⭐</span>
-                      {metricFormat.format(video.rating)}/5
-                    </span>
-                  )}
-                  {video.uploadDate && (
-                    <span className="flex items-center gap-1">
-                      <ClockIcon className="h-3 w-3" />
-                      {formatDate(video.uploadDate)}
-                    </span>
-                  )}
-                  {video.quality && (
-                    <span className="text-[10px] bg-primary/10 text-primary rounded px-1.5 py-0.5 flex items-center gap-1">
-                      <Cog6ToothIcon className="h-2.5 w-2.5" />
-                      {video.quality}
-                    </span>
-                  )}
-                  {video.region && (
-                    <span className="text-[10px] bg-blue-50 text-blue-600 rounded px-1.5 py-0.5 flex items-center gap-1">
-                      <GlobeAltIcon className="h-2.5 w-2.5" />
-                      {video.region}
-                    </span>
-                  )}
-                </div>
-                {video.preview && (
-                  <button
-                    type="button"
-                    className="mr-2 underline"
-                    onClick={(e) => { e.stopPropagation(); openPlayer(video, Date.now()); }}
-                  >
-                    {video.source === 'FANZA' ? 'Play preview' : 'Play in app'}
-                  </button>
-                )}
-                {video.url && video.source !== 'Eporner' && isValidHttpUrl(video.url) && (
-                  <a className="underline" href={video.url} target="_blank" rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}>
-                    Open on {video.source} <span aria-hidden="true">↗</span>
-                  </a>
-                )}
-              </div>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ul>
       )}
-    </>
+    </div>
   )
-}
-
-function isValidHttpUrl(url: string | null): boolean {
-  if (!url) return false
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch {
-    return false
-  }
 }

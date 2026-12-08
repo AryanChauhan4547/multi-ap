@@ -18,6 +18,8 @@ const createSchema = z.object({
   category: z.string().trim().min(1).max(32).default('Custom'),
 }).strict()
 
+const deleteSchema = z.object({ id: z.string().trim().min(1).max(128) }).strict()
+
 export async function GET() {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
@@ -54,8 +56,11 @@ export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
-  const rateLimitResult = await consumeRateLimit('expert-create', user.id, 120, 3600)
-  if (!rateLimitResult) return NextResponse.json({ error: 'Too many expert changes. Try again later.' }, { status: 429 })
+  const rateLimitResult = (await consumeRateLimit('expert-create', user.id, 120, 3600)) as { status: string } | boolean
+  if ((typeof rateLimitResult === 'boolean' ? !rateLimitResult : rateLimitResult.status !== 'ok')) {
+    const limited = (typeof rateLimitResult === 'boolean' ? !rateLimitResult : rateLimitResult.status === 'limited')
+    return NextResponse.json({ error: limited ? 'Too many expert changes. Try again later.' : 'Rate limiting unavailable.' }, { status: limited ? 429 : 503 })
+  }
   const body = await readBoundedJsonRequest(request, 4096)
   if (!body.ok) return NextResponse.json({ error: 'Invalid expert payload.' }, { status: body.reason === 'too_large' ? 413 : 400 })
   const parsed = createSchema.safeParse(body.value)
@@ -80,6 +85,44 @@ export async function POST(request: Request) {
     return NextResponse.json({ expert: mapExpert({ ...expert, _count: { usages: 0 } }) }, { status: 201, headers: { 'cache-control': 'no-store' } })
   } catch {
     return NextResponse.json({ error: 'Could not create this expert.' }, { status: 503 })
+  }
+}
+
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+  if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
+  const rateLimitResult = (await consumeRateLimit('expert-create', user.id, 120, 3600)) as { status: string } | boolean
+  if ((typeof rateLimitResult === 'boolean' ? !rateLimitResult : rateLimitResult.status !== 'ok')) {
+    const limited = (typeof rateLimitResult === 'boolean' ? !rateLimitResult : rateLimitResult.status === 'limited')
+    return NextResponse.json({ error: limited ? 'Too many expert changes. Try again later.' : 'Rate limiting unavailable.' }, { status: limited ? 429 : 503 })
+  }
+  const body = await readBoundedJsonRequest(request, 512)
+  if (!body.ok) return NextResponse.json({ error: 'Invalid agent identifier.' }, { status: body.reason === 'too_large' ? 413 : 400 })
+  const parsed = deleteSchema.safeParse(body.value)
+  if (!parsed.success) return NextResponse.json({ error: 'Choose a valid custom agent.' }, { status: 400 })
+
+  try {
+    const deleted = await getPrisma().$transaction(async (tx) => {
+      const ownedCustomAgent = await tx.expert.findFirst({
+        where: { id: parsed.data.id, userId: user.id, isDefault: false },
+        select: { id: true },
+      })
+      if (!ownedCustomAgent) return 0
+      // Keep chat history intact while clearing its optional reference to the agent.
+      await tx.conversation.updateMany({
+        where: { userId: user.id, expert_id: parsed.data.id },
+        data: { expert_id: null },
+      })
+      const result = await tx.expert.deleteMany({
+        where: { id: parsed.data.id, userId: user.id, isDefault: false },
+      })
+      return result.count
+    })
+    if (deleted === 0) return NextResponse.json({ error: 'Custom agent not found.' }, { status: 404 })
+    return NextResponse.json({ deleted: true }, { headers: { 'cache-control': 'no-store' } })
+  } catch {
+    return NextResponse.json({ error: 'Could not remove this agent.' }, { status: 503 })
   }
 }
 

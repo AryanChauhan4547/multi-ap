@@ -27,7 +27,9 @@ async function requireAuth(request: Request) {
   if (!hasPlatformAccess(user)) return { response: jsonError('Platform access required.', 402) } as const
   if (!(request.method === 'GET' ? isTrustedSameOriginRead(request) : isTrustedSameOrigin(request))) return { response: jsonError('Request origin rejected.', 403) } as const
   const rateResult = await consumeRateLimit('knowledge-base', user.id, 60, 3600)
-  if (!rateResult) return { response: jsonError('Rate limit reached.', 429) } as const
+  const rateStatus = typeof rateResult === 'boolean' ? (rateResult ? 'ok' : 'limited') : rateResult.status
+  if (rateStatus === 'limited') return { response: jsonError('Rate limit reached.', 429) } as const
+  if (rateStatus === 'unavailable') return { response: jsonError('Rate limiting unavailable.', 503) } as const
   return { user } as const
 }
 
@@ -98,7 +100,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ b
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(baseId)) return jsonError('Invalid base ID.', 400)
 
   const db = getPrisma()
-  await db.knowledgeBase.delete({ where: { id: baseId } })
+  const deleted = await db.knowledgeBase.deleteMany({ where: { id: baseId, userId: authz.user.id } })
+  if (!deleted.count) return jsonError('Knowledge base not found.', 404)
 
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
 }

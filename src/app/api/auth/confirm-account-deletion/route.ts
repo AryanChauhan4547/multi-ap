@@ -24,7 +24,8 @@ export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return jsonError('Sign in to the account being deleted, then open the email confirmation link again.', 401)
   if (isOwnerAccount(user) || isConfiguredOwnerEmail(user.email)) return jsonError('The configured owner account is protected from self-service deletion.', 403)
-  if (!(await consumeRateLimit('account-deletion-confirm', user.id, 5, 3600))) return jsonError('Too many attempts. Try again later.', 429)
+  const rl = (await consumeRateLimit('account-deletion-confirm', user.id, 5, 3600)) as { status: string } | boolean
+  if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) return jsonError((typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 'Too many attempts. Try again later.' : 'Account deletion is temporarily unavailable.', (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 429 : 503)
   const payload = await readBoundedJsonRequest(request, 2048)
   if (!payload.ok) return jsonError('Invalid deletion confirmation.', payload.reason === 'too_large' ? 413 : 400)
   const parsed = schema.safeParse(payload.value)
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
 
       // Serialize against subscription webhooks and other account mutations.
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${user.id}, 0))`
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${user.id}, 0))::text`
       const lockedUser = await tx.user.findUnique({ where: { id: user.id }, select: { isActive: true, email: true, billingCheckoutExpiresAt: true } })
       if (!lockedUser?.isActive || isConfiguredOwnerEmail(lockedUser.email)) throw new Error('DELETION_TOKEN_INVALID')
       if (hasPendingBillingCheckout(lockedUser.billingCheckoutExpiresAt, now)) throw new Error('STRIPE_CHECKOUT_PENDING')

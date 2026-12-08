@@ -1,52 +1,151 @@
-export type ResearchSource = { id: number; title: string; url: string; text: string; origin: string }
-const clean = (text: string) => text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-async function json(url: string, signal: AbortSignal, extraHeaders: Record<string, string> = {}) {
-  const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), redirect: 'error', headers: { 'user-agent': 'OmniAIStudio/1.0 (research source discovery)', ...extraHeaders } })
-  if (!response.ok) throw new Error('Search service unavailable')
-  const reader = response.body!.getReader(); const chunks: Uint8Array[] = []; let size = 0
-  try { while (true) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > 2_000_000) throw new Error('Search response too large'); chunks.push(value) } }
-  finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+import {
+  SOURCE_CONNECTORS,
+  listSourceConnectorsSummary,
+  type ConnectorSearchResult,
+  type SourceCategory,
+} from './source-connectors.ts'
+import { applyResearchSourceFilters, type ResearchSourceFilterInput } from './research-source-filters.ts'
+import { getResearchSearchCache, makeResearchSearchCacheKey, setResearchSearchCache } from './research-search-cache.ts'
+
+export type ResearchSource = {
+  id: number
+  title: string
+  url: string
+  text: string
+  origin: string
+  connectorId?: string
+  category?: SourceCategory
+  publishedAt?: string
+  license?: string
+  doi?: string
+  authors?: string[]
 }
-export async function searchResearchSources(query: string, signal: AbortSignal): Promise<Omit<ResearchSource, 'id'>[]> {
+
+export type ConnectorSearchDiagnostic = {
+  id: string
+  name: string
+  status: 'success' | 'empty' | 'error' | 'awaiting_credentials'
+  elapsedMs: number | null
+  resultCount: number
+  hasMore?: boolean
+  cacheStatus?: 'hit' | 'miss'
+}
+
+export async function searchResearchSources(
+  query: string,
+  signal: AbortSignal,
+  categories?: SourceCategory[],
+  filters: ResearchSourceFilterInput = {},
+  options: { page?: number; onDiagnostics?: (diagnostics: ConnectorSearchDiagnostic[]) => void } = {},
+): Promise<Omit<ResearchSource, 'id'>[]> {
   signal.throwIfAborted()
-  query = query.replace(/^(how (does|do|can)|what (is|are)|why (does|do))\s+/i, '').replace(/[?]/g, '').trim() || query
-  const results: Omit<ResearchSource, 'id'>[] = []
-  const encoded = encodeURIComponent(query)
-  const braveKey = process.env.BRAVE_SEARCH_API_KEY
-  const responses = await Promise.allSettled([
-    json(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encoded}&gsrlimit=4&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json`, signal),
-    json(`https://api.crossref.org/works?query=${encoded}&rows=4&select=title,URL,abstract,published`, signal),
-    braveKey ? json(`https://api.search.brave.com/res/v1/web/search?q=${encoded}&count=8`, signal, { 'X-Subscription-Token': braveKey }) : null,
-    json(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encoded}&format=json&resultType=core&pageSize=4`, signal),
-    json(`https://hn.algolia.com/api/v1/search?query=${encoded}&tags=story&hitsPerPage=4`, signal),
-  ])
+  const normalizedQuery =
+    query.replace(/^(how (does|do|can)|what (is|are)|why (does|do))\s+/i, '').replace(/[?]/g, '').trim() || query
+
+  const matchingConnectors = SOURCE_CONNECTORS.filter((connector) => {
+    if (!categories || categories.length === 0) return true
+    return connector.categories.some((cat) => categories.includes(cat))
+  })
+  const activeConnectors = matchingConnectors.filter((connector) => connector.isConfigured())
+
+  const diagnostics: ConnectorSearchDiagnostic[] = matchingConnectors
+    .filter((connector) => !connector.isConfigured())
+    .map((connector) => ({ id: connector.id, name: connector.name, status: 'awaiting_credentials', elapsedMs: null, resultCount: 0 }))
+  if (!activeConnectors.length) {
+    options.onDiagnostics?.(diagnostics.sort((a, b) => a.name.localeCompare(b.name)))
+    throw new Error('No configured source connectors match the selected filter.')
+  }
+  const settled = await Promise.all(activeConnectors.map(async (connector) => {
+    const startedAt = performance.now()
+    let connectorHasMore = false
+    try {
+      const page = connector.id === 'brave-web' ? options.page ?? 0 : 0
+      const cacheKey = makeResearchSearchCacheKey({ connectorId: connector.id, query: normalizedQuery, language: filters.language, country: filters.country, page })
+      const cached = getResearchSearchCache(cacheKey)
+      const cacheStatus = cached ? 'hit' : 'miss'
+      let rows: ConnectorSearchResult[]
+      if (cached) {
+        rows = cached.rows
+        connectorHasMore = cached.hasMore
+      } else {
+        rows = await connector.search(normalizedQuery, signal, undefined, {
+          language: filters.language,
+          country: filters.country,
+          ...(connector.id === 'brave-web' ? { page, onPageInfo: (info: { hasMore: boolean }) => { connectorHasMore = info.hasMore } } : {}),
+        })
+        signal.throwIfAborted()
+        setResearchSearchCache(cacheKey, { rows, hasMore: connectorHasMore }, connector.cachingTtlSeconds)
+      }
+      diagnostics.push({ id: connector.id, name: connector.name, status: rows.length ? 'success' : 'empty', elapsedMs: Math.round(performance.now() - startedAt), resultCount: rows.length, cacheStatus, ...(connector.id === 'brave-web' ? { hasMore: connectorHasMore } : {}) })
+      return { status: 'fulfilled' as const, value: rows }
+    } catch {
+      diagnostics.push({ id: connector.id, name: connector.name, status: 'error', elapsedMs: Math.round(performance.now() - startedAt), resultCount: 0 })
+      return { status: 'rejected' as const, reason: new Error('Source connector request failed') }
+    }
+  }))
   signal.throwIfAborted()
-  if (responses[2].status === 'fulfilled') for (const row of responses[2].value?.web?.results ?? []) {
-    if (/^https?:\/\//.test(row.url)) results.push({ title: row.title, url: row.url, text: clean(row.description ?? '').slice(0, 6000), origin: 'Brave Search excerpt' })
-  }
-  if (responses[0].status === 'fulfilled') for (const page of Object.values(responses[0].value.query?.pages ?? {}) as Array<{ title: string; fullurl: string; extract?: string }>) {
-    if (page.fullurl && page.extract) results.push({ title: page.title, url: page.fullurl, text: clean(page.extract).slice(0, 6000), origin: 'Wikipedia article extract' })
-  }
-  if (responses[1].status === 'fulfilled') for (const work of responses[1].value.message?.items ?? []) {
-    if (/^https?:\/\//.test(work.URL ?? '')) results.push({ title: work.title?.[0] ?? 'Scholarly record', url: work.URL, text: clean(work.abstract ?? 'Bibliographic record only; no abstract available.').slice(0, 6000), origin: 'Crossref scholarly metadata / abstract' })
-  }
-  if (responses[3].status === 'fulfilled') for (const paper of responses[3].value.resultList?.result ?? []) {
-    if (/^[A-Z]+$/.test(paper.source) && /^[a-z0-9_-]+$/i.test(paper.id) && paper.title && paper.abstractText) {
-      results.push({ title: paper.title, url: `https://europepmc.org/article/${paper.source}/${paper.id}`, text: clean(paper.abstractText).slice(0, 6000), origin: 'Europe PMC abstract' })
+  options.onDiagnostics?.(diagnostics.sort((a, b) => a.name.localeCompare(b.name)))
+
+  const results: ConnectorSearchResult[] = []
+  for (const outcome of settled) {
+    if (outcome.status === 'fulfilled') {
+      results.push(...outcome.value)
     }
   }
-  if (responses[4].status === 'fulfilled') for (const story of responses[4].value.hits ?? []) {
-    if (story.title && /^\d+$/.test(story.objectID)) {
-      const url = /^https?:\/\//.test(story.url ?? '') ? story.url : `https://news.ycombinator.com/item?id=${story.objectID}`
-      results.push({ title: story.title, url, text: clean(story.story_text ?? 'Linked story title only.').slice(0, 6000), origin: 'Hacker News story index' })
+
+  if (!results.length) {
+    throw new Error('No sources retrieved. Try a more specific query or broaden your source filter.')
+  }
+
+  const stopWords = new Set(['about', 'after', 'before', 'between', 'from', 'into', 'that', 'this', 'with', 'what', 'when', 'where', 'which', 'while', 'who', 'whom', 'will', 'does', 'have', 'their', 'there', 'these', 'those', 'using', 'based', 'latest', 'current', 'verified', 'sources'])
+  const terms = [...new Set(normalizedQuery.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])]
+    .filter((term) => !stopWords.has(term))
+  const minimumMatches = terms.length <= 2 ? terms.length : Math.max(2, Math.ceil(terms.length * 0.35))
+  const scoredResults = terms.length === 0
+    ? results.map((row) => ({ row, score: 1, titleMatches: 1, totalMatches: 1 }))
+    : results.map((row) => {
+        const title = `${row.title} ${row.url}`.toLocaleLowerCase()
+        const text = `${title} ${row.text}`.toLocaleLowerCase()
+        const titleMatches = terms.filter((term) => title.includes(term)).length
+        const totalMatches = terms.filter((term) => text.includes(term)).length
+        return { row, score: titleMatches * 3 + totalMatches, titleMatches, totalMatches }
+      })
+
+  const strictRelevant = scoredResults
+    .filter(({ titleMatches, totalMatches }) => titleMatches > 0 && totalMatches >= minimumMatches)
+    .sort((a, b) => b.score - a.score)
+    .map(({ row }) => row)
+
+  const relevantResults = strictRelevant.length > 0
+    ? strictRelevant
+    : scoredResults
+        .filter(({ totalMatches }) => totalMatches >= 1)
+        .sort((a, b) => b.score - a.score)
+        .map(({ row }) => row)
+
+  const deduped = new Map<string, Omit<ResearchSource, 'id'>>()
+  for (const row of relevantResults) {
+    if (!deduped.has(row.url)) {
+      deduped.set(row.url, {
+        title: row.title,
+        url: row.url,
+        text: row.text,
+        origin: row.origin,
+        connectorId: row.connectorId,
+        category: row.category,
+        publishedAt: row.publishedAt,
+        license: row.license,
+        doi: row.doi,
+        authors: row.authors,
+      })
     }
   }
-  if (!results.length) throw new Error('No sources retrieved. Try a more specific query or retry later.')
-  return [...new Map(results.map(result => [result.url, result])).values()]
+  return applyResearchSourceFilters([...deduped.values()], filters)
 }
 
 export function researchSearchCoverage() {
-  const publicSources = 'Wikipedia, Crossref, Europe PMC, and Hacker News'
-  return process.env.BRAVE_SEARCH_API_KEY ? `Sources queried include Brave Search and ${publicSources}.` : `Public indexes queried include ${publicSources}. General web search requires Brave Search configuration.`
+  const ready = listSourceConnectorsSummary().filter((c) => c.health === 'ready').map((c) => c.name)
+  const awaiting = listSourceConnectorsSummary().filter((c) => c.health === 'awaiting_credentials').map((c) => c.name)
+  const base = `Active indexes: ${ready.join(', ')}.`
+  return awaiting.length > 0 ? `${base} Awaiting credentials: ${awaiting.join(', ')}.` : base
 }

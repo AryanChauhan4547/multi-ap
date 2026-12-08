@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
+import { NextResponse } from 'next/server.js'
+import type { NextRequest } from 'next/server.js'
 
 export function middleware(request: NextRequest) {
   const response = NextResponse.next()
@@ -11,18 +11,19 @@ export function middleware(request: NextRequest) {
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
 
   // CSP - restrictive but allows necessary resources
+  const developmentEval = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // Next.js needs unsafe-eval for dev, unsafe-inline for inline scripts
-    "style-src 'self' 'unsafe-inline'", // Tailwind uses inline styles
-    "media-src 'self' data: blob: https://upload.wikimedia.org",
+    `script-src 'self' 'unsafe-inline'${developmentEval} https://cse.google.com https://www.google.com https://www.gstatic.com https://checkout.razorpay.com`, // Next.js, embedded Google Programmable Search Element, and Razorpay Checkout
+    "style-src 'self' 'unsafe-inline' https://cse.google.com https://www.google.com https://www.gstatic.com", // Tailwind uses inline styles and Google Programmable Search injects its CSE stylesheet
+    "media-src 'self' data: blob: https://upload.wikimedia.org https://replicate.delivery https://*.replicate.delivery",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' https: wss:",
-    "frame-src https://www.youtube.com/embed/ https://www.eporner.com/embed/ https://xhamster.com/embed/ https://www.dmm.co.jp/service/digitalapi/-/html5_player/ https://www.dmm.com/service/digitalapi/-/html5_player/",
+    "connect-src 'self' https: wss: https://api.razorpay.com https://lumberjack.razorpay.com",
+    `frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://www.youtube.com/embed/ https://www.eporner.com/embed/ https://chiggywiggy.com/embed/ https://xhamster.com/embed/ https://checkout.razorpay.com`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    "form-action 'self' https://accounts.google.com",
   ].join('; ')
 
   response.headers.set('Content-Security-Policy', csp)
@@ -32,8 +33,20 @@ export function middleware(request: NextRequest) {
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload')
   }
 
-  // Prevent caching of auth pages
-  if (request.nextUrl.pathname.startsWith('/auth/')) {
+  const path = request.nextUrl.pathname
+  const adultSearch = path === '/workspace/video/search' || path === '/workspace/media/video-search'
+    || (path === '/workspace/media' && request.nextUrl.searchParams.get('tab') === 'video-search')
+  if (adultSearch) {
+    response.headers.set('Referrer-Policy', 'no-referrer')
+    response.headers.set('Cache-Control', 'private, no-store')
+  }
+
+  // Prevent caching of auth and admin pages/APIs
+  if (
+    request.nextUrl.pathname.startsWith('/auth/') ||
+    request.nextUrl.pathname.startsWith('/admin') ||
+    request.nextUrl.pathname.startsWith('/api/admin')
+  ) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private')
   }
 

@@ -4,25 +4,29 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { USAGE_FEATURES, type UsageFeature } from '@/lib/usage-features'
+import { CommandCenterCard } from '@/components/CommandCenterCard'
+import { LiveProgressRing } from '@/components/motion/ai-workflow/LiveProgressRing'
+import { AnimatedNumber } from '@/components/motion/app-interactions/AnimatedNumber'
+import { ProceduralMotionSurface } from '@/components/motion/ProceduralMotionSurface'
+import { useMotion } from '@/providers/MotionProvider'
 import {
-  ArrowDownTrayIcon,
-  MagnifyingGlassIcon,
-  FunnelIcon,
-  XMarkIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CurrencyRupeeIcon,
-  CurrencyDollarIcon,
-  ClockIcon,
-  CpuChipIcon,
-  ArrowPathIcon,
-  ExclamationTriangleIcon,
-  CheckCircleIcon,
-  InformationCircleIcon,
-  SparklesIcon,
-} from '@heroicons/react/24/outline'
-import { Button } from './ui/button'
-import { Input } from './ui/input'
+  Activity,
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Cpu,
+  DollarSign,
+  Download,
+  Filter,
+  Info,
+  RefreshCw,
+  Sparkles,
+  X,
+} from 'lucide-react'
 
 type UsageSummary = {
   period: { start: string; end: string }
@@ -139,27 +143,39 @@ function formatDate(dateStr: string): string {
   })
 }
 
-function StatCard({ label, value, icon: IconComponent, trend, className = '' }: {
+function StatCard({ label, value, subtext, icon: IconComponent, trend, className = '', style }: {
   label: string
   value: string | number
+  subtext?: string
   icon: React.ComponentType<{ className?: string }>
   trend?: { value: string; positive: boolean }
   className?: string
+  style?: React.CSSProperties
 }) {
+  const isNumericValue = typeof value === 'number' || /\d/.test(String(value))
   return (
-    <div className={`rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-5 ${className}`}>
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-[var(--text-secondary)]">{label}</p>
-          <p className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">{value}</p>
+    <div style={style} className={`omni-tinted-card p-5 ${className}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-[var(--omni-text-muted)]">{label}</p>
+          <p
+            className={`mt-2 text-2xl font-semibold tracking-tight text-[var(--omni-text)] ${
+              isNumericValue ? 'font-mono tabular-nums' : 'font-sans'
+            }`}
+          >
+            {value}
+          </p>
+          {subtext && (
+            <p className="mt-1 font-mono text-[11px] text-[var(--omni-text-subtle)]">{subtext}</p>
+          )}
           {trend && (
-            <p className={`mt-1 text-xs font-medium ${trend.positive ? 'text-[var(--success)]' : 'text-[var(--error)]'}`}>
+            <p className={`mt-1 text-xs font-medium ${trend.positive ? 'text-emerald-500' : 'text-rose-500'}`}>
               {trend.value}
             </p>
           )}
         </div>
-        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[var(--primary)]/10 text-[var(--primary)]">
-          <IconComponent className="h-6 w-6" aria-hidden="true" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--omni-section-accent-soft)] text-[var(--omni-section-accent)] ring-1 ring-inset ring-[var(--omni-section-border)]">
+          <IconComponent className="h-4 w-4" aria-hidden="true" />
         </div>
       </div>
     </div>
@@ -168,34 +184,34 @@ function StatCard({ label, value, icon: IconComponent, trend, className = '' }: 
 
 function ModelBreakdownTable({ data }: { data: UsageSummary['byModel'] }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" role="table">
+    <div className="omni-tinted-card overflow-x-auto">
+      <table className="w-full text-xs" role="table">
         <thead>
-          <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
-            <th className="pb-2 font-medium">Model</th>
-            <th className="pb-2 font-medium text-right">Requests</th>
-            <th className="pb-2 font-medium text-right">Input Tokens</th>
-            <th className="pb-2 font-medium text-right">Output Tokens</th>
-            <th className="pb-2 font-medium text-right">Total Units</th>
-            <th className="pb-2 font-medium text-right">Est. Cost</th>
+          <tr className="border-b border-[var(--omni-border)] bg-[var(--omni-surface-2)]/60 text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--omni-text-subtle)]">
+            <th className="px-3 py-2.5">Model</th>
+            <th className="px-3 py-2.5 text-right">Req</th>
+            <th className="px-3 py-2.5 text-right">Input</th>
+            <th className="px-3 py-2.5 text-right">Output</th>
+            <th className="px-3 py-2.5 text-right">Units</th>
+            <th className="px-3 py-2.5 text-right">Cost</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--border)]">
+        <tbody className="divide-y divide-[var(--omni-border)]">
           {data.map((row, i) => (
-            <tr key={`${row.modelId}-${i}`} className="hover:bg-[var(--sidebar)] transition-colors">
-              <td className="py-3 font-medium text-[var(--text-primary)]">{row.modelName}</td>
-              <td className="py-3 text-right text-[var(--text-secondary)]">{row.requestCount}</td>
-              <td className="py-3 text-right text-[var(--text-secondary)]">{formatNumber(row.inputTokens)}</td>
-              <td className="py-3 text-right text-[var(--text-secondary)]">{formatNumber(row.outputTokens)}</td>
-              <td className="py-3 text-right font-medium text-[var(--text-primary)]">{formatNumber(row.billableUnits)}</td>
-              <td className="py-3 text-right text-[var(--text-secondary)]">
+            <tr key={`${row.modelId}-${i}`} className="transition-colors hover:bg-[var(--omni-section-accent-soft)]/35">
+              <td className="px-3 py-2.5 font-medium text-[var(--omni-text)]">{row.modelName}</td>
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{row.requestCount}</td>
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{formatNumber(row.inputTokens)}</td>
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{formatNumber(row.outputTokens)}</td>
+              <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--omni-text)]">{formatNumber(row.billableUnits)}</td>
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">
                 {row.providerCost ? formatCurrency(Math.round(parseFloat(row.providerCost) * 100), 'USD') : '—'}
               </td>
             </tr>
           ))}
           {!data.length && (
             <tr>
-              <td colSpan={6} className="py-8 text-center text-[var(--text-secondary)]">No usage data for this period</td>
+              <td colSpan={6} className="px-3 py-8 text-center text-xs text-[var(--omni-text-muted)]">No usage data for this period</td>
             </tr>
           )}
         </tbody>
@@ -206,34 +222,34 @@ function ModelBreakdownTable({ data }: { data: UsageSummary['byModel'] }) {
 
 function ProviderBreakdownTable({ data }: { data: UsageSummary['byProvider'] }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" role="table">
+    <div className="omni-tinted-card overflow-x-auto">
+      <table className="w-full text-xs" role="table">
         <thead>
-          <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
-            <th className="pb-2 font-medium">Provider</th>
-            <th className="pb-2 font-medium text-right">Requests</th>
-            <th className="pb-2 font-medium text-right">Input Tokens</th>
-            <th className="pb-2 font-medium text-right">Output Tokens</th>
-            <th className="pb-2 font-medium text-right">Total Units</th>
-            <th className="pb-2 font-medium text-right">Est. Cost</th>
+          <tr className="border-b border-[var(--omni-border)] bg-[var(--omni-surface-2)]/60 text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--omni-text-subtle)]">
+            <th className="px-3 py-2.5">Provider</th>
+            <th className="px-3 py-2.5 text-right">Req</th>
+            <th className="px-3 py-2.5 text-right">Input</th>
+            <th className="px-3 py-2.5 text-right">Output</th>
+            <th className="px-3 py-2.5 text-right">Units</th>
+            <th className="px-3 py-2.5 text-right">Cost</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--border)]">
+        <tbody className="divide-y divide-[var(--omni-border)]">
           {data.map((row, i) => (
-            <tr key={`${row.providerKey}-${i}`} className="hover:bg-[var(--sidebar)] transition-colors">
-              <td className="py-3 font-medium text-[var(--text-primary)] capitalize">{row.providerKey}</td>
-              <td className="py-3 text-right text-[var(--text-secondary)]">{row.requestCount}</td>
-              <td className="py-3 text-right text-[var(--text-secondary)]">{formatNumber(row.inputTokens)}</td>
-              <td className="py-3 text-right text-[var(--text-secondary)]">{formatNumber(row.outputTokens)}</td>
-              <td className="py-3 text-right font-medium text-[var(--text-primary)]">{formatNumber(row.billableUnits)}</td>
-              <td className="py-3 text-right text-[var(--text-secondary)]">
+            <tr key={`${row.providerKey}-${i}`} className="transition-colors hover:bg-[var(--omni-section-accent-soft)]/35">
+              <td className="px-3 py-2.5 font-medium capitalize text-[var(--omni-text)]">{row.providerKey}</td>
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{row.requestCount}</td>
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{formatNumber(row.inputTokens)}</td>
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{formatNumber(row.outputTokens)}</td>
+              <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums text-[var(--omni-text)]">{formatNumber(row.billableUnits)}</td>
+              <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">
                 {row.providerCost ? formatCurrency(Math.round(parseFloat(row.providerCost) * 100), 'USD') : '—'}
               </td>
             </tr>
           ))}
           {!data.length && (
             <tr>
-              <td colSpan={6} className="py-8 text-center text-[var(--text-secondary)]">No usage data for this period</td>
+              <td colSpan={6} className="px-3 py-8 text-center text-xs text-[var(--omni-text-muted)]">No usage data for this period</td>
             </tr>
           )}
         </tbody>
@@ -242,7 +258,7 @@ function ProviderBreakdownTable({ data }: { data: UsageSummary['byProvider'] }) 
   )
 }
 
-function SimpleBarChart({ data, maxValue, height = 120, labelKey = 'label', valueKey = 'value', color = 'var(--primary)' }: {
+function SimpleBarChart({ data, maxValue, height = 120, labelKey = 'label', valueKey = 'value', color = 'var(--omni-accent)' }: {
   data: Array<Record<string, unknown>>
   maxValue: number
   height?: number
@@ -251,24 +267,26 @@ function SimpleBarChart({ data, maxValue, height = 120, labelKey = 'label', valu
   color?: string
 }) {
   if (!data.length || maxValue === 0) {
-    return <div className="h-[120px] flex items-center justify-center text-[var(--text-secondary)]">No data</div>
+    return <div className="flex h-[120px] items-center justify-center text-xs text-[var(--omni-text-muted)]">No data</div>
   }
 
   return (
-    <div className="flex items-end justify-center gap-2 h-[120px]" style={{ height }} role="img" aria-label="Usage chart">
+    <div className="flex items-end justify-center gap-2.5" style={{ height }} role="img" aria-label="Usage chart">
       {data.slice(0, 8).map((item, i) => {
         const value = Number(item[valueKey] ?? 0)
-        const barHeight = maxValue > 0 ? (value / maxValue) * 100 : 0
+        const barHeight = maxValue > 0 ? Math.max(4, (value / maxValue) * 100) : 0
         return (
-          <div key={i} className="flex flex-col items-center gap-1 flex-1 min-w-0" title={`${item[labelKey]}: ${formatNumber(value)}`}>
-            <div
-              className="w-full rounded-t transition-all duration-300"
-              style={{
-                height: `${barHeight}%`,
-                backgroundColor: color,
-              }}
-            />
-            <span className="text-[10px] text-[var(--text-tertiary)] truncate w-full text-center" style={{ maxWidth: '60px' }}>
+          <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5" title={`${item[labelKey]}: ${formatNumber(value)}`}>
+            <div className="flex min-h-0 w-full flex-1 items-end">
+              <div
+                className="w-full rounded-t-md transition-all duration-300"
+                style={{
+                  height: `${barHeight}%`,
+                  backgroundColor: color,
+                }}
+              />
+            </div>
+            <span className="w-full truncate text-center font-mono text-[10px] text-[var(--omni-text-subtle)]" style={{ maxWidth: '64px' }}>
               {String(item[labelKey] ?? '').slice(0, 12)}
             </span>
           </div>
@@ -286,7 +304,6 @@ function HistoryTable({
   onPageSizeChange,
   sortField,
   sortOrder,
-  onExport,
 }: {
   records: UsageRecord[]
   pagination: HistoryResponse['pagination']
@@ -295,20 +312,17 @@ function HistoryTable({
   onSort: (field: string) => void
   sortField: string
   sortOrder: 'asc' | 'desc'
-  onExport: () => void
 }) {
-  const sortableFields = ['createdAt', 'billableUnits', 'inputTokens', 'outputTokens', 'providerCost', 'latencyMs', 'modelName', 'providerName', 'success']
-
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <label htmlFor="page-size" className="text-sm text-[var(--text-secondary)]">Rows per page:</label>
+          <label htmlFor="page-size" className="text-xs font-medium text-[var(--omni-text-muted)]">Rows per page</label>
           <select
             id="page-size"
             value={pagination.pageSize}
             onChange={e => onPageSizeChange(Number(e.target.value))}
-            className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+            className="omni-input h-8 w-20 py-1 text-xs"
           >
             <option value={10}>10</option>
             <option value={20}>20</option>
@@ -316,141 +330,100 @@ function HistoryTable({
             <option value={100}>100</option>
           </select>
         </div>
-        <Button variant="outline" size="sm" onClick={onExport} className="flex items-center gap-2">
-          <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
-          Export CSV
-        </Button>
+        <span className="font-mono text-[11px] text-[var(--omni-text-subtle)]">
+          {pagination.total.toLocaleString()} total records
+        </span>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
-        <table className="w-full text-sm" role="table">
-          <thead className="bg-[var(--sidebar)]">
-            <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
+      <div className="overflow-x-auto rounded-xl border border-[var(--omni-border)]">
+        <table className="w-full text-xs" role="table">
+          <thead className="bg-[var(--omni-surface-2)]/60">
+            <tr className="border-b border-[var(--omni-border)] text-left text-[var(--omni-text-subtle)]">
               <th className="p-3 font-medium">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0 text-left"
-                  onClick={() => onSort('createdAt')}
-                >
+                <button type="button" className="text-left font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('createdAt')}>
                   Date & Time {sortField === 'createdAt' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+                </button>
               </th>
               <th className="p-3 font-medium">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0 text-left"
-                  onClick={() => onSort('modelName')}
-                >
+                <button type="button" className="text-left font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('modelName')}>
                   Model {sortField === 'modelName' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+                </button>
               </th>
               <th className="p-3 font-medium">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0 text-left"
-                  onClick={() => onSort('providerName')}
-                >
+                <button type="button" className="text-left font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('providerName')}>
                   Provider {sortField === 'providerName' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+                </button>
               </th>
-              <th className="p-3 font-medium text-right">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0"
-                  onClick={() => onSort('inputTokens')}
-                >
+              <th className="p-3 text-right font-medium">
+                <button type="button" className="font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('inputTokens')}>
                   Input {sortField === 'inputTokens' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+                </button>
               </th>
-              <th className="p-3 font-medium text-right">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0"
-                  onClick={() => onSort('outputTokens')}
-                >
+              <th className="p-3 text-right font-medium">
+                <button type="button" className="font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('outputTokens')}>
                   Output {sortField === 'outputTokens' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+                </button>
               </th>
-              <th className="p-3 font-medium text-right">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0"
-                  onClick={() => onSort('billableUnits')}
-                >
-                  Total Units {sortField === 'billableUnits' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+              <th className="p-3 text-right font-medium">
+                <button type="button" className="font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('billableUnits')}>
+                  Units {sortField === 'billableUnits' && (sortOrder === 'asc' ? '↑' : '↓')}
+                </button>
               </th>
-              <th className="p-3 font-medium text-right">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0"
-                  onClick={() => onSort('providerCost')}
-                >
+              <th className="p-3 text-right font-medium">
+                <button type="button" className="font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('providerCost')}>
                   Cost {sortField === 'providerCost' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+                </button>
               </th>
-              <th className="p-3 font-medium text-center">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0"
-                  onClick={() => onSort('success')}
-                >
+              <th className="p-3 text-center font-medium">
+                <button type="button" className="font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('success')}>
                   Status {sortField === 'success' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+                </button>
               </th>
-              <th className="p-3 font-medium text-right">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto p-0"
-                  onClick={() => onSort('latencyMs')}
-                >
+              <th className="p-3 text-right font-medium">
+                <button type="button" className="font-medium hover:text-[var(--omni-text)]" onClick={() => onSort('latencyMs')}>
                   Latency {sortField === 'latencyMs' && (sortOrder === 'asc' ? '↑' : '↓')}
-                </Button>
+                </button>
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)]">
+          <tbody className="divide-y divide-[var(--omni-border)]">
             {records.map((record) => (
-              <tr key={record.id} className="hover:bg-[var(--sidebar)] transition-colors">
-                <td className="p-3 text-[var(--text-primary)]">{formatDate(record.createdAt)}</td>
-                <td className="p-3 text-[var(--text-primary)]">{record.modelName}<span className="block text-xs text-[var(--text-secondary)]">{USAGE_FEATURES[record.feature as UsageFeature] ?? record.feature}</span></td>
-                <td className="p-3 text-[var(--text-secondary)] capitalize">{record.providerName}</td>
-                <td className="p-3 text-right text-[var(--text-secondary)]">{formatNumber(record.inputTokens ?? '0')}</td>
-                <td className="p-3 text-right text-[var(--text-secondary)]">{formatNumber(record.outputTokens ?? '0')}</td>
-                <td className="p-3 text-right font-medium text-[var(--text-primary)]">{formatNumber(record.billableUnits)}</td>
-                <td className="p-3 text-right text-[var(--text-secondary)]">
+              <tr key={record.id} className="transition-colors hover:bg-[var(--omni-surface-2)]/50">
+                <td className="p-3 font-mono text-[11px] text-[var(--omni-text-muted)]">{formatDate(record.createdAt)}</td>
+                <td className="p-3 font-medium text-[var(--omni-text)]">
+                  {record.modelName}
+                  <span className="block text-[11px] font-normal text-[var(--omni-text-subtle)]">
+                    {USAGE_FEATURES[record.feature as UsageFeature] ?? record.feature}
+                  </span>
+                </td>
+                <td className="p-3 capitalize text-[var(--omni-text-muted)]">{record.providerName}</td>
+                <td className="p-3 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{formatNumber(record.inputTokens ?? '0')}</td>
+                <td className="p-3 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{formatNumber(record.outputTokens ?? '0')}</td>
+                <td className="p-3 text-right font-mono font-medium tabular-nums text-[var(--omni-text)]">{formatNumber(record.billableUnits)}</td>
+                <td className="p-3 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">
                   {record.providerCost ? formatCurrency(Math.round(parseFloat(record.providerCost) * 100), record.providerCostCurrency ?? 'USD') : '—'}
                 </td>
                 <td className="p-3 text-center">
                   {record.success ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success)]/10 px-2 py-0.5 text-xs font-medium text-[var(--success)]">
-                      <CheckCircleIcon className="h-3 w-3" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                       Success
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--error)]/10 px-2 py-0.5 text-xs font-medium text-[var(--error)]">
-                      <ExclamationTriangleIcon className="h-3 w-3" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                       Failed
                     </span>
                   )}
                 </td>
-                <td className="p-3 text-right text-[var(--text-secondary)]">
+                <td className="p-3 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">
                   {record.latencyMs ? `${record.latencyMs}ms` : '—'}
                 </td>
               </tr>
             ))}
             {!records.length && (
               <tr>
-                <td colSpan={9} className="px-6 py-12 text-center text-[var(--text-secondary)]">No usage records found</td>
+                <td colSpan={9} className="px-6 py-12 text-center text-xs text-[var(--omni-text-muted)]">No usage records found</td>
               </tr>
             )}
           </tbody>
@@ -459,28 +432,28 @@ function HistoryTable({
 
       {pagination.totalPages > 1 && (
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-[var(--text-secondary)]">
-            Page {pagination.page} of {pagination.totalPages} · {pagination.total} total records
+          <p className="font-mono text-xs text-[var(--omni-text-muted)]">
+            Page {pagination.page} of {pagination.totalPages} · {pagination.total} records
           </p>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
+              className="omni-btn-secondary h-8 px-3 text-xs"
               disabled={pagination.page === 1}
               onClick={() => onPageChange(pagination.page - 1)}
             >
-              <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
+            </button>
+            <button
+              type="button"
+              className="omni-btn-secondary h-8 px-3 text-xs"
               disabled={pagination.page === pagination.totalPages}
               onClick={() => onPageChange(pagination.page + 1)}
             >
               Next
-              <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-            </Button>
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}
@@ -503,69 +476,69 @@ function FilterPanel({ filters, onFilterChange, onClear }: {
   onFilterChange: (key: string, value: string) => void
   onClear: () => void
 }) {
-  const [expanded, setExpanded] = useState(false)
+  const hasActive = Boolean(
+    filters.dateFrom || filters.dateTo || filters.modelId || filters.providerKey || filters.feature || filters.projectId || filters.success || filters.minTokens || filters.maxTokens
+  )
 
   return (
-    <details className={`rounded-xl border border-[var(--border)] bg-[var(--sidebar)] ${expanded ? 'open' : ''}`}>
-      <summary className="flex items-center justify-between p-4 cursor-pointer list-none">
+    <details className="group mb-4 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/40">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
-          <FunnelIcon className="h-5 w-5 text-[var(--text-secondary)]" aria-hidden="true" />
-          <span className="font-medium text-[var(--text-primary)]">Filters</span>
-          {(filters.dateFrom || filters.dateTo || filters.modelId || filters.providerKey || filters.feature || filters.projectId || filters.success || filters.minTokens || filters.maxTokens) && (
-            <span className="rounded-full bg-[var(--primary)]/10 px-2 py-0.5 text-xs font-medium text-[var(--primary)]">
+          <Filter className="h-4 w-4 text-[var(--omni-text-muted)]" aria-hidden="true" />
+          <span className="text-xs font-semibold text-[var(--omni-text)]">Filters</span>
+          {hasActive && (
+            <span className="rounded-full bg-[var(--omni-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--omni-accent)]">
               Active
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <ArrowPathIcon className={`h-5 w-5 text-[var(--text-secondary)] transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
-        </div>
+        <ChevronDown className="h-4 w-4 text-[var(--omni-text-subtle)] transition-transform duration-150 group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <div className="px-4 pb-4 space-y-4 animate-slide-down">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="space-y-3 border-t border-[var(--omni-border)] px-4 py-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label htmlFor="date-from" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">From Date</label>
-            <Input id="date-from" type="date" value={filters.dateFrom} onChange={e => onFilterChange('dateFrom', e.target.value)} />
+            <label htmlFor="date-from" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">From Date</label>
+            <input id="date-from" type="date" className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs" value={filters.dateFrom} onChange={e => onFilterChange('dateFrom', e.target.value)} />
           </div>
           <div>
-            <label htmlFor="date-to" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">To Date</label>
-            <Input id="date-to" type="date" value={filters.dateTo} onChange={e => onFilterChange('dateTo', e.target.value)} />
+            <label htmlFor="date-to" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">To Date</label>
+            <input id="date-to" type="date" className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs" value={filters.dateTo} onChange={e => onFilterChange('dateTo', e.target.value)} />
           </div>
           <div>
-            <label htmlFor="model-filter" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Model</label>
-            <Input id="model-filter" placeholder="Model ID" value={filters.modelId} onChange={e => onFilterChange('modelId', e.target.value)} />
+            <label htmlFor="model-filter" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">Model</label>
+            <input id="model-filter" className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs" placeholder="Model ID" value={filters.modelId} onChange={e => onFilterChange('modelId', e.target.value)} />
           </div>
           <div>
-            <label htmlFor="provider-filter" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Provider</label>
-            <Input id="provider-filter" placeholder="Provider key" value={filters.providerKey} onChange={e => onFilterChange('providerKey', e.target.value)} />
+            <label htmlFor="provider-filter" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">Provider</label>
+            <input id="provider-filter" className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs" placeholder="Provider key" value={filters.providerKey} onChange={e => onFilterChange('providerKey', e.target.value)} />
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label htmlFor="feature-filter" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Feature</label>
+            <label htmlFor="feature-filter" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">Feature</label>
             <select
               id="feature-filter"
               value={filters.feature}
               onChange={e => onFilterChange('feature', e.target.value)}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs"
             >
               <option value="">All features</option>
               <option value="other">Chat and other model activity</option>
               <option value="image">Image Studio</option>
-              <option value="video">Video Studio</option>
+              <option value="video">Video generation</option>
             </select>
           </div>
           <div>
-            <label htmlFor="project-filter" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Project ID</label>
-            <Input id="project-filter" placeholder="Project ID" value={filters.projectId} onChange={e => onFilterChange('projectId', e.target.value)} />
+            <label htmlFor="project-filter" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">Project ID</label>
+            <input id="project-filter" className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs" placeholder="Project ID" value={filters.projectId} onChange={e => onFilterChange('projectId', e.target.value)} />
           </div>
           <div>
-            <label htmlFor="success-filter" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Status</label>
+            <label htmlFor="success-filter" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">Status</label>
             <select
               id="success-filter"
               value={filters.success}
               onChange={e => onFilterChange('success', e.target.value)}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs"
             >
               <option value="">All</option>
               <option value="true">Success</option>
@@ -573,20 +546,20 @@ function FilterPanel({ filters, onFilterChange, onClear }: {
             </select>
           </div>
           <div>
-            <label htmlFor="min-tokens" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Min Tokens</label>
-            <Input id="min-tokens" type="number" placeholder="Min" value={filters.minTokens} onChange={e => onFilterChange('minTokens', e.target.value)} />
+            <label htmlFor="min-tokens" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">Min Tokens</label>
+            <input id="min-tokens" type="number" className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs" placeholder="Min" value={filters.minTokens} onChange={e => onFilterChange('minTokens', e.target.value)} />
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="max-tokens" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Max Tokens</label>
-            <Input id="max-tokens" type="number" placeholder="Max" value={filters.maxTokens} onChange={e => onFilterChange('maxTokens', e.target.value)} />
+            <label htmlFor="max-tokens" className="mb-1 block text-[11px] font-medium text-[var(--omni-text-muted)]">Max Tokens</label>
+            <input id="max-tokens" type="number" className="omni-recessed-input h-9 w-full rounded-xl px-3 py-1.5 text-xs" placeholder="Max" value={filters.maxTokens} onChange={e => onFilterChange('maxTokens', e.target.value)} />
           </div>
           <div className="flex items-end">
-            <Button variant="outline" size="sm" onClick={onClear} className="w-full">
-              <XMarkIcon className="mr-2 h-4 w-4" aria-hidden="true" />
+            <button type="button" onClick={onClear} className="omni-btn-secondary h-9 w-full text-xs">
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
               Clear All Filters
-            </Button>
+            </button>
           </div>
         </div>
       </div>
@@ -630,7 +603,7 @@ function UsageDashboardContent() {
 
   // Realtime
   const [realtimeConnected, setRealtimeConnected] = useState(false)
-  const [realtimeData, setRealtimeData] = useState<RealtimeEvent | null>(null)
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null)
   const eventSourceRef = useRef<EventSource | null>(null)
 
   // Fetch summary
@@ -674,7 +647,16 @@ function UsageDashboardContent() {
     }
   }, [pagination.page, pagination.pageSize, sortField, sortOrder, filters])
 
-  // Initialize realtime
+  const fetchSummaryRef = useRef(fetchSummary)
+  const fetchHistoryRef = useRef(fetchHistory)
+  useEffect(() => {
+    fetchSummaryRef.current = fetchSummary
+  }, [fetchSummary])
+  useEffect(() => {
+    fetchHistoryRef.current = fetchHistory
+  }, [fetchHistory])
+
+  // Initialize realtime SSE once — never tear down on pagination/sort/filter changes
   useEffect(() => {
     const es = new EventSource('/api/usage/realtime')
     eventSourceRef.current = es
@@ -685,10 +667,10 @@ function UsageDashboardContent() {
     es.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data) as RealtimeEvent
-        setRealtimeData(data)
+        if (data.timestamp) setLastUpdatedAt(data.timestamp)
         if (data.type === 'update') {
-          void fetchSummary()
-          void fetchHistory()
+          void fetchSummaryRef.current()
+          void fetchHistoryRef.current()
         }
         if (data.type === 'update' || data.type === 'snapshot') {
           setSummary(prev => prev ? {
@@ -715,7 +697,7 @@ function UsageDashboardContent() {
       es.close()
       setRealtimeConnected(false)
     }
-  }, [fetchHistory, fetchSummary])
+  }, [])
 
   // Load initial data
   useEffect(() => {
@@ -778,6 +760,8 @@ function UsageDashboardContent() {
   }
 
   // Determine currency symbol
+  const { effectiveQuality } = useMotion()
+  const isStaticMotion = effectiveQuality === 'static'
   const currencySymbol = summary?.cost.currency === 'INR' ? '₹' : '$'
 
   // Chart data for models
@@ -809,18 +793,38 @@ function UsageDashboardContent() {
 
   if (summaryLoading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="grid gap-4 sm:grid-cols-4">
-          {[1, 2, 3, 4].map(i => (
-            <div key={i} className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-5">
-              <div className="h-4 w-3/4 bg-[var(--border)] rounded animate-pulse" />
-              <div className="mt-4 h-8 w-1/2 bg-[var(--border)] rounded animate-pulse" />
+      <div className="min-h-screen bg-[var(--ds-bg)] text-[var(--ds-text)]">
+        <header className="sticky top-0 z-20 flex h-13 items-center justify-between border-b border-[var(--ds-line)] bg-[var(--ds-bg)] px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/workspace"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[var(--omni-text-muted)] transition-colors hover:bg-[var(--omni-surface-2)] hover:text-[var(--omni-text)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Overview</span>
+            </Link>
+            <span className="h-4 w-px bg-[var(--omni-border-strong)]" aria-hidden="true" />
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-[var(--omni-section-accent)]" />
+              <h1 className="text-sm font-semibold tracking-tight text-[var(--omni-text)]">Usage & Telemetry</h1>
             </div>
-          ))}
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-5">
-          <div className="h-6 w-1/4 bg-[var(--border)] rounded animate-pulse" />
-          <div className="mt-4 h-64 bg-[var(--border)] rounded animate-pulse" />
+          </div>
+        </header>
+        <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+          <div className="omni-ambient-panel p-6">
+            <div className="omni-top-hairline" aria-hidden="true" />
+            <div className="omni-skeleton h-5 w-40 rounded" />
+            <div className="omni-skeleton mt-4 h-10 w-32 rounded" />
+            <div className="omni-skeleton mt-5 h-2.5 w-full rounded-full" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="omni-tinted-card p-5">
+                <div className="omni-skeleton h-3.5 w-24 rounded" />
+                <div className="omni-skeleton mt-3 h-7 w-20 rounded" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -828,10 +832,12 @@ function UsageDashboardContent() {
 
   if (!summary) {
     return (
-      <div className="text-center py-12">
-        <InformationCircleIcon className="mx-auto h-12 w-12 text-[var(--text-tertiary)]" aria-hidden="true" />
-        <p className="mt-4 text-[var(--text-secondary)]">{summaryError ?? 'Unable to load usage data. Please try again later.'}</p>
-        <Button variant="outline" onClick={fetchSummary} className="mt-4">Retry</Button>
+      <div className="min-h-screen bg-[var(--ds-bg)] px-4 py-16 text-center text-[var(--ds-text)]">
+        <div className="omni-tinted-card mx-auto max-w-md p-8">
+          <Info className="mx-auto h-10 w-10 text-[var(--omni-text-subtle)]" aria-hidden="true" />
+          <p className="mt-4 text-sm text-[var(--omni-text-muted)]">{summaryError ?? 'Unable to load usage data. Please try again later.'}</p>
+          <button type="button" onClick={fetchSummary} className="omni-btn-secondary mt-5 h-9 px-4 text-xs">Retry</button>
+        </div>
       </div>
     )
   }
@@ -846,237 +852,331 @@ function UsageDashboardContent() {
   const usedPercent = allowanceNum !== null && allowanceNum > 0 ? usedNum / allowanceNum * 100 : 0
   const creditStatus = summary.isUnlimited ? 'Unlimited allowance' : remainingPercent === null ? 'No credits' :
     remainingPercent <= 15 ? 'Critical balance' : remainingPercent <= 40 ? 'Low balance' : 'Healthy balance'
-  const creditColor = summary.isUnlimited || (remainingPercent ?? 0) > 40 ? '#6ee7b7' :
-    (remainingPercent ?? 0) > 15 ? '#fde047' : '#fda4af'
-
+  const creditColor = summary.isUnlimited || (remainingPercent ?? 0) > 40 ? '#10b981' :
+    (remainingPercent ?? 0) > 15 ? '#f59e0b' : '#f43f5e'
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-[var(--text-primary)]">Usage Dashboard</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Monitor your credit consumption, model usage, and costs in real time.
-          </p>
+    <div className="min-h-screen bg-[var(--ds-bg)] text-[var(--ds-text)]">
+      {/* Sticky Top Header */}
+      <header className="sticky top-0 z-20 flex h-13 items-center justify-between gap-3 border-b border-[var(--ds-line)] bg-[var(--ds-bg)] px-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/workspace"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[var(--omni-text-muted)] transition-colors hover:bg-[var(--omni-surface-2)] hover:text-[var(--omni-text)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Overview</span>
+          </Link>
+          <span className="h-4 w-px bg-[var(--omni-border-strong)]" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-[var(--omni-section-accent)]" />
+            <h1 className="text-sm font-semibold tracking-tight text-[var(--omni-text)]">Usage & Telemetry</h1>
+          </div>
         </div>
+
         <div className="flex items-center gap-2">
-          <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${realtimeConnected ? 'bg-[var(--success)]/10 text-[var(--success)]' : 'bg-[var(--error)]/10 text-[var(--error)]'}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${realtimeConnected ? 'bg-[var(--success)]' : 'bg-[var(--error)]'}`} aria-hidden="true" />
-            {realtimeConnected ? 'Live' : 'Disconnected'}
+          <span
+            className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+              realtimeConnected
+                ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                : 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+            }`}
+            title={realtimeConnected
+              ? `Connected to live telemetry stream${lastUpdatedAt ? ` · Last event ${new Date(lastUpdatedAt).toLocaleTimeString()}` : ''}`
+              : 'Telemetry stream disconnected'}
+          >
+            <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+              {realtimeConnected && (
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
+              )}
+              <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${realtimeConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            </span>
+            {realtimeConnected ? 'Live' : 'Not Live'}
           </span>
         </div>
-      </div>
+      </header>
 
-      <section className="relative overflow-hidden rounded-2xl bg-slate-950 p-6 text-white shadow-lg sm:p-8">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-indigo-500/30 via-slate-950/0 to-emerald-400/10" />
-        <div className="relative">
-          <div className="flex flex-wrap items-start justify-between gap-5">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        {/* Monthly Credits Hero — Ambient Sapphire KPI Panel */}
+        <section
+          className="omni-ambient-panel relative overflow-hidden p-6 sm:p-7"
+          data-motion-id="MOTION-000403"
+          data-motion-tier="S+"
+        >
+          <div className="pointer-events-none absolute inset-0 opacity-20 dark:opacity-30" aria-hidden="true">
+            <ProceduralMotionSurface
+              recipe="quantum-interference"
+              className="h-full w-full"
+              intensity={0.62}
+            />
+          </div>
+          <div className="omni-top-hairline" aria-hidden="true" />
+          <div
+            className="relative z-10 flex flex-wrap items-start justify-between gap-4"
+            data-motion-id="MOTION-000404"
+            data-motion-tier="S"
+          >
             <div>
-              <h2 className="text-lg font-semibold">Monthly credits</h2>
-              <p className="mt-1 text-sm text-slate-300">
-                {new Date(summary.period.start).toLocaleDateString(undefined, { timeZone: 'UTC' })} – {new Date(summary.period.end).toLocaleDateString(undefined, { timeZone: 'UTC' })} · UTC
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--omni-text-subtle)]">
+                Billing Period · {new Date(summary.period.start).toLocaleDateString(undefined, { timeZone: 'UTC' })} – {new Date(summary.period.end).toLocaleDateString(undefined, { timeZone: 'UTC' })} UTC
               </p>
+              <div className="mt-2 flex items-center gap-3">
+                {remainingPercent !== null && (
+                  <LiveProgressRing
+                    value={remainingPercent}
+                    max={100}
+                    size={42}
+                    strokeWidth={3.5}
+                  />
+                )}
+                <span
+                  className={`text-3xl font-semibold tracking-tight text-[var(--omni-text)] sm:text-4xl ${
+                    summary.isUnlimited || remainingPercent === null
+                      ? 'font-sans'
+                      : 'font-mono tabular-nums'
+                  }`}
+                >
+                  {summary.isUnlimited ? (
+                    'Unlimited'
+                  ) : remainingPercent === null ? (
+                    'No allowance'
+                  ) : (
+                    <AnimatedNumber value={remainingPercent} decimals={1} suffix="%" />
+                  )}
+                </span>
+                <span className="text-xs font-medium text-[var(--omni-text-muted)]">
+                  {summary.isUnlimited
+                    ? 'No monthly credit cap'
+                    : remainingPercent === null
+                      ? 'No monthly credits available'
+                      : `available · ${usedPercent.toFixed(1)}% used · ${formatNumber(summary.reserved)} reserved`}
+                </span>
+              </div>
             </div>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-slate-100">{creditStatus}</span>
+            <span
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${
+                summary.isUnlimited || (remainingPercent ?? 0) > 40
+                  ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                  : (remainingPercent ?? 0) > 15
+                    ? 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                    : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-400'
+              }`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: creditColor }} />
+              {creditStatus}
+            </span>
           </div>
-          <div className="mt-5 text-4xl font-bold tracking-tight tabular-nums" style={{ color: creditColor }}>
-            {summary.isUnlimited ? 'Unlimited' : remainingPercent === null ? 'No allowance' : `${remainingPercent.toFixed(1)}%`}
-          </div>
-          <p className="mt-1 text-sm text-slate-300">
-            {summary.isUnlimited ? 'This account has no monthly credit cap.' : remainingPercent === null ? 'This plan has no monthly credits available.' : `Credits available · ${usedPercent.toFixed(1)}% used · ${formatNumber(summary.reserved)} reserved`}
-          </p>
+
           {remainingPercent !== null && (
-            <div className="mt-5 h-3 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Monthly credits available" aria-valuenow={Math.round(remainingPercent)} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded-full transition-all duration-500" style={{ width: `${remainingPercent}%`, backgroundColor: creditColor }} />
+            <div
+              data-motion-id="MOTION-000194"
+              className="mt-5 h-2.5 overflow-hidden rounded-full bg-[var(--omni-surface-2)] ring-1 ring-inset ring-[var(--omni-border)]"
+              role="progressbar"
+              aria-label="Monthly credits available"
+              aria-valuenow={Math.round(remainingPercent)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className={`relative h-full overflow-hidden rounded-full ${
+                  isStaticMotion ? '' : 'transition-[width,background-color] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]'
+                }`}
+                style={{
+                  width: `${remainingPercent}%`,
+                  backgroundColor: creditColor,
+                }}
+              >
+                {!isStaticMotion && remainingPercent > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="omni-progress-silk pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent"
+                  />
+                )}
+              </div>
             </div>
           )}
+
           {summary.isOverAllowance && (
-            <p className="mt-4 flex items-center gap-2 text-sm text-rose-300">
-              <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <p className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               Monthly credit allowance exceeded. Some features may be limited.
             </p>
           )}
+        </section>
+
+        {/* Primary KPI Grid — 4 cohesive cards with subtext */}
+        <div data-motion-id="MOTION-000193" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Allowance"
+            value={summary.isUnlimited ? 'Unlimited' : formatNumber(summary.allowance ?? '0')}
+            subtext={`Reserved: ${formatNumber(summary.reserved)}`}
+            icon={Cpu}
+            className={isStaticMotion ? '' : 'omni-card-stagger'}
+            style={isStaticMotion ? undefined : { animationDelay: '0ms' }}
+          />
+          <StatCard
+            label="Used This Period"
+            value={formatNumber(summary.used)}
+            subtext={summary.isUnlimited ? 'Metered units' : `${usedPercent.toFixed(1)}% of cap`}
+            icon={Sparkles}
+            trend={summary.isOverAllowance ? { value: 'Over allowance', positive: false } : undefined}
+            className={isStaticMotion ? '' : 'omni-card-stagger'}
+            style={isStaticMotion ? undefined : { animationDelay: '45ms' }}
+          />
+          <StatCard
+            label="Remaining"
+            value={summary.isUnlimited ? 'Unlimited' : (remainingNum !== null ? formatNumber(remainingNum) : '—')}
+            subtext={`${summary.requestCount.toLocaleString()} total requests`}
+            icon={CheckCircle2}
+            trend={remainingNum !== null && remainingNum < 0 ? { value: `${formatNumber(Math.abs(remainingNum))} over`, positive: false } : undefined}
+            className={isStaticMotion ? '' : 'omni-card-stagger'}
+            style={isStaticMotion ? undefined : { animationDelay: '90ms' }}
+          />
+          <StatCard
+            label="Estimated Cost"
+            value={summary.cost.amount !== null ? formatCurrency(summary.cost.amount, summary.cost.currency) : '—'}
+            subtext={`Currency: ${summary.cost.currency}`}
+            icon={DollarSign}
+            className={isStaticMotion ? '' : 'omni-card-stagger'}
+            style={isStaticMotion ? undefined : { animationDelay: '135ms' }}
+          />
         </div>
-      </section>
 
-      {/* Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Allowance"
-          value={summary.isUnlimited ? 'Unlimited' : formatNumber(summary.allowance ?? '0')}
-          icon={CpuChipIcon}
-        />
-        <StatCard
-          label="Used This Period"
-          value={formatNumber(summary.used)}
-          icon={SparklesIcon}
-          trend={summary.isOverAllowance ? { value: 'Over allowance', positive: false } : undefined}
-        />
-        <StatCard
-          label="Reserved"
-          value={formatNumber(summary.reserved)}
-          icon={ArrowPathIcon}
-        />
-        <StatCard
-          label="Remaining"
-          value={summary.isUnlimited ? 'Unlimited' : (remainingNum !== null ? formatNumber(remainingNum) : '—')}
-          icon={CheckCircleIcon}
-          trend={remainingNum !== null && remainingNum < 0 ? { value: `${formatNumber(Math.abs(remainingNum))} over`, positive: false } : undefined}
-        />
-      </div>
-
-      {/* Token & Cost Breakdown */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Input Tokens"
-          value={formatNumber(summary.tokens.input)}
-          icon={SparklesIcon}
-        />
-        <StatCard
-          label="Output Tokens"
-          value={formatNumber(summary.tokens.output)}
-          icon={SparklesIcon}
-        />
-        <StatCard
-          label="Cached Input"
-          value={formatNumber(summary.tokens.cachedInput)}
-          icon={SparklesIcon}
-        />
-        <StatCard
-          label="Reasoning Tokens"
-          value={formatNumber(summary.tokens.reasoning)}
-          icon={SparklesIcon}
-        />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <StatCard
-          label="Estimated Cost"
-          value={summary.cost.amount !== null ? formatCurrency(summary.cost.amount, summary.cost.currency) : '—'}
-          icon={summary.cost.currency === 'INR' ? CurrencyRupeeIcon : CurrencyDollarIcon}
-        />
-        <StatCard
-          label="Total Requests"
-          value={formatNumber(summary.requestCount)}
-          icon={ClockIcon}
-        />
-      </div>
-
-      {/* Charts & Breakdowns */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* By Model */}
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-[var(--text-primary)]">By Model</h2>
-            <span className="text-xs text-[var(--text-secondary)]">{summary.byModel.length} models</span>
+        {/* Compact Token Telemetry Bar */}
+        <div className="omni-tinted-card grid divide-y divide-[var(--omni-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="px-5 py-3.5">
+            <p className="text-[11px] font-medium text-[var(--omni-text-subtle)]">Input Tokens</p>
+            <p className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--omni-text)]">{formatNumber(summary.tokens.input)}</p>
           </div>
-          <div className="h-32 mb-4">
-            <SimpleBarChart data={modelChartData} maxValue={maxModelValue} color="var(--primary)" />
+          <div className="px-5 py-3.5">
+            <p className="text-[11px] font-medium text-[var(--omni-text-subtle)]">Output Tokens</p>
+            <p className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--omni-text)]">{formatNumber(summary.tokens.output)}</p>
           </div>
-          <ModelBreakdownTable data={summary.byModel} />
-        </section>
+          <div className="px-5 py-3.5">
+            <p className="text-[11px] font-medium text-[var(--omni-text-subtle)]">Cached Input</p>
+            <p className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--omni-text)]">{formatNumber(summary.tokens.cachedInput)}</p>
+          </div>
+          <div className="px-5 py-3.5">
+            <p className="text-[11px] font-medium text-[var(--omni-text-subtle)]">Reasoning Tokens</p>
+            <p className="mt-1 font-mono text-base font-semibold tabular-nums text-[var(--omni-text)]">{formatNumber(summary.tokens.reasoning)}</p>
+          </div>
+        </div>
 
-        {/* By Provider */}
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-[var(--text-primary)]">By Provider</h2>
-            <span className="text-xs text-[var(--text-secondary)]">{summary.byProvider.length} providers</span>
-          </div>
-          <div className="h-32 mb-4">
-            <SimpleBarChart data={providerChartData} maxValue={maxProviderValue} color="var(--warning)" />
-          </div>
-          <ProviderBreakdownTable data={summary.byProvider} />
-        </section>
-      </div>
+        {/* Charts & Breakdowns */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="omni-tinted-card p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[var(--omni-text)]">By Model</h2>
+              <span className="omni-badge font-mono text-[11px]">{summary.byModel.length} models</span>
+            </div>
+            <div className="mb-5 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/30 p-3">
+              <SimpleBarChart data={modelChartData} maxValue={maxModelValue} color="var(--omni-section-accent)" />
+            </div>
+            <ModelBreakdownTable data={summary.byModel} />
+          </section>
 
-      {/* Feature Breakdown */}
-      {summary.byFeature.length > 0 && (
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-5">
-          <h2 className="font-semibold text-[var(--text-primary)] mb-4">By Feature</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" role="table">
-              <thead>
-                <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
-                  <th className="pb-2 font-medium">Feature</th>
-                  <th className="pb-2 font-medium text-right">Requests</th>
-                  <th className="pb-2 font-medium text-right">Total Units</th>
-                  <th className="pb-2 font-medium text-right">Est. Cost</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {summary.byFeature.map((f) => (
-                  <tr key={`${f.feature}`} className="hover:bg-[var(--background)] transition-colors">
-                    <td className="py-3 font-medium text-[var(--text-primary)] capitalize">{f.label}</td>
-                    <td className="py-3 text-right text-[var(--text-secondary)]">{f.requestCount}</td>
-                    <td className="py-3 text-right font-medium text-[var(--text-primary)]">{formatNumber(f.billableUnits)}</td>
-                    <td className="py-3 text-right text-[var(--text-secondary)]">
-                      {f.providerCost ? formatCurrency(Math.round(parseFloat(f.providerCost) * 100), 'USD') : '—'}
-                    </td>
+          <section className="omni-tinted-card p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[var(--omni-text)]">By Provider</h2>
+              <span className="omni-badge font-mono text-[11px]">{summary.byProvider.length} providers</span>
+            </div>
+            <div className="mb-5 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/30 p-3">
+              <SimpleBarChart data={providerChartData} maxValue={maxProviderValue} color="#f59e0b" />
+            </div>
+            <ProviderBreakdownTable data={summary.byProvider} />
+          </section>
+        </div>
+
+        {/* Feature Breakdown */}
+        {summary.byFeature.length > 0 && (
+          <section className="omni-tinted-card p-5">
+            <h2 className="mb-4 text-sm font-semibold text-[var(--omni-text)]">By Feature</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs" role="table">
+                <thead>
+                  <tr className="border-b border-[var(--omni-border)] text-left text-[var(--omni-text-subtle)]">
+                    <th className="pb-2.5 font-medium">Feature</th>
+                    <th className="pb-2.5 text-right font-medium">Requests</th>
+                    <th className="pb-2.5 text-right font-medium">Total Units</th>
+                    <th className="pb-2.5 text-right font-medium">Est. Cost</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+                </thead>
+                <tbody className="divide-y divide-[var(--omni-border)]">
+                  {summary.byFeature.map((f) => (
+                    <tr key={`${f.feature}`} className="transition-colors hover:bg-[var(--omni-section-accent-soft)]/35">
+                      <td className="py-2.5 font-medium capitalize text-[var(--omni-text)]">{f.label}</td>
+                      <td className="py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">{f.requestCount}</td>
+                      <td className="py-2.5 text-right font-mono font-medium tabular-nums text-[var(--omni-text)]">{formatNumber(f.billableUnits)}</td>
+                      <td className="py-2.5 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">
+                        {f.providerCost ? formatCurrency(Math.round(parseFloat(f.providerCost) * 100), 'USD') : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
-      {/* Reservations */}
-      {summary.reservations.count > 0 && (
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-[var(--text-primary)]">Active Reservations</h2>
-            <div className="flex items-center gap-4 text-sm text-[var(--text-secondary)]">
+        {/* Reservations */}
+        {summary.reservations.count > 0 && (
+          <section className="omni-tinted-card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <div className="flex items-center gap-2.5">
+              <RefreshCw className="h-4 w-4 text-[var(--omni-section-accent)]" />
+              <h2 className="text-sm font-semibold text-[var(--omni-text)]">Active Reservations</h2>
+            </div>
+            <div className="flex items-center gap-4 font-mono text-xs text-[var(--omni-text-muted)]">
               <span>{summary.reservations.count} pending</span>
               <span>{formatNumber(summary.reservations.reservedUnits)} units reserved</span>
             </div>
-          </div>
-        </section>
-      )}
-
-      {/* History Section */}
-      <section className="rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-5">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold text-[var(--text-primary)]">Usage History</h2>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleExport} className="flex items-center gap-2">
-              <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
-              Export CSV
-            </Button>
-          </div>
-        </div>
-
-        <FilterPanel
-          filters={filters}
-          onFilterChange={handleFilterChange}
-          onClear={handleClearFilters}
-        />
-
-        {historyLoading ? (
-          <div className="animate-pulse space-y-4">
-            {[1, 2, 3, 4, 5].map(i => (
-              <div key={i} className="h-12 bg-[var(--border)] rounded animate-pulse" />
-            ))}
-          </div>
-        ) : historyError ? (
-          <div className="text-center py-8 text-[var(--error)]">
-            <ExclamationTriangleIcon className="mx-auto h-8 w-8 mb-2" aria-hidden="true" />
-            <p>{historyError}</p>
-            <Button variant="outline" onClick={fetchHistory} className="mt-2">Retry</Button>
-          </div>
-        ) : (
-          <HistoryTable
-            records={history}
-            pagination={pagination}
-            onPageChange={handlePageChange}
-            onPageSizeChange={size => setPagination(prev => ({ ...prev, page: 1, pageSize: size }))}
-            onSort={handleSort}
-            sortField={sortField}
-            sortOrder={sortOrder}
-            onExport={handleExport}
-          />
+          </section>
         )}
-      </section>
+
+        {/* History Section */}
+        <section className="omni-tinted-card p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-[var(--omni-text-subtle)]" />
+              <h2 className="text-sm font-semibold text-[var(--omni-text)]">Usage History</h2>
+            </div>
+            <button type="button" onClick={handleExport} className="omni-btn-secondary h-8 px-3 text-xs">
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export CSV
+            </button>
+          </div>
+
+          <FilterPanel
+            filters={filters}
+            onFilterChange={handleFilterChange}
+            onClear={handleClearFilters}
+          />
+
+          {historyLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4, 5].map(i => (
+                <div key={i} className="omni-skeleton h-10 rounded-lg" />
+              ))}
+            </div>
+          ) : historyError ? (
+            <div className="py-8 text-center text-xs text-rose-500">
+              <AlertTriangle className="mx-auto mb-2 h-7 w-7" aria-hidden="true" />
+              <p>{historyError}</p>
+              <button type="button" onClick={fetchHistory} className="omni-btn-secondary mt-3 h-8 px-3 text-xs">Retry</button>
+            </div>
+          ) : (
+            <HistoryTable
+              records={history}
+              pagination={pagination}
+              onPageChange={handlePageChange}
+              onPageSizeChange={size => setPagination(prev => ({ ...prev, page: 1, pageSize: size }))}
+              onSort={handleSort}
+              sortField={sortField}
+              sortOrder={sortOrder}
+            />
+          )}
+        </section>
+        <CommandCenterCard />
+      </div>
     </div>
   )
 }

@@ -1,0 +1,9 @@
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/model-migration.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/tool-use-concepts.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/managed-agents-tools.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/managed-agents-multiagent.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/managed-agents-api-reference.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/managed-agents-core.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/managed-agents-onboarding-from-url.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/anthropic-cli.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/shared/prompt-caching.md

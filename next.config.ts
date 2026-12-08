@@ -1,11 +1,19 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+import type { NextConfig } from 'next'
+
+const nextConfig: NextConfig = {
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
   output: 'standalone',
   reactStrictMode: true,
-  allowedDevOrigins: [
-    'roses-lock-little-healing.trycloudflare.com',
-  ],
   experimental: {
+    optimizePackageImports: [
+      'lucide-react',
+      '@heroicons/react',
+      '@headlessui/react',
+      'react-markdown',
+      'remark-gfm',
+      'remark-math',
+      'rehype-katex',
+    ],
     serverActions: {
       allowedOrigins: [
         'localhost:3000',
@@ -18,10 +26,18 @@ const nextConfig = {
       ],
     },
   },
-  
-  serverExternalPackages: ['officeparser'],
+  serverExternalPackages: ['officeparser', 'playwright-core'],
   outputFileTracingIncludes: {
-    '/api/chat/documents': ['./scripts/extract-document.mjs', './node_modules/officeparser/**/*', './node_modules/yauzl/**/*', './node_modules/pend/**/*', './node_modules/pdfjs-dist/**/*'],
+    '/api/chat/documents': [
+      './scripts/extract-document.mjs',
+      './node_modules/officeparser/**/*',
+      './node_modules/yauzl/**/*',
+      './node_modules/pend/**/*',
+      './node_modules/pdfjs-dist/**/*',
+    ],
+  },
+  outputFileTracingExcludes: {
+    '/*': ['./.local/**/*'],
   },
   images: {
     remotePatterns: [

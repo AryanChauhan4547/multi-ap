@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/current-user'
-import { hasPlatformAccess, isOwnerAccount, hasFeatureEntitlement } from '@/lib/access-control'
+import { isOwnerAccount } from '@/lib/access-control'
+import { hasImageAccess } from '@/app/workspace/image/load-image-models'
 import { MediaStudioClientProvider } from './MediaStudioProvider'
 
 export const dynamic = 'force-dynamic'
@@ -9,18 +10,19 @@ export default async function MediaLayout({ children }: { children: React.ReactN
   const user = await getCurrentUser()
   if (!user) redirect('/auth/signin?callbackUrl=/workspace/media')
 
-  const canVideo = isOwnerAccount(user) || (hasPlatformAccess(user) && hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'video'))
-  const canAudio = isOwnerAccount(user) || (hasPlatformAccess(user) && hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'audio'))
-  const canAnimation = isOwnerAccount(user) || (hasPlatformAccess(user) && hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'animation'))
-  const canImage = isOwnerAccount(user) || (hasPlatformAccess(user) && hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'image'))
+  const canImage = hasImageAccess(user)
 
   return (
     <MediaStudioClientProvider
-      initialCanVideo={canVideo}
-      initialCanAudio={canAudio}
-      initialCanAnimation={canAnimation}
+      initialCanAudio={false}
+      initialCanAnimation={false}
       initialCanImage={canImage}
-      viewer={{ name: user.name, email: user.email, role: user.role, isOwner: isOwnerAccount(user) }}
+      viewer={{
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isOwner: isOwnerAccount(user),
+      }}
     >
       {children}
     </MediaStudioClientProvider>

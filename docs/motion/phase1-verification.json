@@ -1,0 +1,110 @@
+{
+  "verifiedAt": "2026-12-07T06:48:43.747Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "landing": {
+    "subtitleCheck": {
+      "found": true,
+      "text": "Chat, research, create, analyze, and automate with leading AI models in one calm, focused workspace.",
+      "innerTextVisible": 100,
+      "opacity": 1,
+      "height": 48
+    },
+    "effects": [
+      "liquid-glass",
+      "rolling-text",
+      "magnetic-buttons",
+      "morphing-menu-icon",
+      "expanding-navigation",
+      "silk-page",
+      "follow-text",
+      "masked-text-reveal",
+      "interactive-particle-cloud",
+      "orbit-system-3d",
+      "pour-scroll",
+      "scroll-driven-svg-drawing",
+      "fluid-shader-distortion",
+      "spring-physics",
+      "cursor-momentum-tilt",
+      "curtain-reveal",
+      "cube-3d-transition",
+      "procedural-fabric-waves",
+      "photo-trail",
+      "dynamic-caustic-lighting",
+      "card-stack-3d",
+      "flashlight-mode",
+      "text-scramble",
+      "liquid-morph-transition",
+      "sunset-scroll",
+      "dock-magnification"
+    ],
+    "motionIds": [
+      "MOTION-0138",
+      "MOTION-0139",
+      "MOTION-0140",
+      "MOTION-0141",
+      "MOTION-0142",
+      "MOTION-0143",
+      "MOTION-0144"
+    ],
+    "overflowPx": 0,
+    "scrollHeight": 3661,
+    "themeToggled": true,
+    "mobileOverflowPx": 0
+  },
+  "reducedMotionOverride": {
+    "noticeVisible": true,
+    "afterOverrideAttr": "full",
+    "persistedOverrideAttr": "full"
+  },
+  "workspaceTransitions": [
+    {
+      "pathname": "/workspace/chat",
+      "transitionId": "acoustic-wave-chat",
+      "motionId": "MOTION-0102",
+      "quality": "full"
+    },
+    {
+      "pathname": "/workspace/ai-studio",
+      "transitionId": "prismatic-bands-ai-studio",
+      "motionId": "MOTION-0103",
+      "quality": "full"
+    },
+    {
+      "pathname": "/workspace/research",
+      "transitionId": "folio-spine-research",
+      "motionId": "MOTION-0104",
+      "quality": "full"
+    },
+    {
+      "pathname": "/workspace/projects",
+      "transitionId": "spatial-depth-projects",
+      "motionId": "MOTION-0106",
+      "quality": "full"
+    },
+    {
+      "pathname": "/workspace/settings",
+      "transitionId": "precision-shutter-settings",
+      "motionId": "MOTION-0113",
+      "quality": "full"
+    }
+  ],
+  "chatInteractions": {
+    "modelTriggerVisible": true,
+    "modelListboxOpened": true,
+    "modelCapabilityFooterVisible": true,
+    "modelSwitchedClosed": true,
+    "composerSpectralMounted": true,
+    "toolsOpened": true,
+    "toolsClosed": true,
+    "paletteOpened": true,
+    "paletteElasticPillMoved": true,
+    "paletteClosed": true
+  },
+  "aiStudio": {
+    "breadcrumbText": "OverviewAI Studio",
+    "hasCorrectAiCapitalization": true,
+    "metaballWidth": 1062,
+    "metaballHeight": 56
+  },
+  "errors": []
+}

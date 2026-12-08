@@ -21,12 +21,6 @@ export default function ProviderCredentialForm({
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
-  if (providerKey === 'bedrock') {
-    return <p className="mt-4 rounded-xl border border-[var(--border)] p-4 text-sm leading-6 text-[var(--text-secondary)]">
-      Authentication uses the AWS SDK default credential chain (IAM role, web identity, or deployment credentials). Set <code>AWS_REGION</code> and grant the server identity least-privilege Bedrock model-list and streaming invocation permissions. Do not paste AWS credentials into this form.
-    </p>
-  }
-
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
@@ -67,16 +61,16 @@ export default function ProviderCredentialForm({
   }
 
   if (environmentManaged) {
-    return <p className="mt-4 text-xs text-[var(--text-secondary)]">Credential source: deployment environment. Change or rotate it in the deployment secret manager.</p>
+    return <p className="mt-4 text-xs text-[var(--omni-text-muted)]">Credential source: deployment environment. Change or rotate it in the deployment secret manager.</p>
   }
 
   return (
-    <form onSubmit={save} className="mt-4 rounded-xl border border-[var(--border)] p-4">
-      <label className="block text-sm font-medium" htmlFor={`credential-${providerKey}`}>
+    <form onSubmit={save} data-motion-id="MOTION-000306" className="omni-section-settle mt-4 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)] p-4">
+      <label className="block text-sm font-medium text-[var(--omni-text)]" htmlFor={`credential-${providerKey}`}>
         {configured ? 'Replace provider credential' : 'Add provider credential'}
         <input
           id={`credential-${providerKey}`}
-          className="input mt-1.5"
+          className="omni-input mt-1.5"
           type="password"
           autoComplete="new-password"
           required
@@ -89,11 +83,11 @@ export default function ProviderCredentialForm({
         />
       </label>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="submit" className="btn-secondary" disabled={!encryptionReady || busy || credential.length < 8}>{busy ? 'Saving…' : configured ? 'Rotate credential' : 'Save credential'}</button>
-        {configured && <button type="button" className="btn-outline" onClick={remove} disabled={busy}>Remove stored credential</button>}
-        {!encryptionReady && <p className="text-xs text-[var(--warning)]">Set PROVIDER_CREDENTIAL_ENCRYPTION_KEY on the server to enable encrypted storage.</p>}
+        <button type="submit" className="omni-btn-primary px-3.5 py-2 text-xs" disabled={!encryptionReady || busy || credential.length < 8}>{busy ? 'Saving…' : configured ? 'Rotate credential' : 'Save credential'}</button>
+        {configured && <button type="button" className="omni-btn-secondary px-3.5 py-2 text-xs" onClick={remove} disabled={busy}>Remove stored credential</button>}
+        {!encryptionReady && <p className="text-xs text-[var(--omni-warning)]">Set PROVIDER_CREDENTIAL_ENCRYPTION_KEY on the server to enable encrypted storage.</p>}
       </div>
-      {message && <p role="status" className="mt-3 text-xs text-[var(--text-secondary)]">{message}</p>}
+      {message && <p role="status" className="mt-3 text-xs text-[var(--omni-text-muted)]">{message}</p>}
     </form>
   )
 }

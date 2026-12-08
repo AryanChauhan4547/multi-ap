@@ -54,10 +54,12 @@ export async function GET(request: Request) {
   if (projectId) return jsonError('Project usage filtering is not available for historical records.', 400)
   if (success !== null) where.success = success === 'true'
 
-  // Fetch all records for export (no pagination)
+  // Fetch bounded records for export to keep CSV generation fast
+  const MAX_EXPORT_RECORDS = 5000
   const records = await db.usageRecord.findMany({
     where,
     orderBy: { createdAt: 'desc' },
+    take: MAX_EXPORT_RECORDS,
     select: {
       requestId: true,
       modelId: true,
@@ -104,31 +106,34 @@ export async function GET(request: Request) {
     'Project ID',
   ]
 
-  const rows = records.map(r => [
-    r.requestId,
-    USAGE_FEATURES[usageFeature(r.requestId)],
-    r.createdAt.toISOString(),
-    r.modelId ?? '',
-    r.model?.displayName ?? r.providerModelId ?? '',
-    r.model?.provider.name ?? r.providerKey,
-    r.providerModelId,
-    r.inputTokens?.toString() ?? '',
-    r.outputTokens?.toString() ?? '',
-    r.cachedInputTokens?.toString() ?? '',
-    r.reasoningTokens?.toString() ?? '',
-    r.tokenCountsEstimated ? 'true' : 'false',
-    r.billableUnits.toString(),
-    r.providerCost?.toString() ?? '',
-    r.providerCostCurrency ?? '',
-    r.platformBillingExempt ? 'true' : 'false',
-    r.latencyMs?.toString() ?? '',
-    r.success ? 'true' : 'false',
-    '',
-    '',
-    '',
-  ])
+  const lines: string[] = [headers.join(',')]
+  for (const r of records) {
+    lines.push([
+      r.requestId,
+      USAGE_FEATURES[usageFeature(r.requestId)],
+      r.createdAt.toISOString(),
+      r.modelId ?? '',
+      r.model?.displayName ?? r.providerModelId ?? '',
+      r.model?.provider.name ?? r.providerKey,
+      r.providerModelId,
+      r.inputTokens?.toString() ?? '',
+      r.outputTokens?.toString() ?? '',
+      r.cachedInputTokens?.toString() ?? '',
+      r.reasoningTokens?.toString() ?? '',
+      r.tokenCountsEstimated ? 'true' : 'false',
+      r.billableUnits.toString(),
+      r.providerCost?.toString() ?? '',
+      r.providerCostCurrency ?? '',
+      r.platformBillingExempt ? 'true' : 'false',
+      r.latencyMs?.toString() ?? '',
+      r.success ? 'true' : 'false',
+      '',
+      '',
+      '',
+    ].map(escapeCsv).join(','))
+  }
 
-  const csv = [headers.join(','), ...rows.map(row => row.map(escapeCsv).join(','))].join('\n')
+  const csv = lines.join('\n')
 
   const filename = `usage-export-${new Date().toISOString().slice(0, 10)}.csv`
 

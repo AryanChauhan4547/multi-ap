@@ -1,0 +1,1385 @@
+{
+  "verifiedAt": "2026-12-07T11:11:57.031Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "routes": {
+    "/": {
+      "url": "/",
+      "effectCount": 26,
+      "motionIdCount": 8,
+      "canvasCount": 8,
+      "effects": [
+        "liquid-glass",
+        "rolling-text",
+        "magnetic-buttons",
+        "morphing-menu-icon",
+        "expanding-navigation",
+        "silk-page",
+        "follow-text",
+        "masked-text-reveal",
+        "interactive-particle-cloud",
+        "orbit-system-3d",
+        "pour-scroll",
+        "scroll-driven-svg-drawing",
+        "fluid-shader-distortion",
+        "spring-physics",
+        "cursor-momentum-tilt",
+        "curtain-reveal",
+        "cube-3d-transition",
+        "procedural-fabric-waves",
+        "photo-trail",
+        "dynamic-caustic-lighting",
+        "card-stack-3d",
+        "flashlight-mode",
+        "text-scramble",
+        "liquid-morph-transition",
+        "particle-attraction",
+        "dock-magnification"
+      ],
+      "motionIds": [
+        "MOTION-000353",
+        "MOTION-0138",
+        "MOTION-0139",
+        "MOTION-0140",
+        "MOTION-0141",
+        "MOTION-0142",
+        "MOTION-0143",
+        "MOTION-0144"
+      ],
+      "overflowPx": 0
+    },
+    "/guest": {
+      "url": "/guest",
+      "effectCount": 0,
+      "motionIdCount": 2,
+      "canvasCount": 0,
+      "effects": [],
+      "motionIds": [
+        "MOTION-000353",
+        "MOTION-000172"
+      ],
+      "overflowPx": 0
+    },
+    "/auth/signin": {
+      "url": "/auth/signin",
+      "effectCount": 2,
+      "motionIdCount": 4,
+      "canvasCount": 0,
+      "effects": [
+        "text-outline-drawing",
+        "masked-text-reveal"
+      ],
+      "motionIds": [
+        "MOTION-000353",
+        "MOTION-000173",
+        "MOTION-000175",
+        "MOTION-000301"
+      ],
+      "overflowPx": 0
+    },
+    "/auth/register": {
+      "url": "/auth/register",
+      "effectCount": 0,
+      "motionIdCount": 2,
+      "canvasCount": 0,
+      "effects": [],
+      "motionIds": [
+        "MOTION-000201",
+        "MOTION-000353"
+      ],
+      "overflowPx": 0
+    },
+    "/auth/forgot-password": {
+      "url": "/auth/forgot-password",
+      "effectCount": 0,
+      "motionIdCount": 2,
+      "canvasCount": 0,
+      "effects": [],
+      "motionIds": [
+        "MOTION-000202",
+        "MOTION-000353"
+      ],
+      "overflowPx": 0
+    },
+    "/auth/reset-password": {
+      "url": "/auth/forgot-password",
+      "effectCount": 0,
+      "motionIdCount": 2,
+      "canvasCount": 0,
+      "effects": [],
+      "motionIds": [
+        "MOTION-000202",
+        "MOTION-000353"
+      ],
+      "overflowPx": 0
+    },
+    "/auth/verify-email": {
+      "url": "/auth/verify-email",
+      "effectCount": 0,
+      "motionIdCount": 2,
+      "canvasCount": 0,
+      "effects": [],
+      "motionIds": [
+        "MOTION-000206",
+        "MOTION-000207"
+      ],
+      "overflowPx": 0
+    },
+    "/billing": {
+      "url": "/workspace",
+      "effectCount": 15,
+      "motionIdCount": 12,
+      "canvasCount": 7,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "silk-page",
+        "procedural-fabric-waves",
+        "follow-text",
+        "dynamic-caustic-lighting",
+        "cube-3d-transition",
+        "pour-scroll",
+        "animated-number-interpolation",
+        "spring-physics",
+        "pond-ripple",
+        "procedural-motion-surface",
+        "dock-magnification"
+      ],
+      "motionIds": [
+        "MOTION-0101",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000239",
+        "MOTION-000244",
+        "MOTION-000246",
+        "MOTION-000245",
+        "MOTION-000256"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace": {
+      "url": "/workspace",
+      "effectCount": 15,
+      "motionIdCount": 12,
+      "canvasCount": 7,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "silk-page",
+        "procedural-fabric-waves",
+        "follow-text",
+        "dynamic-caustic-lighting",
+        "cube-3d-transition",
+        "pour-scroll",
+        "animated-number-interpolation",
+        "spring-physics",
+        "pond-ripple",
+        "procedural-motion-surface",
+        "dock-magnification"
+      ],
+      "motionIds": [
+        "MOTION-0101",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000239",
+        "MOTION-000244",
+        "MOTION-000246",
+        "MOTION-000245",
+        "MOTION-000256"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/chat": {
+      "url": "/workspace/chat",
+      "effectCount": 7,
+      "motionIdCount": 24,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "interactive-particle-cloud",
+        "model-selection-morph"
+      ],
+      "motionIds": [
+        "MOTION-0102",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000277",
+        "MOTION-000281",
+        "MOTION-000282",
+        "MOTION-000218",
+        "MOTION-000219",
+        "MOTION-000410",
+        "MOTION-000409",
+        "MOTION-0134",
+        "MOTION-0126",
+        "MOTION-0132",
+        "MOTION-0128",
+        "MOTION-0133",
+        "MOTION-000213",
+        "MOTION-000275",
+        "MOTION-000276",
+        "MOTION-000223",
+        "MOTION-0125"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/ai-studio": {
+      "url": "/workspace/ai-studio",
+      "effectCount": 13,
+      "motionIdCount": 10,
+      "canvasCount": 5,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "silk-page",
+        "follow-text",
+        "elastic-tab-indicator",
+        "procedural-motion-surface",
+        "metaball-morphing",
+        "horizontal-panel-wipe",
+        "liquid-morph-transition",
+        "pond-ripple"
+      ],
+      "motionIds": [
+        "MOTION-0103",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000397",
+        "MOTION-000358",
+        "MOTION-000398"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/research": {
+      "url": "/workspace/research",
+      "effectCount": 6,
+      "motionIdCount": 15,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "procedural-ink-diffusion"
+      ],
+      "motionIds": [
+        "MOTION-0104",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000288",
+        "MOTION-000287",
+        "MOTION-000233",
+        "MOTION-000447",
+        "MOTION-000213",
+        "MOTION-000162",
+        "MOTION-000234",
+        "MOTION-000235"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/media": {
+      "url": "/workspace/media",
+      "effectCount": 5,
+      "motionIdCount": 18,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "fluid-shader-distortion"
+      ],
+      "motionIds": [
+        "MOTION-0105",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0149",
+        "MOTION-000415",
+        "MOTION-000176",
+        "MOTION-000416",
+        "MOTION-000310",
+        "MOTION-000356",
+        "MOTION-000213",
+        "MOTION-000413",
+        "MOTION-000414",
+        "MOTION-000178",
+        "MOTION-000179",
+        "MOTION-000238"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/media?tab=image-search": {
+      "url": "/workspace/media",
+      "effectCount": 5,
+      "motionIdCount": 12,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "procedural-motion-surface"
+      ],
+      "motionIds": [
+        "MOTION-0105",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0149",
+        "MOTION-000415",
+        "MOTION-000176",
+        "MOTION-000416",
+        "MOTION-000258",
+        "MOTION-000445"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/media?tab=video-search": {
+      "url": "/workspace/media",
+      "effectCount": 5,
+      "motionIdCount": 12,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "procedural-motion-surface"
+      ],
+      "motionIds": [
+        "MOTION-0105",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0149",
+        "MOTION-000415",
+        "MOTION-000176",
+        "MOTION-000416",
+        "MOTION-000254",
+        "MOTION-000445"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/media/image-gen": {
+      "url": "/workspace/media/image-gen",
+      "effectCount": 5,
+      "motionIdCount": 14,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "fluid-shader-distortion"
+      ],
+      "motionIds": [
+        "MOTION-0105",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-000310",
+        "MOTION-000356",
+        "MOTION-000213",
+        "MOTION-000413",
+        "MOTION-000414",
+        "MOTION-000178",
+        "MOTION-000179",
+        "MOTION-000238"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/media/video-search": {
+      "url": "/workspace/media/video-search",
+      "effectCount": 4,
+      "motionIdCount": 6,
+      "canvasCount": 1,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-0105",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/video/search": {
+      "url": "/workspace/video/search",
+      "effectCount": 4,
+      "motionIdCount": 5,
+      "canvasCount": 1,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-0101",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0138"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/media/intelligence": {
+      "url": "/workspace/media/intelligence",
+      "effectCount": 5,
+      "motionIdCount": 12,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "procedural-motion-surface"
+      ],
+      "motionIds": [
+        "MOTION-0105",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-000296",
+        "MOTION-000251",
+        "MOTION-000297",
+        "MOTION-000356",
+        "MOTION-000298",
+        "MOTION-000310"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/projects": {
+      "url": "/workspace/projects",
+      "effectCount": 8,
+      "motionIdCount": 10,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "optical-refraction-lens",
+        "photo-trail",
+        "depth-tiles-carousel"
+      ],
+      "motionIds": [
+        "MOTION-0106",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000240",
+        "MOTION-000247",
+        "MOTION-000213"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/knowledge": {
+      "url": "/workspace/knowledge",
+      "effectCount": 10,
+      "motionIdCount": 8,
+      "canvasCount": 4,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "bioluminescent-knowledge-loom",
+        "procedural-ink-diffusion",
+        "data-flow-particles",
+        "skeleton-to-content-transition",
+        "expandable-detail-morph"
+      ],
+      "motionIds": [
+        "MOTION-0107",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000241"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/data-lab": {
+      "url": "/workspace/data-lab",
+      "effectCount": 8,
+      "motionIdCount": 11,
+      "canvasCount": 4,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "procedural-motion-surface",
+        "data-flow-particles",
+        "interactive-voxel-field"
+      ],
+      "motionIds": [
+        "MOTION-0108",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000242",
+        "MOTION-000399",
+        "MOTION-000360",
+        "MOTION-000400"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/agents": {
+      "url": "/workspace/agents",
+      "effectCount": 7,
+      "motionIdCount": 12,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "orbit-system-3d",
+        "agent-activity-pulse"
+      ],
+      "motionIds": [
+        "MOTION-0109",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000243",
+        "MOTION-000293",
+        "MOTION-000188",
+        "MOTION-000189",
+        "MOTION-000294"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/workflows": {
+      "url": "/workspace/ai-studio",
+      "effectCount": 17,
+      "motionIdCount": 14,
+      "canvasCount": 4,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "silk-page",
+        "follow-text",
+        "elastic-tab-indicator",
+        "procedural-motion-surface",
+        "metaball-morphing",
+        "horizontal-panel-wipe",
+        "liquid-morph-transition",
+        "drag-and-drop-inertia",
+        "task-completion-morph",
+        "node-connection-drawing",
+        "workflow-signal-propagation",
+        "approval-gate-transition"
+      ],
+      "motionIds": [
+        "MOTION-0103",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000397",
+        "MOTION-000358",
+        "MOTION-000398",
+        "MOTION-000225",
+        "MOTION-000226",
+        "MOTION-000228",
+        "MOTION-000227"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/history": {
+      "url": "/workspace/history",
+      "effectCount": 7,
+      "motionIdCount": 12,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "procedural-motion-surface",
+        "animated-number-interpolation"
+      ],
+      "motionIds": [
+        "MOTION-0110",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000401",
+        "MOTION-000374",
+        "MOTION-000402",
+        "MOTION-000191",
+        "MOTION-000192"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/usage": {
+      "url": "/workspace/usage",
+      "effectCount": 6,
+      "motionIdCount": 12,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "procedural-motion-surface"
+      ],
+      "motionIds": [
+        "MOTION-0111",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000403",
+        "MOTION-000375",
+        "MOTION-000404",
+        "MOTION-000193",
+        "MOTION-000299"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/premium": {
+      "url": "/workspace/premium",
+      "effectCount": 7,
+      "motionIdCount": 12,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "procedural-motion-surface",
+        "animated-segmented-control"
+      ],
+      "motionIds": [
+        "MOTION-0112",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000405",
+        "MOTION-000376",
+        "MOTION-000406",
+        "MOTION-000195",
+        "MOTION-000196"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/settings": {
+      "url": "/workspace/settings",
+      "effectCount": 7,
+      "motionIdCount": 13,
+      "canvasCount": 1,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "success-checkmark-drawing",
+        "spatial-notification-stack"
+      ],
+      "motionIds": [
+        "MOTION-0113",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000408",
+        "MOTION-000407",
+        "MOTION-000197",
+        "MOTION-000302",
+        "MOTION-000304",
+        "MOTION-000198"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/image": {
+      "url": "/workspace/image",
+      "effectCount": 6,
+      "motionIdCount": 14,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "fluid-shader-distortion"
+      ],
+      "motionIds": [
+        "MOTION-0105",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000310",
+        "MOTION-000356",
+        "MOTION-000213",
+        "MOTION-000413",
+        "MOTION-000414",
+        "MOTION-000178",
+        "MOTION-000179",
+        "MOTION-000238"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/model-lab": {
+      "url": "/workspace/ai-studio",
+      "effectCount": 14,
+      "motionIdCount": 10,
+      "canvasCount": 4,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "silk-page",
+        "follow-text",
+        "elastic-tab-indicator",
+        "procedural-motion-surface",
+        "metaball-morphing",
+        "horizontal-panel-wipe",
+        "liquid-morph-transition",
+        "panel-resize-spring",
+        "character-stagger"
+      ],
+      "motionIds": [
+        "MOTION-0103",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000397",
+        "MOTION-000358",
+        "MOTION-000398"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/prompt-studio": {
+      "url": "/workspace/ai-studio",
+      "effectCount": 13,
+      "motionIdCount": 10,
+      "canvasCount": 5,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "silk-page",
+        "follow-text",
+        "elastic-tab-indicator",
+        "procedural-motion-surface",
+        "metaball-morphing",
+        "horizontal-panel-wipe",
+        "liquid-morph-transition",
+        "pond-ripple"
+      ],
+      "motionIds": [
+        "MOTION-0103",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000397",
+        "MOTION-000358",
+        "MOTION-000398"
+      ],
+      "overflowPx": 0
+    },
+    "/workspace/store": {
+      "url": "/workspace/premium",
+      "effectCount": 7,
+      "motionIdCount": 12,
+      "canvasCount": 2,
+      "effects": [
+        "workspace-choreography",
+        "morphing-menu-icon",
+        "liquid-glass",
+        "sidebar-accordion-motion",
+        "breadcrumb-slide-transition",
+        "procedural-motion-surface",
+        "animated-segmented-control"
+      ],
+      "motionIds": [
+        "MOTION-0112",
+        "MOTION-000353",
+        "MOTION-0124",
+        "MOTION-000444",
+        "MOTION-0123",
+        "MOTION-0138",
+        "MOTION-0147",
+        "MOTION-000405",
+        "MOTION-000376",
+        "MOTION-000406",
+        "MOTION-000195",
+        "MOTION-000196"
+      ],
+      "overflowPx": 0
+    },
+    "/admin": {
+      "url": "/admin",
+      "effectCount": 2,
+      "motionIdCount": 9,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion",
+        "success-checkmark-drawing"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000317",
+        "MOTION-000313",
+        "MOTION-000318",
+        "MOTION-000312",
+        "MOTION-000314",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/users": {
+      "url": "/admin/users",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000349",
+        "MOTION-000311",
+        "MOTION-000312",
+        "MOTION-000250",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/users/cmx1x3kqy000097rp3fsdrqer": {
+      "url": "/admin/users/cmx1x3kqy000097rp3fsdrqer",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000339",
+        "MOTION-000311",
+        "MOTION-000313",
+        "MOTION-000312",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/analytics": {
+      "url": "/admin/analytics",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000345",
+        "MOTION-000313",
+        "MOTION-000312",
+        "MOTION-000314"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/audit": {
+      "url": "/admin/audit",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000312",
+        "MOTION-000319",
+        "MOTION-000320",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/billing": {
+      "url": "/admin/billing",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000322",
+        "MOTION-000321",
+        "MOTION-000313",
+        "MOTION-000312"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/feature-flags": {
+      "url": "/admin/feature-flags",
+      "effectCount": 1,
+      "motionIdCount": 4,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000312"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/guests": {
+      "url": "/admin/guests",
+      "effectCount": 1,
+      "motionIdCount": 9,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000325",
+        "MOTION-000313",
+        "MOTION-000326",
+        "MOTION-000342",
+        "MOTION-000312",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/health": {
+      "url": "/admin/health",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000346",
+        "MOTION-000313",
+        "MOTION-000312",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/image-sources": {
+      "url": "/admin/image-sources",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000341",
+        "MOTION-000311",
+        "MOTION-000350",
+        "MOTION-000312",
+        "MOTION-000340"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/models": {
+      "url": "/admin/models",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000347",
+        "MOTION-000313",
+        "MOTION-000312",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/notifications": {
+      "url": "/admin/notifications",
+      "effectCount": 1,
+      "motionIdCount": 5,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000312",
+        "MOTION-000327"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/plans": {
+      "url": "/admin/plans",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000330",
+        "MOTION-000329",
+        "MOTION-000343",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/providers": {
+      "url": "/admin/providers",
+      "effectCount": 1,
+      "motionIdCount": 9,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000348",
+        "MOTION-000312",
+        "MOTION-000316",
+        "MOTION-000306",
+        "MOTION-000307",
+        "MOTION-000309"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/rbac": {
+      "url": "/admin/rbac",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000312",
+        "MOTION-000316",
+        "MOTION-000331",
+        "MOTION-000332"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/settings": {
+      "url": "/admin/settings",
+      "effectCount": 1,
+      "motionIdCount": 7,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000316",
+        "MOTION-000333",
+        "MOTION-000312",
+        "MOTION-000334"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/subscriptions": {
+      "url": "/admin/subscriptions",
+      "effectCount": 1,
+      "motionIdCount": 8,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000313",
+        "MOTION-000312",
+        "MOTION-000336",
+        "MOTION-000335",
+        "MOTION-000316"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/support": {
+      "url": "/admin/support",
+      "effectCount": 1,
+      "motionIdCount": 4,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000337",
+        "MOTION-000311"
+      ],
+      "overflowPx": 0
+    },
+    "/admin/usage": {
+      "url": "/admin/usage",
+      "effectCount": 1,
+      "motionIdCount": 6,
+      "canvasCount": 0,
+      "effects": [
+        "sidebar-accordion-motion"
+      ],
+      "motionIds": [
+        "MOTION-000200",
+        "MOTION-000450",
+        "MOTION-000311",
+        "MOTION-000338",
+        "MOTION-000313",
+        "MOTION-000312"
+      ],
+      "overflowPx": 0
+    }
+  },
+  "responsive": {
+    "tablet": {
+      "/": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      },
+      "/guest": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      },
+      "/workspace": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      },
+      "/workspace/chat": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      },
+      "/workspace/media?tab=image-search": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      }
+    },
+    "mobile": {
+      "/": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      },
+      "/guest": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      },
+      "/workspace": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      },
+      "/workspace/chat": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      },
+      "/workspace/media?tab=image-search": {
+        "overflowPx": 0,
+        "dockClippedCount": 0
+      }
+    }
+  },
+  "reducedMotionAudit": {
+    "/": {
+      "motionQuality": "static",
+      "motionOverride": null,
+      "hasBypassButton": false
+    },
+    "/workspace": {
+      "motionQuality": "static",
+      "motionOverride": null,
+      "hasBypassButton": false
+    }
+  },
+  "interactions": {
+    "modelOpened": true,
+    "modelClosed": true,
+    "cmdPaletteOpened": true,
+    "cmdPaletteClosed": true,
+    "agentsCategorySwitched": true,
+    "researchDeepMounted": true,
+    "researchOnlineSwitched": true,
+    "researchBrowserMounted": false,
+    "motionRouterMounted": true,
+    "chatGpuMounted": true,
+    "researchGpuMounted": true,
+    "mediaFluidMounted": true,
+    "mediaImageSearchMotionMounted": true,
+    "mediaVideoSearchMotionMounted": true,
+    "mediaIntelligenceProceduralMounted": true,
+    "projectsOpticalMounted": true,
+    "aiStudioGyroidMounted": true,
+    "dataLabFieldlinesMounted": true,
+    "historyCrystalMounted": true,
+    "usageQuantumMounted": true,
+    "premiumFoilMounted": true,
+    "registerMotionMounted": true,
+    "forgotMotionMounted": true,
+    "adminUsersMotionMounted": true,
+    "adminFlagsMotionMounted": true,
+    "adminZeroWebglCanvases": true,
+    "adminCanvasRoutes": []
+  },
+  "fpsSamples": {
+    "/": {
+      "fps": 60,
+      "avgFrameMs": 16.67
+    },
+    "/workspace/chat": {
+      "fps": 60,
+      "avgFrameMs": 16.67
+    },
+    "/workspace/ai-studio": {
+      "fps": 60,
+      "avgFrameMs": 16.66
+    },
+    "/workspace/data-lab": {
+      "fps": 60,
+      "avgFrameMs": 16.66
+    },
+    "/workspace/media": {
+      "fps": 60,
+      "avgFrameMs": 16.66
+    },
+    "/workspace/media/intelligence": {
+      "fps": 60,
+      "avgFrameMs": 16.66
+    }
+  },
+  "errors": []
+}

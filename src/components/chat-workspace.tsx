@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import ConversationLibrary from '@/components/conversation-library'
 import { ChatHeader } from '@/components/chat-header'
+import { ProjectSwitcher } from '@/components/project-switcher'
 import { ModelSelector, chatModelLabel } from '@/components/model-selector'
 import { ModelEffortSelector } from '@/components/model-effort-selector'
 import { getModelControlCapabilities, type EffortLevel, type SpeedPreference } from '@/lib/model-capabilities'
@@ -15,7 +16,16 @@ import { requiresTrainingConsent } from '@/lib/flagship-models'
 import { AttachmentCards, readAttachmentFiles, type DisplayAttachment } from '@/components/chat-attachments'
 import { attachmentPrompt, MAX_ATTACHMENTS, MAX_IMAGES, MAX_FILE_TEXT, MAX_MESSAGE_CHARS, MAX_COMPOSED_PROMPT_CHARS, supportsChatImages, type ChatAttachment } from '@/lib/chat-attachments'
 import { GoogleImageSearchPanel } from '@/components/GoogleImageSearchPanel'
-import { ClipboardEvent, FormEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowDown } from 'lucide-react'
+import { useMotion } from '@/providers/MotionProvider'
+import { usePresenceState } from '@/lib/motion/presence'
+import { ClipboardEvent, FormEvent, KeyboardEvent, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+const InteractiveParticleCloud = lazy(() =>
+  import('@/components/motion/webgl/InteractiveParticleCloud').then((m) => ({
+    default: m.InteractiveParticleCloud,
+  })),
+)
 
 type Model = {
   id: string
@@ -39,7 +49,7 @@ type Message = {
   // Google Image Search panel
   googleImageSearch?: { query: string }
   // Media search load more
-  loadMore?: { query: string; offset: number; hasMore: boolean; loading: boolean }
+  loadMore?: { query: string; offset: number; hasMore: boolean; loading: boolean; kind?: 'image' | 'video' }
 }
 type Recommendation = { modelId: string; model: string; provider: string; currency: string; estimatedCost: string | null; averageLatencyMs: number | null; reason: string }
 
@@ -70,7 +80,27 @@ function getMediaSearchQuery(text: string) {
   return { query: query || text.trim(), needsName: false }
 }
 
-export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; agentId?: string }) {
+export default function ChatWorkspace({
+  canChat,
+  agentId,
+  projectId,
+  initialPrompt,
+}: {
+  canChat: boolean
+  agentId?: string
+  projectId?: string
+  initialPrompt?: string
+}) {
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(projectId ?? null)
+  const [prevPropProjectId, setPrevPropProjectId] = useState<string | undefined>(projectId)
+  if (projectId !== prevPropProjectId) {
+    setPrevPropProjectId(projectId)
+    setActiveProjectId(projectId ?? null)
+  }
+  const activeProjectIdRef = useRef<string | null>(activeProjectId)
+  useEffect(() => {
+    activeProjectIdRef.current = activeProjectId
+  }, [activeProjectId])
   const [models, setModels] = useState<Model[]>([])
   const [modelId, setModelId] = useState('')
   const [trainingConsent, setTrainingConsent] = useState(false)
@@ -83,7 +113,13 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
   const [messages, setMessages] = useState<Message[]>([])
   const [hasOlderMessages, setHasOlderMessages] = useState(false)
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false)
-  const [prompt, setPrompt] = useState('')
+  const [prompt, setPrompt] = useState(initialPrompt ?? '')
+  const [savedOpen, setSavedOpen] = useState(false)
+  const [showScrollBottom, setShowScrollBottom] = useState(false)
+  const { effectiveQuality } = useMotion()
+  const isStatic = effectiveQuality === 'static'
+  const savedPresence = usePresenceState(savedOpen, 200)
+  const scrollBottomPresence = usePresenceState(showScrollBottom && messages.length > 0, 180)
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [readingFiles, setReadingFiles] = useState(false)
   const [fileProgress, setFileProgress] = useState('')
@@ -99,6 +135,7 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
   const [mediaHasMore, setMediaHasMore] = useState(false)
   const [mediaNextOffset, setMediaNextOffset] = useState(0)
   const [mediaQuery, setMediaQuery] = useState('')
+  const [mediaKind, setMediaKind] = useState<'image' | 'video'>('image')
   const [loadingMoreMedia, setLoadingMoreMedia] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pendingScrollHeight = useRef<number | null>(null)
@@ -109,7 +146,7 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
   const videoModel = models.find((model) => supportsChatImages(model.provider.key))
   const selectedModel = models.find((model) => model.id === modelId)
   const [effortByModel, setEffortByModel] = useState<Record<string, { effort: EffortLevel; speed: SpeedPreference }>>({})
-  const [searchMode, setSearchMode] = useState<'auto' | 'live' | 'off'>('auto')
+  const [searchMode, setSearchMode] = useState<'auto' | 'live' | 'off'>('live')
   const modelCaps = getModelControlCapabilities(selectedModel?.provider.key, selectedModel?.providerModelId)
 
   useEffect(() => {
@@ -181,6 +218,15 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         filesAbortRef.current = null
       }
     }
+  }
+
+  function buildChatUrl(nextConversationId: string, nextProjectId: string | null) {
+    const params = new URLSearchParams()
+    if (nextConversationId) params.set('id', nextConversationId)
+    if (agentId) params.set('agentId', agentId)
+    if (nextProjectId) params.set('projectId', nextProjectId)
+    const query = params.toString()
+    return `/workspace/chat${query ? `?${query}` : ''}`
   }
 
   const isCurrentChat = useCallback((generation: number) => generation === chatGeneration.current, [])
@@ -320,6 +366,11 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
     const assistantMessageId = `assistant-${requestId}`
     setPrompt('')
     setAttachments([])
+    setMediaOffset(0)
+    setMediaNextOffset(0)
+    setMediaHasMore(false)
+    setMediaQuery('')
+    setMediaKind('image')
     setNotice('')
     setBusy(true)
     const chosenModel = models.find((model) => model.id === chosenModelId)
@@ -333,23 +384,25 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
 
     const isImageGenIntent = /^(generate|create|draw)\s+(an?\s+)?(image|picture|photo)\b|^generate image:|^\/image\b/i.test(text) && !sentAttachments.length
 
-    // Detect Google Image Search intent (explicit "google images" or "google image search")
-    const googleImageSearchIntent = /\b(?:google\s+images?|google\s+image\s+search)\b/i.test(text) && !sentAttachments.length
+    const mediaSearchPrompt = /\b(?:images?|photos?|pictures?|pics?|videos?|clips?)\b/i.test(text)
+    const mediaSearchVerb = /\b(?:search|find|show|get|browse|look\s+up|pull\s+up)\b/i.test(text)
+    const imageSearchIntent = mediaSearchPrompt && /\b(?:images?|photos?|pictures?|pics?)\b/i.test(text)
+      && (mediaSearchVerb || /\b(?:images?|photos?|pictures?|pics?)\s+(?:of|for)\b/i.test(text))
+
+    // Use Google Image Search in Chat for both explicit "google images" and general image/photo search requests.
+    const googleImageSearchIntent = (/\b(?:google\s+images?|google\s+image\s+search)\b/i.test(text) || imageSearchIntent) && !sentAttachments.length
     const googleImageSearchQuery = googleImageSearchIntent
-      ? text.replace(/^(?:please\s+)?(?:can you\s+)?(?:search|find|show|get|browse|look\s+up)\s+(?:me\s+)?(?:google\s+)?(?:images?|image\s+search)\s*(?:of|for)?\s*:?\s*/i, '')
+      ? text.replace(/^(?:please\s+)?(?:can you\s+)?(?:search|find|show|get|browse|look\s+up|pull\s+up)\s+(?:me\s+)?(?:google\s+)?(?:images?|photos?|pictures?|pics?|image\s+search)\s*(?:of|for)?\s*:?\s*/i, '')
+          .replace(/^(?:please\s+)?(?:can you\s+)?(?:show|find|search|browse|get|pull\s+up)\s+(?:me\s+)?/i, '')
           .replace(/\b(?:publicly available|non-explicit|actual photos|original source links|directly inside this chat|image results)\b/gi, ' ')
           .replace(/\bbikni\b/gi, 'bikini')
           .replace(/\s+/g, ' ')
           .trim()
       : ''
 
-    const mediaSearchPrompt = /\b(?:images?|photos?|pictures?|videos?|clips?)\b/i.test(text)
-    const mediaSearchVerb = /\b(?:search|find|show|get|browse|look\s+up|pull\s+up)\b/i.test(text)
-    const imageSearchIntent = mediaSearchPrompt && /\b(?:images?|photos?|pictures?)\b/i.test(text)
-      && (mediaSearchVerb || /\b(?:images?|photos?|pictures?)\s+(?:of|for)\b/i.test(text))
     const videoSearchIntent = mediaSearchPrompt && /\b(?:videos?|clips?)\b/i.test(text)
       && (mediaSearchVerb || /\b(?:videos?|clips?)\s+(?:of|for)\b/i.test(text))
-    const mediaSearchKind = imageSearchIntent ? 'image' : videoSearchIntent ? 'video' : null
+    const mediaSearchKind: 'image' | 'video' | null = !googleImageSearchIntent && videoSearchIntent ? 'video' : null
     const isMediaSearchIntent = Boolean(mediaSearchKind) && !sentAttachments.length
 
     if (isImageGenIntent) {
@@ -428,7 +481,7 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         // Store the Google image search in the message metadata
         const searchQuery = googleImageSearchQuery
         if (isCurrentChat(generation)) {
-          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, googleImageSearch: { query: searchQuery } } : m)))
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: '', isComplete: true, googleImageSearch: { query: searchQuery } } : m)))
           setNotice('')
         }
         // Execute search - but we render the panel below in the message content
@@ -451,7 +504,7 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
     if (isMediaSearchIntent && mediaSearchKind) {
       accepted = true
       try {
-        setNotice(mediaSearchKind === 'image' ? 'Searching source-attributed images…' : 'Searching source-attributed videos…')
+        setNotice('Searching source-attributed videos…')
         const { query, needsName } = getMediaSearchQuery(text)
         if (needsName) {
           if (isCurrentChat(generation)) {
@@ -475,32 +528,35 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
           return
         }
         // Capture pagination state
-        const items = Array.isArray(data.media) ? (data.media as Array<{ title: string; url: string; source: string; sourceLabel?: string; posterUrl?: string; creator?: string; license?: string; licenseUrl?: string; attribution?: string }>) : []
+        const items = Array.isArray(data.media) ? (data.media as Array<{ title: string; url: string; fullUrl?: string; source: string; sourceLabel?: string; posterUrl?: string; creator?: string; license?: string; licenseUrl?: string; attribution?: string }>) : []
         setMediaOffset(data.offset ?? 0)
         setMediaNextOffset(data.nextOffset ?? 0)
         setMediaHasMore(data.hasMore ?? false)
         setMediaQuery(query)
+        setMediaKind(mediaSearchKind)
         // Build media display - ONLY images, no text/metadata
         const replyMd = items.length
           ? items.map((it) => {
               const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo`
-              return `![${safeTitle}](${it.url})`
+              const preview = it.url.replace(/[<>\s]/g, encodeURIComponent)
+              const original = it.fullUrl?.replace(/[<>"\s]/g, encodeURIComponent)
+              return `![${safeTitle}](<${preview}>${original ? ` "${original}"` : ''})`
             }).join('\n\n')
-          : `No ${mediaSearchKind === 'image' ? 'pictures' : 'video previews'} found.`
+          : 'No video previews found.'
         // No external links - images render inline only
         if (isCurrentChat(generation)) {
           setMessages((current) => current.map((m) => (m.id === assistantMessageId ? {
             ...m,
             content: replyMd,
             isComplete: true,
-            loadMore: data.hasMore ? { query, offset: data.nextOffset ?? 0, hasMore: true, loading: false } : undefined
+            loadMore: data.hasMore ? { query, offset: data.nextOffset ?? 0, hasMore: true, loading: false, kind: mediaSearchKind } : undefined
           } : m)))
           setNotice('')
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : `${mediaSearchKind === 'image' ? 'Image' : 'Video'} search failed.`
+        const msg = err instanceof Error ? err.message : 'Video search failed.'
         if (isCurrentChat(generation)) {
-          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: `${mediaSearchKind === 'image' ? 'Image' : 'Video'} search failed: ${msg}`, isComplete: true } : m)))
+          setMessages((current) => current.map((m) => (m.id === assistantMessageId ? { ...m, content: `Video search failed: ${msg}`, isComplete: true } : m)))
           setNotice('')
         }
       } finally {
@@ -517,7 +573,7 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         method: 'POST',
         signal: abort.signal,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ agentId, requestId, modelId: chosenModelId, conversationId: conversationId || undefined, message: text, attachments: sentAttachments, maxOutputTokens: Math.min(automaticReplyBudget(text, sentAttachments), chosen?.maxOutputTokens ?? Infinity, Math.max(1, Math.floor((chosen?.contextWindow ?? 32768) / 2))), effortLevel, speedPreference, searchMode, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, allowProviderDataUse: trainingConsent }),
+        body: JSON.stringify({ agentId, projectId: activeProjectId ?? undefined, requestId, modelId: chosenModelId, conversationId: conversationId || undefined, message: text, attachments: sentAttachments, maxOutputTokens: Math.min(automaticReplyBudget(text, sentAttachments), chosen?.maxOutputTokens ?? Infinity, Math.max(1, Math.floor((chosen?.contextWindow ?? 32768) / 2))), effortLevel, speedPreference, searchMode, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, allowProviderDataUse: trainingConsent }),
       })
       if (!response.ok) {
         const result = await response.json().catch(() => ({}))
@@ -526,7 +582,7 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
           accepted = true
           if (isCurrentChat(generation)) {
             setConversationId(result.conversationId)
-            window.history.replaceState({}, '', `/workspace/chat?id=${encodeURIComponent(result.conversationId)}`)
+            window.history.replaceState({}, '', buildChatUrl(result.conversationId, activeProjectId))
           }
         }
         if (result.paused && isCurrentChat(generation)) {
@@ -556,7 +612,7 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
               if (!isCurrentChat(generation)) continue
               setConversationId(item.conversationId)
               if (typeof item.userMessageId === 'string') setMessages((current) => current.map((message) => message.id === userMessageId ? { ...message, storedId: item.userMessageId } : message))
-              window.history.replaceState({}, '', `/workspace/chat?id=${encodeURIComponent(item.conversationId)}`)
+              window.history.replaceState({}, '', buildChatUrl(item.conversationId, activeProjectId))
               if (Number.isInteger(item.contextMessagesDropped) && item.contextMessagesDropped > 0) {
                 setNotice(`${item.contextMessagesDropped} older message${item.contextMessagesDropped === 1 ? ' was' : 's were'} omitted to fit this model's context window.`)
               }
@@ -609,34 +665,37 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
         ? { ...m, loadMore: { ...m.loadMore, loading: true } }
         : m
     ))
-    setNotice('Loading more images…')
+    setNotice(mediaKind === 'video' ? 'Loading more videos…' : 'Loading more images…')
     const loadGeneration = chatGeneration.current
     try {
       const res = await fetch(
-        `/api/research/media?q=${encodeURIComponent(mediaQuery)}&kind=image&limit=16&offset=${mediaNextOffset}`,
+        `/api/research/media?q=${encodeURIComponent(mediaQuery)}&kind=${mediaKind}&limit=16&offset=${mediaNextOffset}`,
         { signal: abortRef.current?.signal }
       )
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Failed to load more')
       const items = Array.isArray(data.media)
-        ? (data.media as Array<{ title: string; url: string; source: string; sourceLabel?: string; creator?: string; license?: string; licenseUrl?: string; attribution?: string }>)
+        ? (data.media as Array<{ title: string; url: string; fullUrl?: string; source: string; sourceLabel?: string; creator?: string; license?: string; licenseUrl?: string; attribution?: string }>)
         : []
-      if (items.length && isCurrentChat(loadGeneration)) {
+      if (isCurrentChat(loadGeneration)) {
         // Update the existing message with new images and updated loadMore state
         const newImages = items.map((it) => {
           const safeTitle = it.title.replace(/[\[\]\\`*_{}\n\r]/g, ' ').trim().slice(0, 120) || `Photo`
-          return `![${safeTitle}](${it.url})`
+          const preview = it.url.replace(/[<>\s]/g, encodeURIComponent)
+          const original = it.fullUrl?.replace(/[<>"\s]/g, encodeURIComponent)
+          return `![${safeTitle}](<${preview}>${original ? ` "${original}"` : ''})`
         }).join('\n\n')
         setMessages((current) => current.map((m) => {
           if (!m.loadMore) return m
           return {
             ...m,
-            content: m.content + '\n\n' + newImages,
+            content: newImages ? m.content + '\n\n' + newImages : m.content,
             loadMore: {
               query: m.loadMore.query,
               offset: data.nextOffset ?? 0,
               hasMore: data.hasMore ?? false,
-              loading: false
+              loading: false,
+              kind: m.loadMore.kind ?? mediaKind,
             }
           }
         }))
@@ -695,87 +754,206 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
     pendingScrollHeight.current = null
     setPrompt('')
     setAttachments([])
+    setMediaOffset(0)
+    setMediaNextOffset(0)
+    setMediaHasMore(false)
+    setMediaQuery('')
+    setMediaKind('image')
     setNotice('')
-    window.history.replaceState({}, '', '/workspace/chat')
+    window.history.replaceState({}, '', buildChatUrl('', activeProjectIdRef.current))
   }
 
   return (
-    <div className="chat-workspace omni-shell flex h-dvh flex-col">
-      <ChatHeader onNewChat={startNew} title={conversationId ? 'Conversation' : 'New chat'} />
+    <div className="chat-workspace flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col bg-[var(--ds-bg)] text-[var(--ds-text)] md:h-dvh">
+      <ChatHeader
+        onNewChat={startNew}
+        title={conversationId ? 'Conversation' : 'New chat'}
+        savedOpen={savedOpen}
+        onToggleSaved={() => setSavedOpen((v) => !v)}
+        projectSwitcher={
+          <div className="flex items-center gap-2">
+            <ProjectSwitcher
+              currentProjectId={activeProjectId}
+              onSelectProject={(nextId) => {
+                activeProjectIdRef.current = nextId
+                setActiveProjectId(nextId)
+                window.history.replaceState({}, '', buildChatUrl(conversationId, nextId))
+              }}
+              onNewChat={startNew}
+            />
+            <Link
+              href="/workspace/projects"
+              className="text-[11px] font-medium text-[var(--ds-text-3)] transition-colors hover:text-[var(--ds-text)]"
+            >
+              Manage
+            </Link>
+          </div>
+        }
+      />
 
-      <ConversationLibrary activeId={conversationId} busy={busy || recommending} onDelete={(id) => { if (id === conversationId) startNew() }} />
+      <div className="flex items-center justify-between border-b border-[var(--ds-line)] bg-[var(--ds-bg)] px-3 py-1.5 md:hidden">
+        <ProjectSwitcher
+          currentProjectId={activeProjectId}
+          onSelectProject={(nextId) => {
+            activeProjectIdRef.current = nextId
+            setActiveProjectId(nextId)
+            window.history.replaceState({}, '', buildChatUrl(conversationId, nextId))
+          }}
+          onNewChat={startNew}
+        />
+        <Link
+          href="/workspace/projects"
+          className="text-[11px] font-medium text-[var(--ds-text-2)] transition-colors hover:text-[var(--ds-text)]"
+        >
+          Manage
+        </Link>
+      </div>
+
+      {savedPresence.rendered && (
+        <div
+          data-motion-id="MOTION-000221"
+          className={
+            isStatic
+              ? ''
+              : `overflow-hidden transition-[opacity,transform,max-height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  savedPresence.phase === 'entered'
+                    ? 'max-h-[420px] translate-y-0 opacity-100'
+                    : 'max-h-0 -translate-y-1.5 opacity-0'
+                }`
+          }
+        >
+          <ConversationLibrary
+            open={true}
+            activeId={conversationId}
+            busy={busy || recommending}
+            onDelete={(id) => {
+              if (id === conversationId) startNew()
+            }}
+          />
+        </div>
+      )}
 
       {autoMode && recommendation && (
-        <section className="border-b border-[var(--omni-border)] bg-[var(--omni-accent-soft)] px-4 py-4 sm:px-7">
-          <div className="mx-auto max-w-3xl">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--omni-accent)]">
-              Auto Route · {routingProfile.toLowerCase()}
-            </p>
-            <h2 className="mt-1 text-sm font-semibold text-[var(--omni-text)]">{recommendation.provider} · {recommendation.model}</h2>
-            <p className="mt-1 text-xs leading-5 text-[var(--omni-text-muted)]">{recommendation.reason}</p>
-            <p className="mt-1 font-mono text-[11px] text-[var(--omni-text-subtle)]">
+        <section className="px-4 pt-3 sm:px-7">
+          <div className="mx-auto max-w-3xl rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] px-4 py-3.5">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex rounded border border-[var(--ds-ai)]/30 bg-[var(--ds-ai-soft)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ds-ai)]">
+                Auto Route · {routingProfile.toLowerCase()}
+              </span>
+              <h2 className="text-sm font-semibold text-[var(--ds-text)]">{recommendation.provider} · {recommendation.model}</h2>
+            </div>
+            <p className="mt-1.5 text-xs leading-5 text-[var(--ds-text-2)]">{recommendation.reason}</p>
+            <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--ds-text-3)]">
               Est. cost: {recommendation.estimatedCost === null ? 'unknown' : `${recommendation.estimatedCost} ${recommendation.currency}`} · Latency: {recommendation.averageLatencyMs === null ? 'n/a' : `${Math.round(recommendation.averageLatencyMs)} ms`}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" disabled={busy || recommending} onClick={() => void send(undefined, recommendation.modelId)} className="omni-btn-primary h-8 px-3.5 text-xs">Use this model and send</button>
-              {alternatives.map((item) => <button key={item.modelId} type="button" onClick={() => { setRecommendation(item); setNotice('') }} className="omni-btn-secondary h-8 px-3 text-xs">Choose {item.model}</button>)}
+              <button
+                type="button"
+                disabled={busy || recommending}
+                onClick={() => void send(undefined, recommendation.modelId)}
+                className="inline-flex h-8 cursor-pointer items-center rounded-md bg-[var(--ds-accent)] px-3 text-xs font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:opacity-50"
+              >
+                Use this model and send
+              </button>
+              {alternatives.map((item) => (
+                <button
+                  key={item.modelId}
+                  type="button"
+                  onClick={() => { setRecommendation(item); setNotice('') }}
+                  className="ds-btn-secondary h-8 cursor-pointer px-3 text-xs"
+                >
+                  Choose {item.model}
+                </button>
+              ))}
             </div>
           </div>
         </section>
       )}
 
-      <main ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-7">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <main
+        ref={scrollRef}
+        onScroll={() => {
+          const el = scrollRef.current
+          if (!el) return
+          setShowScrollBottom(el.scrollHeight - el.scrollTop - el.clientHeight > 140)
+        }}
+        className="flex-1 overflow-y-auto px-4 py-6 sm:px-7"
+      >
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           {loading && (
             <div className="flex items-center justify-center py-12">
-              <p className="inline-flex items-center gap-2 text-sm text-[var(--omni-text-muted)]">
-                <span className="omni-pulse-dot h-2 w-2 rounded-full bg-[var(--omni-accent)]" />
+              <p className="inline-flex items-center gap-2 text-sm text-[var(--ds-text-2)]">
+                <span className="omni-pulse-dot h-2 w-2 rounded-full bg-[var(--ds-ai)]" />
                 Loading workspace…
               </p>
             </div>
           )}
           {hasOlderMessages && (
-            <button type="button" className="omni-btn-secondary self-center h-8 px-3.5 text-xs" onClick={loadEarlierMessages} disabled={loadingOlderMessages}>
+            <button type="button" className="ds-btn-secondary h-8 self-center px-3.5 text-xs" onClick={loadEarlierMessages} disabled={loadingOlderMessages}>
               {loadingOlderMessages ? 'Loading earlier messages…' : 'Load earlier messages'}
             </button>
           )}
           {!loading && canChat && models.length === 0 && (
-            <section className="omni-card p-6">
-              <h2 className="text-base font-semibold text-[var(--omni-text)]">No operational models are available</h2>
-              <p className="mt-2 text-sm leading-6 text-[var(--omni-text-muted)]">A model appears here only after an administrator runs a real provider generation test and enables it for your plan.</p>
-              <Link href="/admin" className="omni-btn-secondary mt-5 h-9 px-4 text-xs">Open provider setup</Link>
+            <section className="rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] p-5">
+              <h2 className="text-base font-semibold text-[var(--ds-text)]">No operational models are available</h2>
+              <p className="mt-1.5 text-sm leading-6 text-[var(--ds-text-2)]">A model appears here only after an administrator runs a real provider generation test and enables it for your plan.</p>
+              <Link href="/admin" className="ds-btn-secondary mt-4 inline-flex h-8 items-center px-3 text-xs font-medium">Open provider setup</Link>
             </section>
           )}
-          {!loading && !canChat && <Link href="/billing" className="omni-btn-primary self-start">View plans</Link>}
+          {!loading && !canChat && <Link href="/billing" className="ds-btn-primary inline-flex h-9 items-center self-start px-4 text-xs font-medium">View plans</Link>}
           {!loading && messages.length === 0 && models.length > 0 && (
-            <div className="omni-animate-in py-10 sm:py-16">
-              <div className="mx-auto max-w-lg text-center">
-                <OmniLogoMark size="lg" />
-                <h2 className="mt-6 text-2xl font-semibold tracking-[-0.03em] text-[var(--omni-text)] sm:text-3xl">
+            <div className="relative overflow-hidden rounded-2xl py-10 sm:py-16">
+              <div
+                data-motion-id="MOTION-000218"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl opacity-30 dark:opacity-25"
+              >
+                <Suspense fallback={null}>
+                  <InteractiveParticleCloud
+                    particleCount={72}
+                    intensity={0.55}
+                    className="h-full w-full border-0 bg-transparent"
+                  />
+                </Suspense>
+              </div>
+              <div className="relative z-10 mx-auto max-w-lg text-center">
+                <div className="mx-auto inline-flex">
+                  <OmniLogoMark size="md" />
+                </div>
+                <h2 className="mt-4 text-xl font-semibold tracking-[-0.02em] text-[var(--ds-text)] sm:text-2xl">
                   What would you like to work on?
                 </h2>
-                <p className="mt-2.5 text-sm leading-6 text-[var(--omni-text-muted)]">
-                  Switch between flagship models or enable Auto Route. Your threads stay private and organized.
+                <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ds-text-2)]">
+                  Switch models or enable Auto Route below. Conversations stay private and organized.
                 </p>
               </div>
 
-              <div className="mt-8 grid gap-2 sm:grid-cols-2">
+              <div
+                data-motion-id="MOTION-000219"
+                className="relative z-10 mt-7 grid gap-2 sm:grid-cols-2"
+              >
                 {[
                   { title: 'Architect a feature', hint: 'Design an API schema and database migration plan for…' },
                   { title: 'Debug & refactor code', hint: 'Review this TypeScript function for edge cases and performance:' },
                   { title: 'Synthesize research', hint: 'Compare the trade-offs, latency, and cost of…' },
                   { title: 'Draft clear copy', hint: 'Write concise release notes and user-facing docs for…' },
-                ].map((item) => (
+                ].map((item, idx) => (
                   <button
                     key={item.title}
                     type="button"
                     onClick={() => setPrompt(item.hint)}
-                    className="omni-card omni-card-interactive group p-3.5 text-left"
+                    style={!isStatic ? { animationDelay: `${idx * 45}ms` } : undefined}
+                    className={`group cursor-pointer rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)]/95 px-3.5 py-3 text-left hover:border-[var(--ds-line-strong)] hover:bg-[var(--ds-hover)] ${
+                      !isStatic
+                        ? 'omni-card-stagger transition-[transform,border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.99]'
+                        : 'transition-colors duration-150'
+                    }`}
                   >
-                    <p className="text-xs font-semibold text-[var(--omni-text)] transition-colors group-hover:text-[var(--omni-accent)]">
+                    <p className="text-[13px] font-medium text-[var(--ds-text)]">
                       {item.title}
                     </p>
-                    <p className="mt-1 line-clamp-1 text-xs text-[var(--omni-text-subtle)]">
+                    <p className="mt-0.5 line-clamp-1 text-xs text-[var(--ds-text-3)]">
                       {item.hint}
                     </p>
                   </button>
@@ -801,14 +979,42 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
             )
           })}
           {notice && (
-            <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-5 text-amber-900 dark:text-amber-200">
+            <p role="status" className="rounded-lg border border-[var(--ds-warning)]/30 bg-[var(--ds-warning-soft)] p-3 text-xs leading-5 text-[var(--ds-warning)]">
               {notice}
             </p>
           )}
         </div>
       </main>
 
-      <footer className="bg-gradient-to-t from-[var(--omni-canvas)] via-[var(--omni-canvas)] to-transparent px-3 pb-4 pt-2 sm:px-7">
+      {scrollBottomPresence.rendered && (
+        <button
+          type="button"
+          data-motion-id="MOTION-000220"
+          onClick={() => {
+            scrollRef.current?.scrollTo({
+              top: scrollRef.current.scrollHeight,
+              behavior: isStatic ? 'auto' : 'smooth',
+            })
+            setShowScrollBottom(false)
+          }}
+          aria-label="Scroll to bottom"
+          className={`absolute bottom-3 left-1/2 z-20 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--ds-line-strong)] bg-[var(--ds-panel)]/95 px-3 py-1.5 text-xs font-medium text-[var(--ds-text)] shadow-md backdrop-blur-sm hover:bg-[var(--ds-hover)] ${
+            isStatic
+              ? ''
+              : `transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  scrollBottomPresence.phase === 'entered'
+                    ? 'translate-y-0 scale-100 opacity-100'
+                    : 'translate-y-2 scale-95 opacity-0'
+                }`
+          }`}
+        >
+          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Latest</span>
+        </button>
+      )}
+      </div>
+
+      <footer className="relative z-20 bg-[var(--ds-bg)] px-3 pb-4 pt-2 sm:px-7">
         <ChatComposer
           modelControls={canChat ? (
             <div className="flex items-center gap-1.5">
@@ -817,14 +1023,15 @@ export default function ChatWorkspace({ canChat, agentId }: { canChat: boolean; 
                 disabled={busy || recommending}
                 onClick={() => setSearchMode((m) => (m === 'auto' ? 'live' : m === 'live' ? 'off' : 'auto'))}
                 title="Cycle web search mode: Auto (when needed), Live (always search), or Off"
-                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-medium transition-colors duration-150 disabled:opacity-50 ${
                   searchMode === 'live'
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500'
+                    ? 'border-[var(--ds-success)]/35 bg-[var(--ds-success-soft)] text-[var(--ds-success)]'
                     : searchMode === 'off'
-                      ? 'border-[var(--omni-border)] bg-[var(--omni-surface-2)] text-[var(--omni-text-subtle)]'
-                      : 'border-[var(--omni-border)] bg-[var(--omni-surface-2)] text-[var(--omni-text-muted)] hover:text-[var(--omni-text)]'
+                      ? 'border-[var(--ds-line)] bg-[var(--ds-panel-2)] text-[var(--ds-text-3)]'
+                      : 'border-[var(--ds-line)] bg-[var(--ds-panel-2)] text-[var(--ds-text-2)] hover:border-[var(--ds-line-strong)] hover:text-[var(--ds-text)]'
                 }`}
               >
+                {searchMode === 'live' && <span className="h-1.5 w-1.5 rounded-full bg-[var(--ds-success)]" aria-hidden="true" />}
                 <span>Web: {searchMode === 'auto' ? 'Auto' : searchMode === 'live' ? 'Live' : 'Off'}</span>
               </button>
               <ModelEffortSelector
