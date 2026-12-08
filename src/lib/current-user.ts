@@ -1,8 +1,9 @@
 import 'server-only'
+import { cache } from 'react'
 import { auth } from '@/lib/auth'
 import { getPrisma } from '@/lib/prisma'
 
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async function getCurrentUser() {
   const session = await auth()
   const userId = session?.user?.id
   if (!userId || !process.env.DATABASE_URL) return null
@@ -36,4 +37,4 @@ export async function getCurrentUser() {
 
   if (!user?.isActive || !user.emailVerified) return null
   return user
-}
+})

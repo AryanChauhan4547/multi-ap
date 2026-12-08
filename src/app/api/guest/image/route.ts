@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const identity = getClientAddress(request.headers)
   const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET
   if (!identity || !secret || secret.length < 32) return json('Guest access is unavailable.', 503)
-  const token = (await cookies()).get(process.env.NODE_ENV === 'production' ? '__Host-omniai-guest' : 'omniai-guest')?.value
+  const token = (await cookies()).get(process.env.NODE_ENV === 'production' && !process.env.NEXTAUTH_URL?.startsWith('http://') ? '__Host-omniai-guest' : 'omniai-guest')?.value
   if (!token) return json('Start a guest session before generating images.', 401)
 
   const db = getPrisma()
@@ -27,7 +27,10 @@ export async function POST(request: Request) {
   if (!session) return json('Guest session expired or unavailable.', 401)
 
   try {
-    if (!(await consumeRateLimit('guest-image', identity, 5, 3600))) return json('Guest image rate limit reached.', 429)
+    const rl = (await consumeRateLimit('guest-image', identity, 5, 3600)) as { status: string } | boolean
+    if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+      return json((typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 'Guest image rate limit reached.' : 'Guest image generation is unavailable.', (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 429 : 503)
+    }
     const body = await readBoundedJsonRequest(request, 16_000)
     if (!body.ok) return json('Invalid image generation request.', body.reason === 'too_large' ? 413 : 400)
 

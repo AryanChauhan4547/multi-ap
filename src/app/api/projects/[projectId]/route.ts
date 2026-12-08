@@ -50,7 +50,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ proje
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
   const updateResult = await consumeRateLimit('project-update', user.id, 120, 3600)
-  if (!updateResult) return NextResponse.json({ error: 'Too many project changes. Try again later.' }, { status: 429 })
+  const updateStatus = typeof updateResult === 'boolean' ? (updateResult ? 'ok' : 'limited') : updateResult.status
+  if (updateStatus === 'limited') return NextResponse.json({ error: 'Too many project changes. Try again later.' }, { status: 429 })
+  if (updateStatus === 'unavailable') return NextResponse.json({ error: 'Rate limiting unavailable.' }, { status: 503 })
   const { projectId } = await context.params
   if (projectId.length > 64) return NextResponse.json({ error: 'Invalid project identifier.' }, { status: 400 })
   const body = await readBoundedJsonRequest(request, 4096)
@@ -74,7 +76,9 @@ export async function DELETE(request: Request, context: { params: Promise<{ proj
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
   const deleteResult = await consumeRateLimit('project-delete', user.id, 60, 3600)
-  if (!deleteResult) return NextResponse.json({ error: 'Too many project changes. Try again later.' }, { status: 429 })
+  const deleteStatus = typeof deleteResult === 'boolean' ? (deleteResult ? 'ok' : 'limited') : deleteResult.status
+  if (deleteStatus === 'limited') return NextResponse.json({ error: 'Too many project changes. Try again later.' }, { status: 429 })
+  if (deleteStatus === 'unavailable') return NextResponse.json({ error: 'Rate limiting unavailable.' }, { status: 503 })
   const { projectId } = await context.params
   if (projectId.length > 64) return NextResponse.json({ error: 'Invalid project identifier.' }, { status: 400 })
   try {

@@ -16,7 +16,10 @@ export async function POST(request: Request) {
   if (!hasPlatformAccess(user)) return Response.json({ error: 'Chat access is required.' }, { status: 402 })
   if (!isOwnerAccount(user) && !hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'chat')) return Response.json({ error: 'Your plan does not include chat attachments.' }, { status: 403 })
   if (!isTrustedSameOrigin(request)) return Response.json({ error: 'Request origin rejected.' }, { status: 403 })
-  if (!(await consumeRateLimit('document-read', user.id, 60, 3600))) return Response.json({ error: 'Document reading limit reached. Try again later.' }, { status: 429 })
+  const rl = await consumeRateLimit('document-read', user.id, 60, 3600)
+  const rlStatus = typeof rl === 'boolean' ? (rl ? 'ok' : 'limited') : rl.status
+  if (rlStatus === 'limited') return Response.json({ error: 'Document reading limit reached. Try again later.' }, { status: 429 })
+  if (rlStatus === 'unavailable') return Response.json({ error: 'Rate limiting unavailable.' }, { status: 503 })
   let fileName
   try { fileName = attachmentNameSchema.parse(decodeURIComponent(request.headers.get('x-file-name') ?? '')) } catch { return Response.json({ error: 'Invalid file name.' }, { status: 400 }) }
   const extension = fileName.split('.').pop()?.toLowerCase() ?? ''

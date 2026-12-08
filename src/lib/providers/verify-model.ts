@@ -11,30 +11,21 @@ import { getProviderErrorCode } from '@/lib/providers/errors'
 import { getTextProvider, isTextProviderConfigured } from '@/lib/providers'
 import { getProviderApiKey } from '@/lib/providers/credentials'
 import type { ProviderUsage, TextProviderKey } from '@/lib/providers/types'
+import { isRateLimitAllowed } from '@/lib/admin-auth'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { randomUUID } from 'node:crypto'
 import { Prisma } from '@/generated/prisma/client'
 import { canActivateVerifiedModel, providerStatusAfterFailedVerification, verificationConfigurationChanged } from '@/lib/providers/verification-state'
-import { listProviderModels, type ListedModel } from '@/lib/providers/list-models'
 import { estimateProviderTokenCost } from '@/lib/provider-cost'
 
 const providerNames: Record<TextProviderKey, string> = {
-  freellmapi: 'FreeLLMAPI · Free routes',
   openai: 'OpenAI',
   anthropic: 'Anthropic',
   gemini: 'Google Gemini',
-  xai: 'xAI',
   deepseek: 'DeepSeek',
-  alibaba: 'Alibaba Cloud Model Studio',
-  openrouter: 'OpenRouter',
-  mistral: 'Mistral AI',
-  cohere: 'Cohere',
-  perplexity: 'Perplexity',
-  moonshot: 'Moonshot AI (Kimi)',
-  groq: 'Groq',
-  bedrock: 'Amazon Bedrock',
   ollama: 'Ollama (local)',
+  groq: 'Groq',
 }
 const schema = z.object({
   modelId: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9._:/-]+$/),
@@ -50,8 +41,12 @@ export async function verifyProviderModel(request: Request, providerKey: TextPro
   if (!(await isTextProviderConfigured(providerKey as string))) {
     return NextResponse.json({ error: `${providerKey.toUpperCase()} credentials are not configured on this server.` }, { status: 503 })
   }
-  if (!(await consumeRateLimit(`admin-provider-verify-${providerKey}`, user.id, 20, 3600))) {
+  const rate = isRateLimitAllowed(await consumeRateLimit(`admin-provider-verify-${providerKey}`, user.id, 20, 3600))
+  if (rate === 'limited') {
     return NextResponse.json({ error: 'Provider verification limit reached.' }, { status: 429 })
+  }
+  if (rate === 'unavailable') {
+    return NextResponse.json({ error: 'Rate limiting is temporarily unavailable.' }, { status: 503 })
   }
 
   const body = await readBoundedJsonRequest(request, MAX_REQUEST_BYTES)
@@ -59,16 +54,6 @@ export async function verifyProviderModel(request: Request, providerKey: TextPro
   const parsed = schema.safeParse(body.value)
   if (!parsed.success) return NextResponse.json({ error: 'Provide a valid provider model identifier.' }, { status: 400 })
   if (!isAllowedChatModel(providerKey, parsed.data.modelId)) return NextResponse.json({ error: 'This project supports only the selected flagship models and the approved FreeLLMAPI model.' }, { status: 400 })
-
-  let discoveredModel: ListedModel | undefined
-  if (providerKey === 'freellmapi' || providerKey === 'openrouter' || providerKey === 'alibaba' || providerKey === 'mistral' || providerKey === 'cohere' || providerKey === 'groq' || providerKey === 'bedrock') {
-    try {
-      const catalogue = await listProviderModels(providerKey, request.signal, await getProviderApiKey(providerKey))
-      discoveredModel = catalogue.models.find((candidate) => candidate.id === parsed.data.modelId)
-    } catch {
-      // A successful real generation still controls operational status if the catalogue is temporarily unavailable.
-    }
-  }
 
   const db = getPrisma()
   const provider = await db.provider.upsert({
@@ -82,10 +67,10 @@ export async function verifyProviderModel(request: Request, providerKey: TextPro
     create: {
       providerId: provider.id,
       providerModelId: parsed.data.modelId,
-      displayName: discoveredModel?.displayName ?? parsed.data.displayName ?? parsed.data.modelId,
+      displayName: parsed.data.displayName ?? parsed.data.modelId,
       status: 'CONFIGURED_UNVERIFIED',
     },
-    update: { displayName: discoveredModel?.displayName ?? parsed.data.displayName ?? parsed.data.modelId },
+    update: { displayName: parsed.data.displayName ?? parsed.data.modelId },
     select: { id: true, status: true, inputPricePerMTok: true, outputPricePerMTok: true },
   })
 
@@ -95,7 +80,7 @@ export async function verifyProviderModel(request: Request, providerKey: TextPro
   let credentialUsed: string | null = null
   try {
     credentialUsed = await getProviderApiKey(providerKey)
-    if (providerKey !== 'bedrock' && !credentialUsed) throw new Error('PROVIDER_NOT_CONFIGURED')
+    if (!credentialUsed) throw new Error('PROVIDER_NOT_CONFIGURED')
     const adapter = await getTextProvider(providerKey, credentialUsed ?? undefined)
     const upstream = await adapter.streamText(
       parsed.data.modelId,
@@ -111,7 +96,6 @@ export async function verifyProviderModel(request: Request, providerKey: TextPro
     }, parsed.data.modelId)
     if (failure) throw new Error(failure)
     if (!result.text.trim()) throw new Error(`${providerKey.toUpperCase()}_EMPTY_GENERATION`)
-
   } catch (error) {
     const code = error instanceof Error && /^[A-Z0-9_]+$/.test(error.message)
       ? error.message
@@ -141,7 +125,7 @@ export async function verifyProviderModel(request: Request, providerKey: TextPro
 
       await tx.usageRecord.create({ data: verificationUsageRecord({
         requestId, userId: user.id, modelId: model.id, providerKey, providerModelId: parsed.data.modelId,
-        usage: result?.usage, inputPricePerMTok: discoveredModel?.inputPricePerMTok ?? model.inputPricePerMTok, outputPricePerMTok: discoveredModel?.outputPricePerMTok ?? model.outputPricePerMTok,
+        usage: result?.usage, inputPricePerMTok: model.inputPricePerMTok, outputPricePerMTok: model.outputPricePerMTok,
         currency: provider.costCurrency, owner: isOwnerAccount(user), latencyMs: Date.now() - startedAt, success: false,
       }) })
       await tx.auditLog.create({
@@ -180,22 +164,16 @@ export async function verifyProviderModel(request: Request, providerKey: TextPro
             status: 'OPERATIONAL',
             lastVerifiedAt: verifiedAt,
             capabilities: {
-              ...(discoveredModel?.capabilities ?? {}),
               streaming: true,
-              toolCalling: discoveredModel?.capabilities?.toolCalling === true,
+              toolCalling: false,
             },
-            ...(discoveredModel?.description !== undefined ? { description: discoveredModel.description } : {}),
-            ...(discoveredModel?.contextWindow !== undefined ? { contextWindow: discoveredModel.contextWindow } : {}),
-            ...(discoveredModel?.maxOutputTokens !== undefined ? { maxOutputTokens: discoveredModel.maxOutputTokens } : {}),
-            ...(discoveredModel?.inputPricePerMTok !== undefined ? { inputPricePerMTok: discoveredModel.inputPricePerMTok } : {}),
-            ...(discoveredModel?.outputPricePerMTok !== undefined ? { outputPricePerMTok: discoveredModel.outputPricePerMTok } : {}),
           },
         })
       }
 
       await tx.usageRecord.create({ data: verificationUsageRecord({
         requestId, userId: user.id, modelId: model.id, providerKey, providerModelId: parsed.data.modelId,
-        usage: result.usage, inputPricePerMTok: discoveredModel?.inputPricePerMTok ?? model.inputPricePerMTok, outputPricePerMTok: discoveredModel?.outputPricePerMTok ?? model.outputPricePerMTok,
+        usage: result.usage, inputPricePerMTok: model.inputPricePerMTok, outputPricePerMTok: model.outputPricePerMTok,
         currency: provider.costCurrency, owner: isOwnerAccount(user), latencyMs: Date.now() - startedAt, success: true,
       }) })
       await tx.auditLog.create({
@@ -217,11 +195,11 @@ export async function verifyProviderModel(request: Request, providerKey: TextPro
       return NextResponse.json({
         status: verificationState.modelStatus,
         providerStatus: verificationState.providerStatus,
-        error: 'Generation succeeded, but provider configuration changed or was disabled during verification. Run the test again after resolving the change.',
+        error: `Generation verification succeeded, but provider configuration changed or was disabled. Run verification again after resolving the change.`,
       }, { status: 409 })
     }
   } catch {
-    return NextResponse.json({ error: 'Provider generation succeeded, but its verification record could not be saved.' }, { status: 503 })
+    return NextResponse.json({ error: `Generation verification succeeded, but its record could not be saved.` }, { status: 503 })
   }
   return NextResponse.json({
     status: 'OPERATIONAL',

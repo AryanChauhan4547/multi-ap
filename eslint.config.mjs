@@ -6,6 +6,8 @@ export default defineConfig([
   globalIgnores([
     '.local/**',
     '.next/**',
+    '.agents/**',
+    '.delta/**',
     'out/**',
     'build/**',
     'coverage/**',

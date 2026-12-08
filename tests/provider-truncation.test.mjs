@@ -52,29 +52,15 @@ test('malformed provider data cannot be skipped before a successful terminal fra
 
 test('SSE comments and DONE markers remain valid non-JSON protocol frames', async () => {
   const response = new Response(': heartbeat\n\ndata: {"choices":[{"delta":{"content":"answer"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
-  assert.equal((await consumeProviderEventStream('openrouter', response, () => {})).text, 'answer')
+  assert.equal((await consumeProviderEventStream('ollama', response, () => {})).text, 'answer')
 })
 
-for (const reason of ['MAX_TOKENS', 'ERROR', 'TIMEOUT', 'COMPLETE']) {
-  test(`Cohere ${reason} retains partial text and usage with correct success status`, async () => {
-    const events = []
-    const pending = consumeProviderEventStream('cohere', stream([
-      { type: 'content-delta', delta: { message: { content: { text: 'answer' } } } },
-      { type: 'message-end', delta: { finish_reason: reason, usage: { tokens: { input_tokens: 9, output_tokens: 3 } } } },
-    ]), (event) => events.push(event))
-    if (reason === 'COMPLETE') assert.equal((await pending).text, 'answer')
-    else await assert.rejects(pending, /COHERE_RESPONSE_/)
-    assert.equal(events[0].text, 'answer')
-    assert.deepEqual(events.find((event) => event.type === 'completed').usage, { inputTokens: 9, outputTokens: 3 })
-  })
-}
-
-for (const provider of ['openrouter', 'mistral', 'moonshot', 'groq', 'bedrock']) {
+for (const provider of ['ollama']) {
   test(`${provider} token-limit termination retains partial text and usage without succeeding`, async () => {
     const events = []
     await assert.rejects(consumeProviderEventStream(provider, stream([
       { choices: [{ delta: { content: 'partial' } }] },
-      { choices: [{ delta: {}, finish_reason: provider === 'bedrock' ? 'max_tokens' : 'length' }], usage: { prompt_tokens: 10, completion_tokens: 4 } },
+      { choices: [{ delta: {}, finish_reason: 'length' }], usage: { prompt_tokens: 10, completion_tokens: 4 } },
     ]), (event) => events.push(event)), /RESPONSE_INCOMPLETE_MAX_TOKENS/)
     assert.equal(events[0].text, 'partial')
     assert.deepEqual(events.find((event) => event.type === 'completed').usage, { inputTokens: 10, outputTokens: 4 })

@@ -14,8 +14,9 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
   ({ className, ...props }, ref) => (
     <label
       ref={ref}
+      data-motion-id="MOTION-000356"
       className={cn(
-        'text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+        'text-sm font-medium leading-none text-[var(--omni-text)] transition-colors duration-150 peer-focus-visible:text-[var(--omni-accent)] peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
         className
       )}
       {...props}
@@ -23,3 +24,5 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
   )
 )
 Label.displayName = 'Label'
+
+export type { LabelProps }

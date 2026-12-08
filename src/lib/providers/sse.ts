@@ -19,11 +19,9 @@ export async function consumeProviderEventStream(
   if (providerKey === 'openai') return consumeOpenAIEventStream(response, onEvent)
   if (providerKey === 'anthropic') return consumeAnthropicEventStream(response, onEvent)
   if (providerKey === 'gemini') return consumeGeminiEventStream(response, onEvent)
-  if (providerKey === 'xai' || providerKey === 'deepseek' || providerKey === 'alibaba') return consumeOpenAIEventStream(response, onEvent, providerKey)
-  if (providerKey === 'meshapi') return consumeMeshAPIEventStream(response, onEvent)
-  if (providerKey === 'freellmapi' || providerKey === 'openrouter' || providerKey === 'mistral' || providerKey === 'moonshot' || providerKey === 'groq' || providerKey === 'bedrock' || providerKey === 'ollama') return consumeChatCompletionEventStream(providerKey, response, onEvent, expectedModelId)
-  if (providerKey === 'cohere') return consumeCohereEventStream(response, onEvent)
-  if (providerKey === 'perplexity') return consumePerplexityAgentEventStream(response, onEvent)
+  if (providerKey === 'deepseek') return consumeOpenAIEventStream(response, onEvent, providerKey)
+  if (providerKey === 'groq') return consumeOpenAIEventStream(response, onEvent, providerKey)
+  if (providerKey === 'ollama') return consumeChatCompletionEventStream(providerKey, response, onEvent, expectedModelId)
   throw new Error('PROVIDER_NOT_IMPLEMENTED')
 }
 
@@ -135,11 +133,70 @@ async function consumeCohereEventStream(
   return { text: output, usage }
 }
 
+export function createThinkTagFilter() {
+  let inThink = false
+  let pending = ''
+  const OPEN_TAG = '<think>'
+  const CLOSE_TAG = '</think>'
+
+  return {
+    push(chunk: string): string {
+      if (!chunk) return ''
+      let buf = pending + chunk
+      pending = ''
+      let out = ''
+
+      while (buf.length > 0) {
+        if (inThink) {
+          const closeIdx = buf.indexOf(CLOSE_TAG)
+          if (closeIdx !== -1) {
+            inThink = false
+            buf = buf.slice(closeIdx + CLOSE_TAG.length).replace(/^\s+/, '')
+            continue
+          }
+          // Keep trailing suffix that might be a partial </think> tag across chunks
+          const keep = Math.min(buf.length, CLOSE_TAG.length - 1)
+          const tail = buf.slice(-keep)
+          if (tail.includes('<')) pending = tail.slice(tail.lastIndexOf('<'))
+          break
+        } else {
+          const openIdx = buf.indexOf(OPEN_TAG)
+          if (openIdx !== -1) {
+            out += buf.slice(0, openIdx)
+            inThink = true
+            buf = buf.slice(openIdx + OPEN_TAG.length)
+            continue
+          }
+          // Check if the end of buf could be a partial <think> tag
+          const lastLt = buf.lastIndexOf('<')
+          if (lastLt !== -1 && OPEN_TAG.startsWith(buf.slice(lastLt))) {
+            out += buf.slice(0, lastLt)
+            pending = buf.slice(lastLt)
+            break
+          }
+          out += buf
+          break
+        }
+      }
+      return out
+    },
+    flush(): string {
+      if (inThink) {
+        pending = ''
+        return ''
+      }
+      const rem = pending
+      pending = ''
+      return rem
+    },
+  }
+}
+
 export async function consumeChatCompletionEventStream(
-  providerKey: 'freellmapi' | 'openrouter' | 'mistral' | 'moonshot' | 'groq' | 'bedrock' | 'ollama',
+  providerKey: 'ollama',
   response: Response,
   onEvent: (event: ProviderStreamEvent) => void,
-  expectedModelId = 'qwen3.5-397b',
+  expectedModelId = 'qwen3.5:4b',
 ): Promise<{ text: string; usage?: ProviderUsage }> {
   if (!response.body) throw new Error(`${providerKey.toUpperCase()}_STREAM_EMPTY`)
   let output = ''
@@ -147,29 +204,27 @@ export async function consumeChatCompletionEventStream(
   let usage: ProviderUsage | undefined
   let completed = false
   let failureCode = ''
+  const thinkFilter = createThinkTagFilter()
 
   await readSseFrames(response, (_eventName, payload) => {
     if (!isRecord(payload)) return
-    const allowedNames = ['qwen3.5-397b', 'Qwen3.5-397B-A17B']
-    if (providerKey === 'freellmapi' && typeof payload.model === 'string' && !allowedNames.includes(payload.model)) throw new Error('FREELLMAPI_UNEXPECTED_MODEL')
     if (isRecord(payload.error)) {
       failureCode = providerErrorCode(providerKey, payload.error)
       return
     }
-    if (isRecord(payload.usage) && !(providerKey === 'freellmapi' && payload.usage.estimated === true)) usage = usageFromOpenRouter(payload.usage)
+    if (isRecord(payload.usage)) usage = usageFromOpenRouter(payload.usage)
     if (Array.isArray(payload.choices)) {
       for (const choice of payload.choices) {
         if (!isRecord(choice)) continue
         const delta = isRecord(choice.delta) ? choice.delta : null
-        // Handle both content and reasoning (for models like Gemma that output reasoning first)
-        const contentText = typeof delta?.content === 'string' ? delta.content : ''
-        const reasoningText = typeof delta?.reasoning === 'string' ? delta.reasoning : ''
-        const textToEmit = contentText || reasoningText
-        if (textToEmit) {
-          const next = appendProviderOutput(output, outputBytes, textToEmit)
+        // Never merge delta.reasoning into visible message content; strip any inline <think> blocks.
+        const rawContent = typeof delta?.content === 'string' ? delta.content : ''
+        const visibleText = thinkFilter.push(rawContent)
+        if (visibleText) {
+          const next = appendProviderOutput(output, outputBytes, visibleText)
           output = next.text
           outputBytes = next.bytes
-          onEvent({ type: 'delta', text: textToEmit })
+          onEvent({ type: 'delta', text: visibleText })
         }
         if (typeof choice.finish_reason === 'string' && choice.finish_reason.length > 0) {
           completed = true
@@ -178,6 +233,14 @@ export async function consumeChatCompletionEventStream(
       }
     }
   })
+
+  const trailing = thinkFilter.flush()
+  if (trailing) {
+    const next = appendProviderOutput(output, outputBytes, trailing)
+    output = next.text
+    outputBytes = next.bytes
+    onEvent({ type: 'delta', text: trailing })
+  }
 
   onEvent({ type: 'completed', usage })
   if (failureCode) {
@@ -191,7 +254,7 @@ export async function consumeChatCompletionEventStream(
 export async function consumeOpenAIEventStream(
   response: Response,
   onEvent: (event: ProviderStreamEvent) => void,
-  providerKey: 'openai' | 'xai' | 'deepseek' | 'alibaba' = 'openai',
+  providerKey: 'openai' | 'deepseek' | 'groq' = 'openai',
 ): Promise<{ text: string; usage?: ProviderUsage }> {
   if (!response.body) throw new Error('OPENAI_STREAM_EMPTY')
   let output = ''
@@ -460,67 +523,7 @@ function safeCount(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
 }
 
-async function consumeMeshAPIEventStream(
-  response: Response,
-  onEvent: (event: ProviderStreamEvent) => void,
-): Promise<{ text: string; usage?: ProviderUsage }> {
-  if (!response.body) throw new Error('MESHAPI_STREAM_EMPTY')
-  let output = ''
-  let outputBytes = 0
-  let usage: ProviderUsage | undefined
-  let completed = false
-  let failureCode = ''
-
-  await readSseFrames(response, (_eventName, payload) => {
-    if (!isRecord(payload)) return
-    // Handle error events
-    if (isRecord(payload.error)) {
-      failureCode = providerErrorCode('meshapi', payload.error)
-      onEvent({ type: 'error', code: failureCode })
-      return
-    }
-    // Handle standard chat completion chunks
-    if (Array.isArray(payload.choices)) {
-      for (const choice of payload.choices) {
-        if (!isRecord(choice)) continue
-        const delta = isRecord(choice.delta) ? choice.delta : null
-        if (typeof delta?.content === 'string') {
-          const next = appendProviderOutput(output, outputBytes, delta.content)
-          output = next.text
-          outputBytes = next.bytes
-          onEvent({ type: 'delta', text: delta.content })
-        }
-        if (typeof choice.finish_reason === 'string' && choice.finish_reason.length > 0) {
-          completed = true
-          if (choice.finish_reason === 'length' || choice.finish_reason === 'max_tokens') {
-            failureCode = 'MESHAPI_RESPONSE_INCOMPLETE_MAX_TOKENS'
-          }
-        }
-      }
-    }
-    // Handle usage info
-    if (isRecord(payload.usage)) {
-      usage = makeUsage(
-        safeCount(payload.usage.prompt_tokens),
-        safeCount(payload.usage.completion_tokens),
-        isRecord(payload.usage.prompt_tokens_details) ? safeCount(payload.usage.prompt_tokens_details.cached_tokens) : undefined,
-        isRecord(payload.usage.completion_tokens_details) ? safeCount(payload.usage.completion_tokens_details.reasoning_tokens) : undefined,
-      )
-      const cost = normalizeProviderUsdCost(payload.cost)
-      if (usage && cost !== null) usage.providerCostUsd = cost
-    }
-  })
-
-  if (completed) onEvent({ type: 'completed', usage })
-  if (failureCode) {
-    onEvent({ type: 'error', code: failureCode })
-    throw new Error(failureCode)
-  }
-  if (!completed) throw new Error('MESHAPI_STREAM_INCOMPLETE')
-  return { text: output, usage }
-}
-
-function providerErrorCode(provider: TextProviderKey, error: Record<string, unknown>): string {
+function providerErrorCode(provider: string, error: Record<string, unknown>): string {
   const raw = typeof error.code === 'string' ? error.code : typeof error.type === 'string' ? error.type : 'UPSTREAM_ERROR'
   return `${provider.toUpperCase()}_${raw.toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 64)}`
 }

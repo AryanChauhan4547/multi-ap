@@ -20,14 +20,13 @@ export async function GET(request: Request, context: { params: Promise<{ provide
   if (!isOwnerAccount(user)) return Response.json({ error: 'Owner access required.' }, { status: 403 })
   if (!isTrustedSameOriginRead(request)) return Response.json({ error: 'Request origin rejected.' }, { status: 403 })
   const providerKey = provider as typeof TEXT_PROVIDER_KEYS[number]
-  if (providerKey === 'perplexity') {
-    return Response.json({ error: 'Perplexity does not currently publish a model discovery endpoint for this API. Enter an API-supported model ID manually, then run a real generation test.' }, { status: 501 })
-  }
   if (!(await isTextProviderConfigured(providerKey))) {
     return Response.json({ error: `${provider.toUpperCase()} credentials are not configured on this server.` }, { status: 503 })
   }
-  if (!(await consumeRateLimit(`admin-provider-model-list-${providerKey}`, user.id, 20, 3600))) {
-    return Response.json({ error: 'Provider model discovery limit reached.' }, { status: 429 })
+  const rl = (await consumeRateLimit(`admin-provider-model-list-${providerKey}`, user.id, 20, 3600)) as { status: string } | boolean
+  if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+    const limited = (typeof rl === 'boolean' ? !rl : rl.status === 'limited')
+    return Response.json({ error: limited ? 'Provider model discovery limit reached.' : 'Rate limiting unavailable.' }, { status: limited ? 429 : 503 })
   }
   try {
     return Response.json(await listProviderModels(providerKey, request.signal, await getProviderApiKey(providerKey)), {

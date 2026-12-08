@@ -22,8 +22,12 @@ export async function POST(request: Request) {
   }
   if (!user.email) return NextResponse.json({ error: 'A verified account email is required.' }, { status: 400 })
   const address = getClientAddress(request.headers)
-  if (address && !(await consumeRateLimit('account-deletion-ip', address, 3, 3600))) return NextResponse.json({ error: 'Too many deletion requests. Try again later.' }, { status: 429 })
-  if (!(await consumeRateLimit('account-deletion-user', user.id, 3, 3600))) return NextResponse.json({ error: 'Too many deletion requests. Try again later.' }, { status: 429 })
+  if (address) {
+    const rl = (await consumeRateLimit('account-deletion-ip', address, 3, 3600)) as { status: string } | boolean
+    if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) return NextResponse.json({ error: (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 'Too many deletion requests. Try again later.' : 'Account deletion is temporarily unavailable.' }, { status: (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 429 : 503 })
+  }
+  const userRl = (await consumeRateLimit('account-deletion-user', user.id, 3, 3600)) as { status: string } | boolean
+  if ((typeof userRl === 'boolean' ? !userRl : userRl.status !== 'ok')) return NextResponse.json({ error: (typeof userRl === 'boolean' ? !userRl : userRl.status === 'limited') ? 'Too many deletion requests. Try again later.' : 'Account deletion is temporarily unavailable.' }, { status: (typeof userRl === 'boolean' ? !userRl : userRl.status === 'limited') ? 429 : 503 })
 
   const token = randomBytes(32).toString('base64url')
   const tokenHash = hashOneTimeToken(token)

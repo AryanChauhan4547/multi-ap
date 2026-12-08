@@ -145,17 +145,28 @@ export async function reserveChatRequest(db: PrismaClient, input: ReserveInput) 
         throw new EntitlementError('Your current plan does not include this model or chat access.')
       }
 
-      const allowance = freshSubscription.plan.monthlyTokenAllowance
-      if (allowance !== null) {
+      const baseAllowance = freshSubscription.plan.monthlyTokenAllowance
+      if (baseAllowance !== null) {
         const nowMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-        const usage = await tx.usageRecord.aggregate({
-          where: { userId: input.user.id, createdAt: { gte: nowMonth } },
-          _sum: { billableUnits: true },
-        })
-        const reservations = await tx.usageReservation.aggregate({
-          where: { userId: input.user.id, createdAt: { gte: nowMonth }, expiresAt: { gt: now } },
-          _sum: { reservedUnits: true },
-        })
+        const adjDelegate = (tx as unknown as { creditAdjustment?: { aggregate: Function } }).creditAdjustment
+        const [usage, reservations, creditAdj] = await Promise.all([
+          tx.usageRecord.aggregate({
+            where: { userId: input.user.id, createdAt: { gte: nowMonth } },
+            _sum: { billableUnits: true },
+          }),
+          tx.usageReservation.aggregate({
+            where: { userId: input.user.id, createdAt: { gte: nowMonth }, expiresAt: { gt: now } },
+            _sum: { reservedUnits: true },
+          }),
+          adjDelegate
+            ? adjDelegate.aggregate({
+                where: { userId: input.user.id, periodStart: nowMonth },
+                _sum: { deltaUnits: true },
+              })
+            : Promise.resolve({ _sum: { deltaUnits: null } }),
+        ])
+        const bonus = (creditAdj?._sum?.deltaUnits as bigint | null | undefined) ?? BigInt(0)
+        const allowance = baseAllowance + bonus > BigInt(0) ? baseAllowance + bonus : BigInt(0)
         const used = usage._sum.billableUnits ?? BigInt(0)
         const reserved = reservations._sum.reservedUnits ?? BigInt(0)
         if (used + reserved + reservedUnits > allowance) throw new QuotaExceededError('The monthly usage allowance would be exceeded.')

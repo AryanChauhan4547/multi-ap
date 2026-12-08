@@ -13,30 +13,42 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
 
 const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   ({ className, label, error, children, id, ...props }, ref) => {
-    const selectId = id || label?.toLowerCase().replace(/\s+/g, '-')
+    const generatedId = React.useId()
+    const selectId = id || label?.toLowerCase().replace(/\s+/g, '-') || generatedId
+    const errorId = error ? `${selectId}-error` : undefined
+
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={selectId} className="block text-sm font-medium text-text-primary mb-1.5">
+          <label
+            htmlFor={selectId}
+            className="mb-1.5 block text-sm font-medium text-text-primary"
+          >
             {label}
           </label>
         )}
         <select
           ref={ref}
           id={selectId}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={errorId}
           className={cn(
-            'w-full px-3 py-2 text-sm bg-background border border-border rounded-lg outline-none',
-            'placeholder:text-text-tertiary',
-            'focus:border-primary focus:ring-2 focus:ring-primary-light',
-            'disabled:opacity-50 disabled:cursor-not-allowed',
-            error && 'border-red-500 focus:border-red-500 focus:ring-red-200',
+            'omni-focus-sweep w-full rounded-lg border border-[var(--omni-border)] bg-[var(--omni-surface-2)] px-3 py-2 text-sm text-[var(--omni-text)] outline-none transition-all duration-150',
+            'hover:border-[var(--omni-border-strong)]',
+            'focus:bg-[var(--omni-surface)] focus:border-[var(--omni-accent)] focus:ring-2 focus:ring-primary-light',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+            error && 'border-omni-danger focus:border-omni-danger focus:ring-omni-danger/25',
             className
           )}
           {...props}
         >
           {children}
         </select>
-        {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        {error && (
+          <p id={errorId} className="mt-1 text-sm text-omni-danger">
+            {error}
+          </p>
+        )}
       </div>
     )
   }
@@ -56,4 +68,4 @@ const SelectItem = React.forwardRef<HTMLOptionElement, SelectItemProps>(
 )
 SelectItem.displayName = 'SelectItem'
 
-export { Select, SelectItem }
+export { Select, SelectItem, type SelectProps, type SelectItemProps }

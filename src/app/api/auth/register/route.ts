@@ -9,6 +9,7 @@ import { isEmailDeliveryConfigured, sendVerificationEmail } from '@/lib/email'
 import { hashOneTimeToken } from '@/lib/tokens'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { cleanupFailedRegistration } from '@/lib/registration-cleanup'
+import { getPlatformConfig } from '@/lib/platform-config'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,9 +31,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Registration is not configured on this server.' }, { status: 503 })
   }
 
+  const platformConfig = await getPlatformConfig()
+  if (platformConfig.maintenanceMode) {
+    return NextResponse.json(
+      {
+        error:
+          platformConfig.maintenanceMessage.trim() ||
+          'Platform maintenance is in progress. New registrations are temporarily paused.',
+      },
+      { status: 503 },
+    )
+  }
+  if (!platformConfig.allowNewRegistrations) {
+    return NextResponse.json(
+      { error: 'New account registrations are currently closed.' },
+      { status: 403 },
+    )
+  }
+
   const address = getClientAddress(request.headers)
-  if (address && !(await consumeRateLimit('register-ip', address, 5, 3600))) {
-    return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+  if (address) {
+    const rl = (await consumeRateLimit('register-ip', address, 5, 3600)) as { status: string } | boolean
+    if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+      return NextResponse.json({ error: (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 'Too many attempts. Try again later.' : 'Registration is temporarily unavailable.' }, { status: (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 429 : 503 })
+    }
   }
 
   const input = await readBoundedJsonRequest(request, MAX_BODY_BYTES)
@@ -41,8 +63,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: 'Enter a valid name, email, and password of at least 12 characters.' }, { status: 400 })
 
   const email = parsed.data.email.toLowerCase()
-  if (!(await consumeRateLimit('register-email', email, 3, 3600))) {
-    return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+  const emailRl = (await consumeRateLimit('register-email', email, 3, 3600)) as { status: string } | boolean
+  if ((typeof emailRl === 'boolean' ? !emailRl : emailRl.status !== 'ok')) {
+    return NextResponse.json({ error: (typeof emailRl === 'boolean' ? !emailRl : emailRl.status === 'limited') ? 'Too many attempts. Try again later.' : 'Registration is temporarily unavailable.' }, { status: (typeof emailRl === 'boolean' ? !emailRl : emailRl.status === 'limited') ? 429 : 503 })
   }
 
   // Match the expensive password-hashing work for existing and new addresses.

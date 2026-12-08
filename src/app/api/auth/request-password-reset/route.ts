@@ -23,8 +23,11 @@ export async function POST(request: Request) {
   }
 
   const address = getClientAddress(request.headers)
-  if (address && !(await consumeRateLimit('password-reset-ip', address, 5, 3600))) {
-    return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+  if (address) {
+    const rl = (await consumeRateLimit('password-reset-ip', address, 5, 3600)) as { status: string } | boolean
+    if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+      return NextResponse.json({ error: (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 'Too many attempts. Try again later.' : 'Password recovery is temporarily unavailable.' }, { status: (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 429 : 503 })
+    }
   }
 
   const payload = await readBoundedJsonRequest(request, 2048)
@@ -33,8 +36,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 })
 
   const email = parsed.data.email.toLowerCase()
-  if (!(await consumeRateLimit('password-reset-email', email, 4, 3600))) {
-    return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+  const emailRl = (await consumeRateLimit('password-reset-email', email, 4, 3600)) as { status: string } | boolean
+  if ((typeof emailRl === 'boolean' ? !emailRl : emailRl.status !== 'ok')) {
+    return NextResponse.json({ error: (typeof emailRl === 'boolean' ? !emailRl : emailRl.status === 'limited') ? 'Too many attempts. Try again later.' : 'Password recovery is temporarily unavailable.' }, { status: (typeof emailRl === 'boolean' ? !emailRl : emailRl.status === 'limited') ? 429 : 503 })
   }
 
   const db = getPrisma()

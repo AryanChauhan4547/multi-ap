@@ -15,8 +15,11 @@ export async function POST(request: Request) {
   const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET
   if (!identity || !secret || secret.length < 32) return json({ error: 'Guest access is unavailable.' }, 503)
   try {
-    if (!(await consumeRateLimit('guest-session-issuance', identity, 20, 3600))) return json({ error: 'Guest session request limit reached.' }, 429)
-    const secure = process.env.NODE_ENV === 'production'
+    const rl = (await consumeRateLimit('guest-session-issuance', identity, 20, 3600)) as { status: string } | boolean
+    if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+      return json({ error: (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 'Guest session request limit reached.' : 'Guest access is unavailable.' }, (typeof rl === 'boolean' ? !rl : rl.status === 'limited') ? 429 : 503)
+    }
+    const secure = process.env.NODE_ENV === 'production' && !process.env.NEXTAUTH_URL?.startsWith('http://')
     const name = secure ? '__Host-omniai-guest' : 'omniai-guest'
     const token = (await cookies()).get(name)?.value
     const db = getPrisma()

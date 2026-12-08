@@ -1,0 +1,3800 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-07T16:25:00.000Z",
+  "workspace": "OmniAI Studio",
+  "truthfulCounts": {
+    "longTermTarget": 100000,
+    "researched": 100,
+    "proposed": 1000,
+    "implemented": {
+      "masterRegistryEntries": 450,
+      "sPlusTier": 148,
+      "sTier": 302,
+      "aOrLowerTier": 0,
+      "motionLibraryComponentsTsx": 106,
+      "motionCoreLibModules": 17
+    },
+    "mounted": {
+      "productUiComponentsTotal": 107,
+      "productUiComponentsWithMotionRef": 103,
+      "productUiComponentsWithUsePresenceState": 17,
+      "uniqueCoveredRoutesInRegistry": 48
+    },
+    "verified": {
+      "masterRegistryVerifiedEntries": 450,
+      "byTier": {
+        "S+": 148,
+        "S": 302
+      }
+    }
+  },
+  "capacityRealityCheck": {
+    "totalAppRouteFiles": 56,
+    "totalPages": 52,
+    "totalLayouts": 4,
+    "eligibleProductUiComponents": 103,
+    "motionLibraryComponents": 106,
+    "protectedChecksumsTotal": 28,
+    "protectedRoutes": 3,
+    "protectedComponents": 4,
+    "canJustify100kDistinctImplementations": false,
+    "rationale": "OmniAI Studio consists of 52 page routes, 4 layouts, and 103 eligible product UI components. Claiming or generating 100,000 non-duplicate S/S+ animations on this real product surface area is mathematically and architecturally unjustifiable without artificial bloat or duplicated parameter stubs. Engineering effort must target genuine, browser-verified upgrades across real routes and components.",
+    "productUiComponents": 107,
+    "productUiComponentsWithMotion": 103
+  },
+  "summary": {
+    "routesByStatus": {
+      "admin-minimal-policy": 20,
+      "subtle-admin-covered": 2,
+      "missing-page-level-motion": 7,
+      "covered": 18,
+      "protected-excluded": 3,
+      "shell-choreography-only": 6
+    },
+    "productUiWithMotionRef": 35,
+    "productUiWithoutMotionRef": 68,
+    "productUiWithUsePresenceState": 9,
+    "overlayCandidatesWithoutPresenceStateCount": 7
+  },
+  "original10FailureRootCauses": [
+    {
+      "id": "macos-reduce-motion-trap",
+      "symptom": "All 10 original cinematic effects appeared completely frozen/static on macOS test hosts.",
+      "rootCause": "macOS Accessibility reduceMotion = 1 triggered prefers-reduced-motion: reduce, causing classifyDeviceCapabilities() to set recommendedQuality = static in auto mode without an explicit audit override.",
+      "mitigation": "Documented two-mode browser audit (no-preference vs reduce) and explicit preference = full override in resolveEffectiveQuality() while preserving safe OS accessibility defaults."
+    },
+    {
+      "id": "masked-text-reveal-delay-units",
+      "symptom": "Landing hero subtitle rendered invisible (opacity: 0) for 60 seconds after load.",
+      "rootCause": "MaskedTextReveal received delay={60} (intended as 60ms) into a GSAP tween expecting seconds, stalling the reveal for 60 full seconds.",
+      "mitigation": "Standardized GSAP delay units in seconds (0.06s) and added browser audit assertions verifying immediate hero subtitle opacity: 1 and non-zero height."
+    },
+    {
+      "id": "native-select-model-picker",
+      "symptom": "Chat model switching felt abrupt and unstyled with OS-native select popups and no transition continuity.",
+      "rootCause": "Native <select> cannot animate open/close presence, morph provider emblems, or coordinate spectral sweeps with ChatComposer.",
+      "mitigation": "Replaced with custom portal listbox in src/components/model-selector.tsx using usePresenceState, ModelSelectionMorph, elastic highlight pill, and real capability metadata."
+    },
+    {
+      "id": "universal-glass-shatter-overuse",
+      "symptom": "Repetitive, jarring shatter transitions fired across unrelated workspace switches.",
+      "rootCause": "GlassShatter was applied globally as a blanket route transition instead of a targeted cinematic effect.",
+      "mitigation": "Introduced WorkspaceChoreographyOrchestrator.tsx with 14 deterministic, non-blocking section transition identities (MOTION-0101..MOTION-0114) and restricted GlassShatter to targeted showcase jumps."
+    },
+    {
+      "id": "metaball-morphing-squashed-aspect",
+      "symptom": "MetaballMorphing WebGL2 blobs rendered stretched/squashed horizontally in wide containers.",
+      "rootCause": "Fragment shader UV coordinates were not aspect-normalized by u_resolution.x / u_resolution.y.",
+      "mitigation": "Enforced u_resolution aspect normalization in WebGL2 shaders via webgl2-utils.ts."
+    },
+    {
+      "id": "sunset-scroll-light-mode-contrast",
+      "symptom": "SunsetScroll atmospheric gradient reduced Inter typography contrast in light mode.",
+      "rootCause": "Dark-mode warm gradient stops were reused verbatim on light surfaces without theme-aware scrims.",
+      "mitigation": "Enforced theme-aware light/dark contrast tokens (>= 4.5:1 WCAG AA) verified in both themes during browser audits."
+    }
+  ],
+  "overlayCandidatesWithoutPresenceState": [
+    "src/components/ChatToolsMenu.tsx",
+    "src/components/admin/admin-users-client.tsx",
+    "src/components/media/SafeVideoSearchGallery.tsx",
+    "src/components/model-effort-selector.tsx",
+    "src/components/prompt-intelligence/InlineAutoEnhance.tsx",
+    "src/components/prompt-intelligence/PromptStudioWorkspace.tsx",
+    "src/components/ui/dialog.tsx"
+  ],
+  "routes": [
+    {
+      "file": "src/app/admin/analytics/page.tsx",
+      "route": "/admin/analytics",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/audit-logs/page.tsx",
+      "route": "/admin/audit-logs",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/audit/page.tsx",
+      "route": "/admin/audit",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/billing/page.tsx",
+      "route": "/admin/billing",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/feature-flags/page.tsx",
+      "route": "/admin/feature-flags",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/guests/page.tsx",
+      "route": "/admin/guests",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/health/page.tsx",
+      "route": "/admin/health",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/image-sources/page.tsx",
+      "route": "/admin/image-sources",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/layout.tsx",
+      "route": "/admin",
+      "kind": "layout",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CSS_EASE",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "SidebarAccordionMotion",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality",
+        "usePresenceState"
+      ],
+      "coverageStatus": "subtle-admin-covered"
+    },
+    {
+      "file": "src/app/admin/models/page.tsx",
+      "route": "/admin/models",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/notifications/page.tsx",
+      "route": "/admin/notifications",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/page.tsx",
+      "route": "/admin",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CSS_EASE",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "SuccessCheckmarkDraw",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality"
+      ],
+      "coverageStatus": "subtle-admin-covered"
+    },
+    {
+      "file": "src/app/admin/plans/page.tsx",
+      "route": "/admin/plans",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/providers/page.tsx",
+      "route": "/admin/providers",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/rbac/page.tsx",
+      "route": "/admin/rbac",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/security/page.tsx",
+      "route": "/admin/security",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/settings/page.tsx",
+      "route": "/admin/settings",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/subscriptions/page.tsx",
+      "route": "/admin/subscriptions",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/support/page.tsx",
+      "route": "/admin/support",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/usage/page.tsx",
+      "route": "/admin/usage",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/users/[userId]/page.tsx",
+      "route": "/admin/users/[userId]",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/admin/users/page.tsx",
+      "route": "/admin/users",
+      "kind": "page",
+      "group": "admin",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "admin-minimal-policy"
+    },
+    {
+      "file": "src/app/auth/forgot-password/page.tsx",
+      "route": "/auth/forgot-password",
+      "kind": "page",
+      "group": "auth",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "missing-page-level-motion"
+    },
+    {
+      "file": "src/app/auth/local-inbox/page.tsx",
+      "route": "/auth/local-inbox",
+      "kind": "page",
+      "group": "auth",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "missing-page-level-motion"
+    },
+    {
+      "file": "src/app/auth/register/page.tsx",
+      "route": "/auth/register",
+      "kind": "page",
+      "group": "auth",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "missing-page-level-motion"
+    },
+    {
+      "file": "src/app/auth/reset-password/page.tsx",
+      "route": "/auth/reset-password",
+      "kind": "page",
+      "group": "auth",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "missing-page-level-motion"
+    },
+    {
+      "file": "src/app/auth/signin/page.tsx",
+      "route": "/auth/signin",
+      "kind": "page",
+      "group": "auth",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "DURATION",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MaskedTextReveal",
+        "MotionPreference",
+        "MotionQuality",
+        "OSMO_EASE",
+        "TextOutlineDraw",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "useElementVisibility",
+        "useGsapContext"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/auth/verify-email/page.tsx",
+      "route": "/auth/verify-email",
+      "kind": "page",
+      "group": "auth",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "missing-page-level-motion"
+    },
+    {
+      "file": "src/app/billing/page.tsx",
+      "route": "/billing",
+      "kind": "page",
+      "group": "public-or-account",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "missing-page-level-motion"
+    },
+    {
+      "file": "src/app/guest/page.tsx",
+      "route": "/guest",
+      "kind": "page",
+      "group": "public-or-account",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "missing-page-level-motion"
+    },
+    {
+      "file": "src/app/layout.tsx",
+      "route": "/",
+      "kind": "layout",
+      "group": "public-landing",
+      "protected": true,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality"
+      ],
+      "coverageStatus": "protected-excluded"
+    },
+    {
+      "file": "src/app/page.tsx",
+      "route": "/",
+      "kind": "page",
+      "group": "public-landing",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CSS_EASE",
+        "Cube3DTransition",
+        "CursorMomentumTilt",
+        "DURATION",
+        "DeviceCapabilitySnapshot",
+        "DockMagnification",
+        "ExpandingNavigation",
+        "FlashlightMode",
+        "FollowText",
+        "FramePacingMetrics",
+        "LiquidGlass",
+        "LiquidMorphTransition",
+        "MagneticButton",
+        "MaskedTextReveal",
+        "MorphingMenuIcon",
+        "MotionPreference",
+        "MotionQuality",
+        "OSMO_EASE",
+        "RollingText",
+        "SPRING_PRESETS",
+        "SpringPhysicsCard",
+        "TextScramble",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "stepSpring",
+        "useElementVisibility",
+        "useGsapContext"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/agents/page.tsx",
+      "route": "/workspace/agents",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "AgentActivityPulse",
+        "BaseEffectProps",
+        "CSS_EASE",
+        "ContextualPopoverMorph",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "SuccessCheckmarkDraw",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/ai-studio/page.tsx",
+      "route": "/workspace/ai-studio",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "AgentActivityPulse",
+        "AnimatedNumber",
+        "ApprovalGateTransition",
+        "BaseEffectProps",
+        "CSS_EASE",
+        "CharacterStagger",
+        "DURATION",
+        "DeviceCapabilitySnapshot",
+        "DragAndDropInertia",
+        "ElasticTabIndicator",
+        "ExecutionTimelineAnimation",
+        "FollowText",
+        "FramePacingMetrics",
+        "HorizontalPanelWipe",
+        "LiquidMorphTransition",
+        "MessageLayoutTransition",
+        "MotionPreference",
+        "MotionQuality",
+        "NodeConnectionDrawing",
+        "OSMO_EASE",
+        "PanelResizeSpring",
+        "StreamingTextReveal",
+        "TaskCompletionMorph",
+        "WorkflowSignalPropagation",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "useElementVisibility",
+        "useGsapContext"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/chat/page.tsx",
+      "route": "/workspace/chat",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CSS_EASE",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MessageLayoutTransition",
+        "ModelSelectionMorph",
+        "MotionPreference",
+        "MotionQuality",
+        "StaggeredDropdown",
+        "StreamingTextReveal",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality",
+        "usePresenceState"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/data-lab/page.tsx",
+      "route": "/workspace/data-lab",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "AnimatedChartMorph",
+        "AnimatedNumber",
+        "AnimatedSegmentedControl",
+        "BaseEffectProps",
+        "CSS_EASE",
+        "DataFlowParticles",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality",
+        "useElementVisibility"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/history/page.tsx",
+      "route": "/workspace/history",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "AnimatedNumber",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/image/page.tsx",
+      "route": "/workspace/image",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CircularIrisTransition",
+        "CursorImageLens",
+        "DURATION",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "ImageLensZoom",
+        "MotionPreference",
+        "MotionQuality",
+        "OSMO_EASE",
+        "PixelDissolve",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "useGsapContext",
+        "usePresenceState"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/knowledge/page.tsx",
+      "route": "/workspace/knowledge",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CSS_EASE",
+        "DataFlowParticles",
+        "DeviceCapabilitySnapshot",
+        "ExpandableDetailMorph",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "SkeletonToContent",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality",
+        "useElementVisibility"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/layout.tsx",
+      "route": "/workspace",
+      "kind": "layout",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "BreadcrumbSlideTransition",
+        "CSS_EASE",
+        "CommandPaletteReveal",
+        "DeviceCapabilitySnapshot",
+        "FlashlightMode",
+        "FramePacingMetrics",
+        "LiquidGlass",
+        "MorphingMenuIcon",
+        "MotionPreference",
+        "MotionQuality",
+        "PresencePhase",
+        "SidebarAccordionMotion",
+        "WorkspaceChoreographyOrchestrator",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "isEffectAllowedOnRoute",
+        "resolveEffectiveQuality",
+        "usePresenceState"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/media/image-gen/page.tsx",
+      "route": "/workspace/media/image-gen",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CircularIrisTransition",
+        "CursorImageLens",
+        "DURATION",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "ImageLensZoom",
+        "MotionPreference",
+        "MotionQuality",
+        "OSMO_EASE",
+        "PixelDissolve",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "useGsapContext",
+        "usePresenceState"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/media/intelligence/page.tsx",
+      "route": "/workspace/media/intelligence",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "shell-choreography-only"
+    },
+    {
+      "file": "src/app/workspace/media/layout.tsx",
+      "route": "/workspace/media",
+      "kind": "layout",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "shell-choreography-only"
+    },
+    {
+      "file": "src/app/workspace/media/page.tsx",
+      "route": "/workspace/media",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CircularIrisTransition",
+        "CursorImageLens",
+        "DURATION",
+        "DeviceCapabilitySnapshot",
+        "Flip",
+        "FramePacingMetrics",
+        "ImageLensZoom",
+        "MotionPreference",
+        "MotionQuality",
+        "OSMO_EASE",
+        "PixelDissolve",
+        "SharedElementMorph",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "ensureGsapPlugins",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "useGsapContext"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/media/video-search/page.tsx",
+      "route": "/workspace/media/video-search",
+      "kind": "page",
+      "group": "protected-restricted-media",
+      "protected": true,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "protected-excluded"
+    },
+    {
+      "file": "src/app/workspace/model-lab/page.tsx",
+      "route": "/workspace/model-lab",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "shell-choreography-only"
+    },
+    {
+      "file": "src/app/workspace/page.tsx",
+      "route": "/workspace",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "AnimatedNumber",
+        "BaseEffectProps",
+        "CSS_EASE",
+        "CommandPaletteReveal",
+        "Cube3DTransition",
+        "DURATION",
+        "DeviceCapabilitySnapshot",
+        "DockMagnification",
+        "FlashlightMode",
+        "FollowText",
+        "FramePacingMetrics",
+        "LiquidGlass",
+        "MotionPreference",
+        "MotionQuality",
+        "OSMO_EASE",
+        "PresencePhase",
+        "SPRING_PRESETS",
+        "SpringPhysicsCard",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "stepSpring",
+        "useGsapContext",
+        "usePresenceState"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/premium/page.tsx",
+      "route": "/workspace/premium",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "AnimatedSegmentedControl",
+        "BaseEffectProps",
+        "CSS_EASE",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/projects/page.tsx",
+      "route": "/workspace/projects",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "DURATION",
+        "DepthTilesCarousel",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "InfiniteDraggableGallery",
+        "MotionPreference",
+        "MotionQuality",
+        "OSMO_EASE",
+        "PerspectiveZoomTransition",
+        "PhotoTrail",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "useElementVisibility",
+        "useGsapContext"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/prompt-studio/page.tsx",
+      "route": "/workspace/prompt-studio",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "shell-choreography-only"
+    },
+    {
+      "file": "src/app/workspace/research/page.tsx",
+      "route": "/workspace/research",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "BookFlip",
+        "CSS_EASE",
+        "DURATION",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "LiveProgressRing",
+        "MotionPreference",
+        "MotionQuality",
+        "OSMO_EASE",
+        "PaperFoldTransition",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "gsap",
+        "resolveEffectiveQuality",
+        "useGsapContext",
+        "usePresenceState"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/settings/page.tsx",
+      "route": "/workspace/settings",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "BaseEffectProps",
+        "CSS_EASE",
+        "ContextualPopoverMorph",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "MotionPreference",
+        "MotionQuality",
+        "SpatialNotificationItem",
+        "SpatialNotificationStack",
+        "SuccessCheckmarkDraw",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/store/page.tsx",
+      "route": "/workspace/store",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "shell-choreography-only"
+    },
+    {
+      "file": "src/app/workspace/usage/page.tsx",
+      "route": "/workspace/usage",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [
+        "AnimatedNumber",
+        "BaseEffectProps",
+        "CSS_EASE",
+        "DeviceCapabilitySnapshot",
+        "FramePacingMetrics",
+        "LiveProgressRing",
+        "MotionPreference",
+        "MotionQuality",
+        "computeFramePacingMetrics",
+        "detectBrowserCapabilities",
+        "evaluateAdaptiveStepDown",
+        "resolveEffectiveQuality"
+      ],
+      "coverageStatus": "covered"
+    },
+    {
+      "file": "src/app/workspace/video/search/page.tsx",
+      "route": "/workspace/video/search",
+      "kind": "page",
+      "group": "protected-restricted-media",
+      "protected": true,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": false,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "protected-excluded"
+    },
+    {
+      "file": "src/app/workspace/workflows/page.tsx",
+      "route": "/workspace/workflows",
+      "kind": "page",
+      "group": "workspace",
+      "protected": false,
+      "inheritsMotionProvider": true,
+      "inheritsWorkspaceChoreography": true,
+      "transitiveMotionSymbols": [],
+      "coverageStatus": "shell-choreography-only"
+    }
+  ],
+  "components": [
+    {
+      "file": "src/components/AgentPermissionsCard.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/AutomationHubCard.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/BackNavigation.tsx",
+      "category": "protected",
+      "protected": true,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ChatChartCard.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ChatToolsMenu.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "StaggeredDropdown"
+      ]
+    },
+    {
+      "file": "src/components/CommandCenterCard.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/GoogleImageSearchPanel.tsx",
+      "category": "protected",
+      "protected": true,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ImageStudio.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "PixelDissolve",
+        "CircularIrisTransition",
+        "ImageLensZoom",
+        "CursorImageLens",
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/KnowledgeRagPanel.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/MermaidCard.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/OmniCanvasWorkspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/PasskeySecurityCard.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/PasskeySignInButton.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ResearchEvidencePanel.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ResearchMediaExplorer.tsx",
+      "category": "protected",
+      "protected": true,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ResearchWorkspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/UniversalCommandPalette.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "LiquidGlass",
+        "FlashlightMode",
+        "CommandPaletteReveal",
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/UsageDashboard.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "LiveProgressRing",
+        "AnimatedNumber"
+      ]
+    },
+    {
+      "file": "src/components/VoiceInput.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/WorkflowPromptBuilder.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/account-deletion-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/account-settings-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin-guest-policy.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin-plan-manager.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin-user-detail.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/DomainAuditSection.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/ImageMonitoringClient.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-audit-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-billing-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-feature-flags-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-guests-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-notifications-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-overview-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "SuccessCheckmarkDraw"
+      ]
+    },
+    {
+      "file": "src/components/admin/admin-plans-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-rbac-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-settings-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-shell.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "SidebarAccordionMotion",
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/admin/admin-subscriptions-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-support-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-ui.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-usage-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-user-detail-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/admin/admin-users-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": true,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/agents-workspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "AgentActivityPulse",
+        "SuccessCheckmarkDraw",
+        "ContextualPopoverMorph"
+      ]
+    },
+    {
+      "file": "src/components/ai-studio/AIStudioWorkspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "FollowText",
+        "ElasticTabIndicator",
+        "HorizontalPanelWipe",
+        "LiquidMorphTransition",
+        "PanelResizeSpring",
+        "StreamingTextReveal",
+        "MessageLayoutTransition",
+        "CharacterStagger"
+      ]
+    },
+    {
+      "file": "src/components/ai-studio/PaperclipOrchestrationCenter.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "AgentActivityPulse",
+        "ExecutionTimelineAnimation",
+        "ElasticTabIndicator",
+        "AnimatedNumber"
+      ]
+    },
+    {
+      "file": "src/components/ai-studio/VisualWorkflowCanvas.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "NodeConnectionDrawing",
+        "WorkflowSignalPropagation",
+        "TaskCompletionMorph",
+        "ApprovalGateTransition",
+        "DragAndDropInertia"
+      ]
+    },
+    {
+      "file": "src/components/app-sidebar.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "SidebarAccordionMotion",
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/assistant-message.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "StreamingTextReveal",
+        "MessageLayoutTransition"
+      ]
+    },
+    {
+      "file": "src/components/chat-attachments.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/chat-composer.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/chat-generation-controls.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/chat-header.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/chat-markdown.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/chat-workspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/checkout-button.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/conversation-library.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/create-project-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/data-lab-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "AnimatedChartMorph",
+        "DataFlowParticles",
+        "AnimatedNumber",
+        "AnimatedSegmentedControl"
+      ]
+    },
+    {
+      "file": "src/components/guest-workspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/history-workspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "AnimatedNumber"
+      ]
+    },
+    {
+      "file": "src/components/knowledge-workspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "DataFlowParticles",
+        "SkeletonToContent",
+        "ExpandableDetailMorph"
+      ]
+    },
+    {
+      "file": "src/components/landing-page.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "FollowText",
+        "LiquidGlass",
+        "FlashlightMode",
+        "MorphingMenuIcon",
+        "ExpandingNavigation",
+        "DockMagnification",
+        "RollingText",
+        "MaskedTextReveal",
+        "TextScramble",
+        "MagneticButton",
+        "SpringPhysicsCard",
+        "CursorMomentumTilt",
+        "Cube3DTransition",
+        "LiquidMorphTransition"
+      ]
+    },
+    {
+      "file": "src/components/media-intelligence-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/media/ImageSearchGallery.tsx",
+      "category": "protected",
+      "protected": true,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/media/MediaStudioTabs.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/media/SafeVideoSearchGallery.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": true,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/memory-settings-card.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/model-effort-selector.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/model-pricing-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/model-selector.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "ModelSelectionMorph",
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/monthly-usage-card.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/MotionShowcase.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "EFFECT_LIST",
+        "EffectId",
+        "MotionPreference"
+      ]
+    },
+    {
+      "file": "src/components/motion/WorkspaceChoreographyOrchestrator.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "isEffectAllowedOnRoute"
+      ]
+    },
+    {
+      "file": "src/components/motion/WorkspaceTransitionShatter.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "isEffectAllowedOnRoute"
+      ]
+    },
+    {
+      "file": "src/components/motion/ai-workflow/AgentActivityPulse.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/ai-workflow/ApprovalGateTransition.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/ai-workflow/ExecutionTimelineAnimation.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/ai-workflow/LiveProgressRing.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/ai-workflow/MessageLayoutTransition.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/ai-workflow/ModelSelectionMorph.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/ai-workflow/NodeConnectionDrawing.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/ai-workflow/StreamingTextReveal.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/ai-workflow/TaskCompletionMorph.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/ai-workflow/WorkflowSignalPropagation.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/app-interactions/AnimatedChartMorph.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/app-interactions/AnimatedNumber.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/app-interactions/DataFlowParticles.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/app-interactions/DragAndDropInertia.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/app-interactions/ExpandableDetailMorph.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/app-interactions/InteractiveComparisonSlider.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/app-interactions/PanelResizeSpring.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/app-interactions/SkeletonToContent.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/app-interactions/SpatialNotificationStack.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/app-interactions/SuccessCheckmarkDraw.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/AnimatedSegmentedControl.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/BreadcrumbSlideTransition.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/CommandPaletteReveal.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "PresencePhase",
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/ContextualPopoverMorph.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/DockMagnification.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/controls/ElasticTabIndicator.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/ExpandingNavigation.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/MorphingMenuIcon.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/SidebarAccordionMotion.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/controls/StaggeredDropdown.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "usePresenceState",
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/cursor-physics/CursorImageLens.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/cursor-physics/CursorInertia.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "SPRING_PRESETS",
+        "stepSpring",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/cursor-physics/CursorMomentumTilt.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "SPRING_PRESETS",
+        "stepSpring",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/cursor-physics/ElasticCursor.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/cursor-physics/GooeyCursorTrail.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/cursor-physics/GravityField.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/cursor-physics/MagneticButton.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/cursor-physics/ParticleAttraction.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/cursor-physics/RepulsionField.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/cursor-physics/SpringPhysicsCard.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "SPRING_PRESETS",
+        "stepSpring",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/effects/BookFlip.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/FlashlightMode.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/FollowText.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/GlassShatter.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/LiquidGlass.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/PhotoTrail.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/PondRipple.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/PourScroll.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/SilkPage.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/effects/SunsetScroll.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/galleries/CoverFlow3D.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/galleries/DepthTilesCarousel.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/galleries/FilmstripMotion.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/galleries/ImageAccordion.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/galleries/ImageDisplacementReveal.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/galleries/ImageLensZoom.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/galleries/InfiniteDraggableGallery.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/galleries/LayeredImageSlider.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/galleries/MasonryLayoutMorph.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "ensureGsapPlugins",
+        "Flip",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/galleries/PolaroidScatter.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/CardStack3D.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/ElasticScrollGrid.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/HorizontalScrollGallery.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/MultiLayerParallax.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext"
+      ]
+    },
+    {
+      "file": "src/components/motion/scroll/RadialScrollCarousel.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/ScrollControlledVideo.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/ScrollDrivenCamera.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/ScrollSvgDraw.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/ScrollZoomTunnel.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/scroll/StickyChapterReveal.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/transitions/CircularIrisTransition.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/transitions/Cube3DTransition.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/transitions/CurtainReveal.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/transitions/HorizontalPanelWipe.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/transitions/LiquidMorphTransition.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/transitions/MaskedWindowReveal.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/transitions/PaperFoldTransition.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/transitions/PerspectiveZoomTransition.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/transitions/PixelDissolve.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/transitions/SharedElementMorph.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "ensureGsapPlugins",
+        "Flip",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/typography/CharacterStagger.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/typography/MaskedTextReveal.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/typography/PerspectiveTextRotation.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/typography/RadialTextMarquee.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/typography/RollingText.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "CSS_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/typography/TextOutlineDraw.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/typography/TextScramble.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/typography/VariableFontMorph.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/typography/WaveTypography.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/motion/typography/WordCascade.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "gsap",
+        "useGsapContext",
+        "DURATION",
+        "OSMO_EASE",
+        "BaseEffectProps"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/DynamicCausticLighting.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/FluidShaderDistortion.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/GpuSmokeSimulation.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/InteractiveParticleCloud.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/InteractiveVoxelField.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/MetaballMorphing.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/OpticalRefractionLens.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/OrbitSystem3D.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/ProceduralFabricWaves.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/motion/webgl/ProceduralInkDiffusion.tsx",
+      "category": "motion-library",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": true,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "useElementVisibility"
+      ]
+    },
+    {
+      "file": "src/components/omni-logo.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/paperclip-panel.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/premium-subscription-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "AnimatedSegmentedControl"
+      ]
+    },
+    {
+      "file": "src/components/project-switcher.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/projects-workspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "PerspectiveZoomTransition",
+        "DepthTilesCarousel"
+      ]
+    },
+    {
+      "file": "src/components/prompt-intelligence/InlineAutoEnhance.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": true,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/prompt-intelligence/PromptStudioWorkspace.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": true,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/provider-credential-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/provider-verification-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/recent-conversation-row.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/register-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/request-password-reset-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/research/ActiveResearchView.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "LiveProgressRing"
+      ]
+    },
+    {
+      "file": "src/components/research/CompletedReportView.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "BookFlip",
+        "PaperFoldTransition"
+      ]
+    },
+    {
+      "file": "src/components/research/ImproveQuestionPanel.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/research/InAppBrowserView.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/research/OnlineSearchResultsView.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": [
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/research/ResearchHomeView.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "PaperFoldTransition"
+      ]
+    },
+    {
+      "file": "src/components/research/ResearchPlanningView.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/research/ResearchPopovers.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": true,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "usePresenceState"
+      ]
+    },
+    {
+      "file": "src/components/reset-password-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/settings-connections-card.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/settings-shell.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "ContextualPopoverMorph",
+        "SpatialNotificationStack",
+        "SpatialNotificationItem",
+        "SuccessCheckmarkDraw"
+      ]
+    },
+    {
+      "file": "src/components/sign-in-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "MaskedTextReveal",
+        "TextOutlineDraw"
+      ]
+    },
+    {
+      "file": "src/components/stripe-cancellation-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/studio-navigation.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "WorkspaceChoreographyOrchestrator",
+        "MorphingMenuIcon",
+        "BreadcrumbSlideTransition"
+      ]
+    },
+    {
+      "file": "src/components/ui/button.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ui/dialog.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": true,
+      "hasOverlaySignals": true,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ui/input.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ui/label.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/ui/select.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/user-message.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/verify-email-form.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/workflows-client.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": false,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": []
+    },
+    {
+      "file": "src/components/workspace-shell.tsx",
+      "category": "product-ui",
+      "protected": false,
+      "hasDirectMotionRef": true,
+      "usesPresenceState": false,
+      "emitsDataEffect": false,
+      "emitsDataMotionId": false,
+      "hasOverlaySignals": false,
+      "motionSymbols": [
+        "FollowText",
+        "LiquidGlass",
+        "DockMagnification",
+        "AnimatedNumber",
+        "SpringPhysicsCard",
+        "Cube3DTransition"
+      ]
+    }
+  ],
+  "routeRegistryCounts": {
+    "/": 74,
+    "/admin": 11,
+    "/admin/analytics": 1,
+    "/admin/audit": 2,
+    "/admin/billing": 2,
+    "/admin/feature-flags": 2,
+    "/admin/guests": 3,
+    "/admin/health": 1,
+    "/admin/image-sources": 3,
+    "/admin/models": 1,
+    "/admin/notifications": 2,
+    "/admin/plans": 3,
+    "/admin/providers": 4,
+    "/admin/rbac": 2,
+    "/admin/settings": 2,
+    "/admin/subscriptions": 2,
+    "/admin/support": 1,
+    "/admin/usage": 1,
+    "/admin/users": 6,
+    "/auth/forgot-password": 2,
+    "/auth/local-inbox": 1,
+    "/auth/register": 3,
+    "/auth/reset-password": 2,
+    "/auth/signin": 2,
+    "/auth/verify-email": 2,
+    "/billing": 2,
+    "/guest": 3,
+    "/settings": 2,
+    "/settings/billing": 1,
+    "/settings/connections": 1,
+    "/settings/security": 2,
+    "/workspace": 25,
+    "/workspace/agents": 9,
+    "/workspace/ai-studio": 13,
+    "/workspace/chat": 43,
+    "/workspace/data-lab": 6,
+    "/workspace/history": 3,
+    "/workspace/image": 1,
+    "/workspace/knowledge": 7,
+    "/workspace/media": 14,
+    "/workspace/media/intelligence": 23,
+    "/workspace/premium": 3,
+    "/workspace/projects": 14,
+    "/workspace/research": 30,
+    "/workspace/settings": 5,
+    "/workspace/usage": 4,
+    "/workspace/workflows": 4
+  }
+}

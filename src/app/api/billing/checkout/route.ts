@@ -19,7 +19,12 @@ export async function POST(request: Request) {
   if (!user) return error('Authentication required.', 401)
   if (isOwnerAccount(user)) return error('The owner account is exempt from platform billing.', 400)
   if (!isTrustedSameOrigin(request)) return error('Request origin rejected.', 403)
-  if (!user.email || !(await consumeRateLimit('billing-checkout', user.id, 5, 3600))) return error('Checkout limit reached or account email is unavailable.', 429)
+  if (!user.email) return error('Checkout limit reached or account email is unavailable.', 429)
+  const rl = (await consumeRateLimit('billing-checkout', user.id, 5, 3600)) as { status: string } | boolean
+  if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+    const limited = (typeof rl === 'boolean' ? !rl : rl.status === 'limited')
+    return error(limited ? 'Checkout limit reached or account email is unavailable.' : 'Checkout rate limiting is unavailable.', limited ? 429 : 503)
+  }
 
   const secret = process.env.STRIPE_SECRET_KEY
   const appUrl = process.env.NEXTAUTH_URL
@@ -62,6 +67,11 @@ export async function POST(request: Request) {
       if (cause instanceof Error && cause.message === 'CHECKOUT_PENDING') return error('A Stripe checkout is already open for this account. Finish or wait for it to expire before starting another.', 409)
       if (cause instanceof Error && cause.message === 'SUBSCRIPTION_ACTIVE') return error('An active subscription already exists for this account.', 409)
       if (cause instanceof Error && cause.message === 'DELETION_PENDING') return error('Account deletion is pending. Cancel that request before starting checkout.', 409)
+      console.error('[billing/checkout] failed to prepare checkout transaction:', {
+        userId: user.id,
+        planId: input.planId,
+        error: cause instanceof Error ? cause.message : String(cause),
+      })
       return error('Could not prepare checkout for this account.', 503)
     }
 
@@ -92,15 +102,32 @@ export async function POST(request: Request) {
     const result = await readProviderJson(response, 64_000) as { url?: unknown; expires_at?: unknown }
     if (!response.ok || typeof result.url !== 'string') {
       if (!response.ok) await db.user.updateMany({ where: { id: user.id, billingCheckoutExpiresAt: provisionalExpiry }, data: { billingCheckoutExpiresAt: null } })
+      console.error('[billing/checkout] Stripe checkout session creation failed:', {
+        userId: user.id,
+        planId: plan.id,
+        status: response.status,
+      })
       return error('Stripe could not create a checkout session.', 502)
     }
     const checkoutUrl = new URL(result.url)
-    if (checkoutUrl.protocol !== 'https:' || checkoutUrl.hostname !== 'checkout.stripe.com') return error('Stripe returned an invalid checkout URL.', 502)
+    if (checkoutUrl.protocol !== 'https:' || checkoutUrl.hostname !== 'checkout.stripe.com') {
+      console.error('[billing/checkout] Stripe returned unexpected checkout URL host:', {
+        userId: user.id,
+        planId: plan.id,
+        host: checkoutUrl.hostname,
+      })
+      return error('Stripe returned an invalid checkout URL.', 502)
+    }
     if (typeof result.expires_at === 'number' && Number.isSafeInteger(result.expires_at)) {
       await db.user.updateMany({ where: { id: user.id, billingCheckoutExpiresAt: provisionalExpiry }, data: { billingCheckoutExpiresAt: new Date(result.expires_at * 1000) } })
     }
     return NextResponse.json({ url: checkoutUrl.toString() }, { headers: { 'cache-control': 'no-store' } })
-  } catch {
+  } catch (err) {
+    console.error('[billing/checkout] unexpected error creating checkout session:', {
+      userId: user.id,
+      planId: input.planId,
+      error: err instanceof Error ? err.message : String(err),
+    })
     return error('Could not start checkout. Try again shortly.', 503)
   }
 }

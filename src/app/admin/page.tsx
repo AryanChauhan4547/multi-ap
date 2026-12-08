@@ -1,266 +1,220 @@
-import Link from 'next/link'
-import { MODEL_LINEUP, isAllowedChatModel } from '@/lib/flagship-models'
 import { redirect } from 'next/navigation'
-import { isOwnerAccount } from '@/lib/access-control'
-import { getCurrentUser } from '@/lib/current-user'
+import { getAdminViewerContext } from '@/lib/admin-auth'
+import { hasAdminPermission } from '@/lib/admin-permissions'
 import { getPrisma } from '@/lib/prisma'
-import { getProviderCredentialEnvironmentKey } from '@/lib/providers'
-import { hasEnvironmentProviderCredential } from '@/lib/providers/provider-config'
-import type { TextProviderKey } from '@/lib/providers/types'
-import ProviderVerificationForm from '@/components/provider-verification-form'
-import ProviderCredentialForm from '@/components/provider-credential-form'
-import AdminPlanManager from '@/components/admin-plan-manager'
-import AdminGuestPolicy from '@/components/admin-guest-policy'
-import AdminUserManager from '@/components/admin-user-manager'
-import AdminFeatureManager from '@/components/admin-feature-manager'
-import { canManageUserTarget } from '@/lib/user-admin-policy'
-import ModelPricingForm from '@/components/model-pricing-form'
+import { AdminOverviewClient, type OverviewPayload } from '@/components/admin/admin-overview-client'
 
 export const dynamic = 'force-dynamic'
 
-const providers: Array<{ key: TextProviderKey; name: string }> = [
-  { key: 'freellmapi', name: 'FreeLLMAPI · Free routes' },
-  { key: 'openai', name: 'OpenAI' },
-  { key: 'anthropic', name: 'Anthropic' },
-  { key: 'gemini', name: 'Google Gemini' },
-  { key: 'xai', name: 'xAI' },
-  { key: 'deepseek', name: 'DeepSeek' },
-  { key: 'alibaba', name: 'Alibaba Cloud Model Studio' },
-  { key: 'openrouter', name: 'OpenRouter' },
-  { key: 'mistral', name: 'Mistral AI' },
-  { key: 'cohere', name: 'Cohere' },
-  { key: 'perplexity', name: 'Perplexity' },
-  { key: 'moonshot', name: 'Moonshot AI (Kimi)' },
-  { key: 'groq', name: 'Groq' },
-  { key: 'bedrock', name: 'Amazon Bedrock' },
-  { key: 'ollama', name: 'Ollama · Local models' },
-  { key: 'meshapi', name: 'MeshAPI · 900+ Models' },
-]
-
-function stringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
-}
-
 export default async function AdminPage() {
-  const user = await getCurrentUser()
-  if (!user) redirect('/auth/signin?callbackUrl=/admin')
-  if (!isOwnerAccount(user)) redirect('/workspace')
+  const ctx = await getAdminViewerContext()
+  if (!ctx) redirect('/auth/signin?callbackUrl=/admin')
 
-  const owner = isOwnerAccount(user)
+  const canReadUsers = ctx.isOwner || hasAdminPermission(ctx.permissions, 'users.read')
+  const canReadBilling = ctx.isOwner || hasAdminPermission(ctx.permissions, 'billing.read')
+  const canReadAnalytics = ctx.isOwner || hasAdminPermission(ctx.permissions, 'analytics.read')
+  const canReadProviders = ctx.isOwner || hasAdminPermission(ctx.permissions, 'providers.read')
+  const canReadSupport = ctx.isOwner || hasAdminPermission(ctx.permissions, 'support.read')
+  const canReadFlags = ctx.isOwner || hasAdminPermission(ctx.permissions, 'feature_flags.write')
+  const canReadGuests = ctx.isOwner || hasAdminPermission(ctx.permissions, 'guests.read')
+  const canReadAudit = ctx.isOwner || hasAdminPermission(ctx.permissions, 'audit.read')
+  const canReadSecurity = ctx.isOwner || hasAdminPermission(ctx.permissions, 'security.write')
+
   const db = getPrisma()
-  const [{ spendWindowStart }] = await db.$queryRaw<Array<{ spendWindowStart: Date }>>`SELECT NOW() - INTERVAL '30 days' AS "spendWindowStart"`
-  const [registeredProviders, plans, operationalModels, initialUserRows, initialUserCount, auditEvents, providerSpend, unknownCostCount] = await Promise.all([db.provider.findMany({
-    where: { key: { in: providers.map((provider) => provider.key) } },
-    select: {
-      key: true,
-      status: true,
-      costCurrency: true,
-      encryptedCredential: true,
-      models: {
-        orderBy: { displayName: 'asc' },
-        select: { id: true, displayName: true, providerModelId: true, status: true, lastVerifiedAt: true, inputPricePerMTok: true, outputPricePerMTok: true },
-      },
+  const now = new Date()
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+  const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000)
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+
+  const [
+    userCounts,
+    billingCounts,
+    analyticsData,
+    providerCounts,
+    openTickets,
+    enabledFlags,
+    activeGuestSessions,
+    recentAudit,
+  ] = await Promise.all([
+    canReadUsers
+      ? Promise.all([
+          db.user.count(),
+          db.user.count({ where: { isActive: true } }),
+          db.user.count({ where: { emailVerified: { not: null } } }),
+          db.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
+          db.$queryRaw<Array<{ day: string; signups: bigint }>>`
+            SELECT TO_CHAR(DATE_TRUNC('day', created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+                   COUNT(*)::bigint AS signups
+            FROM users
+            WHERE created_at >= ${fourteenDaysAgo}
+            GROUP BY 1
+            ORDER BY 1 ASC
+          `,
+        ])
+      : Promise.resolve(null),
+
+    canReadBilling
+      ? Promise.all([
+          db.subscription.count({ where: { status: 'ACTIVE', currentPeriodEndsAt: { gt: now } } }),
+          db.subscription.count({ where: { status: 'TRIALING', trialEndsAt: { gt: now } } }),
+          db.subscription.count({ where: { status: 'PAST_DUE' } }),
+        ])
+      : Promise.resolve(null),
+
+    canReadAnalytics
+      ? Promise.all([
+          db.usageRecord.aggregate({
+            where: { createdAt: { gte: thirtyDaysAgo } },
+            _sum: { billableUnits: true, inputTokens: true, outputTokens: true },
+            _count: { _all: true },
+          }),
+          db.usageRecord.count({ where: { createdAt: { gte: thirtyDaysAgo }, success: true } }),
+          db.usageReservation.aggregate({
+            where: { expiresAt: { gt: now } },
+            _sum: { reservedUnits: true },
+            _count: { _all: true },
+          }),
+          db.usageRecord.groupBy({
+            by: ['providerKey', 'providerCostCurrency'],
+            where: { createdAt: { gte: thirtyDaysAgo }, providerCost: { not: null } },
+            _sum: { providerCost: true },
+            _count: { _all: true },
+            orderBy: { _sum: { providerCost: 'desc' } },
+          }),
+          db.$queryRaw<Array<{ day: string; requests: bigint; tokens: bigint }>>`
+            SELECT TO_CHAR(DATE_TRUNC('day', created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+                   COUNT(*)::bigint AS requests,
+                   COALESCE(SUM(billable_units), 0)::bigint AS tokens
+            FROM usage_records
+            WHERE created_at >= ${fourteenDaysAgo}
+            GROUP BY 1
+            ORDER BY 1 ASC
+          `,
+        ])
+      : Promise.resolve(null),
+
+    canReadProviders || canReadAnalytics
+      ? Promise.all([
+          db.provider.count({ where: { status: 'OPERATIONAL' } }),
+          db.aIModel.count({ where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' } } }),
+        ])
+      : Promise.resolve(null),
+
+    canReadSupport
+      ? db.supportTicket.count({ where: { status: { in: ['open', 'in_progress', 'waiting_user'] } } })
+      : Promise.resolve(null),
+
+    canReadFlags ? db.featureFlag.count({ where: { enabled: true } }) : Promise.resolve(null),
+
+    canReadGuests
+      ? db.guestSession.count({ where: { expiresAt: { gt: now }, blocked: false } })
+      : Promise.resolve(null),
+
+    canReadAudit
+      ? db.auditLog.findMany({
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 10,
+          select: {
+            id: true,
+            action: true,
+            targetType: true,
+            targetId: true,
+            createdAt: true,
+            actor: { select: { email: true } },
+          },
+        })
+      : Promise.resolve(null),
+  ])
+
+  const [totalUsers = 0, activeUsers = 0, verifiedUsers = 0, newUsers7d = 0, dailyUserRows = []] =
+    userCounts ?? []
+  const [activeSubs = 0, trialingSubs = 0, pastDueSubs = 0] = billingCounts ?? []
+  const [usage30d, usageSuccess30d = 0, activeReservations, providerSpend = [], dailyUsageRows = []] =
+    analyticsData ?? [null, 0, null, [], []]
+  const [operationalProviders = 0, operationalModels = 0] = providerCounts ?? []
+
+  const totalRequests30d = usage30d?._count._all ?? 0
+  const successRate30d =
+    canReadAnalytics && totalRequests30d > 0
+      ? Math.round((usageSuccess30d / totalRequests30d) * 1000) / 10
+      : null
+
+  const payload: OverviewPayload = {
+    access: {
+      users: canReadUsers,
+      billing: canReadBilling,
+      analytics: canReadAnalytics,
+      providers: canReadProviders,
+      support: canReadSupport,
+      flags: canReadFlags,
+      guests: canReadGuests,
+      audit: canReadAudit,
+      security: canReadSecurity,
     },
-  }), db.subscriptionPlan.findMany({ orderBy: { createdAt: 'asc' } }), db.aIModel.findMany({
-    where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' } },
-    orderBy: [{ provider: { name: 'asc' } }, { displayName: 'asc' }],
-    select: { providerModelId: true, displayName: true, provider: { select: { key: true, name: true } } },
-  }), owner ? db.user.findMany({
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: 25,
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      emailVerified: true,
-      role: true,
-      isActive: true,
-      billingExempt: true,
-      createdAt: true,
-      subscriptions: {
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-        select: { status: true, trialEndsAt: true, currentPeriodEndsAt: true, plan: { select: { name: true, key: true } } },
-      },
+    kpis: {
+      totalUsers,
+      activeUsers,
+      verifiedUsers,
+      suspendedUsers: totalUsers - activeUsers,
+      newUsers7d,
+      activeSubs,
+      trialingSubs,
+      pastDueSubs,
+      totalRequests30d,
+      successRate30d,
+      billableUnits30d: (usage30d?._sum.billableUnits ?? BigInt(0)).toString(),
+      inputTokens30d: (usage30d?._sum.inputTokens ?? BigInt(0)).toString(),
+      outputTokens30d: (usage30d?._sum.outputTokens ?? BigInt(0)).toString(),
+      activeReservationCount: activeReservations?._count._all ?? 0,
+      activeReservedUnits: (activeReservations?._sum.reservedUnits ?? BigInt(0)).toString(),
+      operationalProviders,
+      operationalModels,
+      openTickets: openTickets ?? 0,
+      enabledFlags: enabledFlags ?? 0,
+      activeGuestSessions: activeGuestSessions ?? 0,
     },
-  }) : Promise.resolve([]), owner ? db.user.count() : Promise.resolve(0), owner ? db.auditLog.findMany({
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: 40,
-    select: {
-      id: true,
-      action: true,
-      targetType: true,
-      targetId: true,
-      metadata: true,
-      createdAt: true,
-      actor: { select: { email: true } },
-    },
-  }) : Promise.resolve([]), owner ? db.usageRecord.groupBy({
-    by: ['providerKey', 'providerCostCurrency'],
-    where: { createdAt: { gte: spendWindowStart }, providerCost: { not: null } },
-    _sum: { providerCost: true },
-    _count: { _all: true },
-    orderBy: { providerKey: 'asc' },
-  }) : Promise.resolve([]), owner ? db.usageRecord.count({
-    where: { createdAt: { gte: spendWindowStart }, providerCost: null },
-  }) : Promise.resolve(0)])
-  const providerByKey = new Map(registeredProviders.map((provider) => [provider.key, provider]))
-  const planValues = plans.map((plan) => {
-    const entitlements = plan.featureEntitlements as { features?: unknown; modelIds?: unknown }
-    return {
-      id: plan.id,
-      key: plan.key,
-      name: plan.name,
-      description: plan.description,
-      monthlyPriceMinor: plan.monthlyPriceMinor,
-      yearlyPriceMinor: plan.yearlyPriceMinor,
-      currency: plan.currency,
-      trialDays: plan.trialDays,
-      monthlyTokenAllowance: plan.monthlyTokenAllowance?.toString() ?? null,
-      isActive: plan.isActive,
-      features: stringArray(entitlements.features),
-      modelIds: stringArray(entitlements.modelIds),
-    }
-  })
-  const modelOptions = operationalModels.map((model) => ({
-    key: `${model.provider.key}:${model.providerModelId}`,
-    name: `${model.displayName} · ${model.provider.name}`,
-  }))
-  const userValues = initialUserRows.map((target) => ({
-    ...target,
-    emailVerified: target.emailVerified?.toISOString() ?? null,
-    createdAt: target.createdAt.toISOString(),
-    subscriptions: target.subscriptions.map((subscription) => ({
-      ...subscription,
-      trialEndsAt: subscription.trialEndsAt?.toISOString() ?? null,
-      currentPeriodEndsAt: subscription.currentPeriodEndsAt?.toISOString() ?? null,
+    providerSpend: providerSpend.map((row) => ({
+      providerKey: row.providerKey,
+      currency: row.providerCostCurrency ?? 'USD',
+      totalCost: row._sum.providerCost?.toString() ?? '0',
+      requests: row._count._all,
     })),
-    canManage: canManageUserTarget(user.id, target),
-  }))
+    gateways: {
+      stripeConfigured: canReadBilling
+        ? Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET)
+        : false,
+      razorpayConfigured: canReadBilling
+        ? Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
+        : false,
+      resendConfigured:
+        canReadSecurity || canReadSupport || canReadUsers
+          ? Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM)
+          : false,
+      credentialEncryptionConfigured:
+        canReadSecurity || canReadProviders
+          ? Boolean(process.env.PROVIDER_CREDENTIAL_ENCRYPTION_KEY)
+          : false,
+    },
+    charts: {
+      dailyUsage: dailyUsageRows.map((r) => ({
+        day: r.day,
+        requests: Number(r.requests),
+        tokens: r.tokens.toString(),
+      })),
+      dailyUsers: dailyUserRows.map((r) => ({
+        day: r.day,
+        signups: Number(r.signups),
+      })),
+    },
+    recentAudit: (recentAudit ?? []).map((e) => ({
+      id: e.id,
+      action: e.action,
+      targetType: e.targetType,
+      targetId: e.targetId,
+      actorEmail: e.actor?.email ?? 'System',
+      createdAt: e.createdAt.toISOString(),
+    })),
+  }
 
-  return (
-    <main className="min-h-screen bg-[var(--background)] px-5 py-12 text-[var(--foreground)] sm:px-8">
-      <div className="mx-auto max-w-5xl">
-        <Link href="/workspace" className="text-sm font-medium text-[var(--primary)]">← Workspace</Link>
-        <p className="mt-8 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--primary)]">Protected administration</p>
-        <h1 className="mt-3 text-3xl font-semibold">Admin Dashboard</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
-          {owner ? 'Owner identity is checked against the verified email and persisted Super Admin role. Platform billing exemption is separate from upstream provider costs.' : 'Administrator access is verified against the persisted account role.'}
-        </p>
-
-        {/* Enhanced Platform Operations Manager */}
-        {owner && <AdminFeatureManager />}
-
-        <div className="mt-8 space-y-5">
-          {providers.filter((definition) => MODEL_LINEUP.some((model) => model.key === definition.key)).map((definition) => {
-            const storedProvider = providerByKey.get(definition.key)
-            const provider = storedProvider ? { ...storedProvider, models: storedProvider.models.filter((model) => isAllowedChatModel(definition.key, model.providerModelId)) } : undefined
-            const credentialKey = getProviderCredentialEnvironmentKey(definition.key)
-            const environmentManaged = definition.key === 'bedrock'
-              ? Boolean(process.env.AWS_REGION?.trim() || process.env.AWS_DEFAULT_REGION?.trim())
-              : hasEnvironmentProviderCredential(definition.key)
-            const hasCredential = environmentManaged || Boolean(provider?.encryptedCredential)
-            return (
-              <section key={definition.key} className="rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="font-semibold">{definition.name} provider</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{definition.key === 'bedrock' ? 'Uses AWS IAM credentials from the server credential provider chain; static AWS keys are never stored in OmniAI.' : 'Credentials are managed server-side and never returned to the browser.'}</p></div>
-                  <span className="rounded-full border border-[var(--border)] px-3 py-1 text-xs font-medium">{provider?.status ?? 'NOT_CONFIGURED'}</span>
-                </div>
-                <ProviderCredentialForm providerKey={definition.key} providerName={definition.name} configured={hasCredential} environmentManaged={environmentManaged} encryptionReady={Boolean(process.env.PROVIDER_CREDENTIAL_ENCRYPTION_KEY)} />
-                {definition.key === 'freellmapi' && <p className="mt-3 text-sm text-[var(--text-secondary)]">Text routes: Qwen 3.5 397B via anonymous OVH and Dots3 Note Preview via anonymous Kilo. Kilo free routes may collect data for training and require manual chat consent. Free access is rate limited. <a className="underline" href="http://127.0.0.1:3001" target="_blank" rel="noreferrer">Open local gateway dashboard</a></p>}
-                  {hasCredential ? (
-                  <ProviderVerificationForm providerKey={definition.key} providerName={definition.name} />
-                ) : (
-                  <p className="mt-5 rounded-lg border border-[var(--warning)]/30 bg-amber-50 p-3 text-sm leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">{definition.key === 'bedrock' ? 'Set AWS_REGION and provide the server with an AWS IAM role or standard AWS SDK credentials before discovering or verifying models.' : `Add an encrypted credential above or set ${credentialKey} on the server before verifying a model.`}</p>
-                )}
-                <div className="mt-6 border-t border-[var(--border)] pt-5">
-                  <h3 className="text-sm font-semibold">Registered models</h3>
-                  {!provider?.models.length ? (
-                    <p className="mt-2 text-sm text-[var(--text-secondary)]">No models have been tested yet.</p>
-                  ) : (
-                    <ul className="mt-3 divide-y divide-[var(--border)]">
-                      {provider.models.map((model) => (
-                        <li key={model.id} className="py-3 text-sm">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span>{model.displayName}<span className="ml-2 text-xs text-[var(--text-secondary)]">{model.providerModelId}</span></span>
-                            <span className="text-xs text-[var(--text-secondary)]">{model.status}{model.lastVerifiedAt ? ` - verified ${model.lastVerifiedAt.toLocaleString()}` : ''}</span>
-                          </div>
-                          <ModelPricingForm
-                            modelId={model.id}
-                            displayName={model.displayName}
-                            inputPrice={model.inputPricePerMTok?.toString() ?? null}
-                            outputPrice={model.outputPricePerMTok?.toString() ?? null}
-                            currency={provider.costCurrency}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </section>
-            )
-          })}
-        </div>
-
-        {owner && <AdminUserManager actorId={user.id} initialUsers={userValues} initialTotal={initialUserCount} plans={plans.filter((plan) => plan.isActive).map((plan) => ({ id: plan.id, key: plan.key, name: plan.name }))} />}
-
-        {owner && (
-          <section className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-6">
-            <h2 className="font-semibold">Upstream provider cost · last 30 days</h2>
-            <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">Provider charges are separate from OmniAI platform subscriptions. Totals combine provider-reported costs and estimates from configured model rates, grouped by provider currency; currencies are not converted. {unknownCostCount.toLocaleString()} usage records have no cost value.</p>
-            {providerSpend.length === 0 ? (
-              <p className="mt-4 rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--text-secondary)]">No provider costs are recorded in this period.</p>
-            ) : (
-              <ul className="mt-4 divide-y divide-[var(--border)]">
-                {providerSpend.map((item) => (
-                  <li key={`${item.providerKey}:${item.providerCostCurrency ?? 'unknown'}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                    <span>{item.providerKey}<span className="ml-2 text-xs text-[var(--text-secondary)]">{item.providerCostCurrency ?? 'Currency unknown'} · {item._count._all.toLocaleString()} requests</span></span>
-                    <span className="font-medium tabular-nums">{item._sum.providerCost?.toString() ?? '0'} {item.providerCostCurrency ?? ''}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-
-        {owner && (
-          <section className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Security audit activity</h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">Most recent 40 recorded account, provider, plan, and subscription events.</p>
-              </div>
-              <span className="rounded-full border border-[var(--border)] px-3 py-1 text-xs">{auditEvents.length} events</span>
-            </div>
-            {auditEvents.length === 0 ? (
-              <p className="mt-5 rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--text-secondary)]">No audit events have been recorded yet.</p>
-            ) : (
-              <ol className="mt-4 divide-y divide-[var(--border)]">
-                {auditEvents.map((event) => (
-                  <li key={event.id} className="grid gap-2 py-4 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
-                    <div className="min-w-0">
-                      <p className="font-medium">{event.action.replaceAll('_', ' ')}</p>
-                      <p className="mt-1 break-all text-xs text-[var(--text-secondary)]">
-                        Actor: {event.actor?.email ?? 'System'}{event.targetType ? ` · Target: ${event.targetType}` : ''}{event.targetId ? ` (${event.targetId})` : ''}
-                      </p>
-                      {event.metadata && <pre className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--background)] p-2 text-[11px] text-[var(--text-secondary)]">{JSON.stringify(event.metadata, null, 2)}</pre>}
-                    </div>
-                    <time className="text-xs text-[var(--text-secondary)]" dateTime={event.createdAt.toISOString()}>{event.createdAt.toLocaleString()}</time>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        )}
-
-        <section className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-6">
-          <h2 className="font-semibold">PostgreSQL foundation</h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">The database schema includes accounts, verified roles, plans, subscriptions, providers, models, conversations, messages, quota reservations, immutable usage rows, and audit logs. User and plan dashboards will show records after a configured migration.</p>
-          {owner && <p className="mt-3 text-xs text-[var(--text-secondary)]">Owner registration must be completed with OWNER_EMAIL, then explicitly promoted through the audited bootstrap script.</p>}
-        </section>
-        <AdminPlanManager plans={planValues} models={modelOptions} />
-        <AdminGuestPolicy />
-      </div>
-    </main>
-  )
+  return <AdminOverviewClient data={payload} isOwner={ctx.isOwner} />
 }

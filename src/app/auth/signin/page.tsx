@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import SignInForm from '@/components/sign-in-form'
+import { OmniBrand } from '@/components/omni-logo'
+import { ArrowLeft } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,10 +15,23 @@ export default async function SignInPage({ searchParams }: {
   const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-5 py-12 text-[var(--foreground)]">
-      <div className="w-full max-w-md">
-        <Link href="/" className="mb-6 inline-flex text-sm font-medium text-[var(--primary)]">← OmniAI Studio</Link>
-        {params.reset === 'complete' && <p role="status" className="mb-4">Password updated. Sign in with your new password.</p>}
+    <main className="omni-shell relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-5 py-12">
+      <div className="relative z-10 w-full max-w-md">
+        <div className="mb-6 flex items-center justify-between">
+          <OmniBrand href="/" />
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--omni-text-muted)] transition-colors hover:text-[var(--omni-text)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Home
+          </Link>
+        </div>
+        {params.reset === 'complete' && (
+          <p role="status" className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            Password updated. Sign in with your new password.
+          </p>
+        )}
         <SignInForm limited={params.error === 'limited'} failed={Boolean(params.error)} destination={destination} configured={configured} googleEnabled={googleEnabled} />
       </div>
     </main>

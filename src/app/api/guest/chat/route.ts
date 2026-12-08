@@ -15,10 +15,13 @@ export async function POST(request: Request) {
   const identity = getClientAddress(request.headers)
   const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET
   if (!identity || !secret || secret.length < 32) return json('Guest access is unavailable.', 503)
-  const token = (await cookies()).get(process.env.NODE_ENV === 'production' ? '__Host-omniai-guest' : 'omniai-guest')?.value
+  const token = (await cookies()).get(process.env.NODE_ENV === 'production' && !process.env.NEXTAUTH_URL?.startsWith('http://') ? '__Host-omniai-guest' : 'omniai-guest')?.value
   if (!token) return json('Start a guest session before sending a message.', 401)
   try {
-    if (!await consumeRateLimit('guest-chat', identity, 10, 60)) return json('Guest request rate limit reached.', 429)
+    const rl = await consumeRateLimit('guest-chat', identity, 10, 60)
+    const rateStatus = typeof rl === 'boolean' ? (rl ? 'ok' : 'limited') : rl.status
+    if (rateStatus === 'limited') return json('Guest request rate limit reached.', 429)
+    if (rateStatus === 'unavailable') return json('Rate limiting is temporarily unavailable.', 503)
     const body = await readBoundedJsonRequest(request, 48_000)
     if (!body.ok) return json('Invalid guest message.', body.reason === 'too_large' ? 413 : 400)
     const parsed = guestGenerationInputSchema.safeParse(body.value)

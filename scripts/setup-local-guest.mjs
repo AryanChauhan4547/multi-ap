@@ -1,37 +1,51 @@
-// Explicit local-only setup for the verified anonymous OVH demo. Never enables paid routes.
-import { readFileSync } from 'node:fs'
+// Explicit opt-in for the local preview using the installed, zero-cost Ollama model.
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../src/generated/prisma/client.ts'
-import { decryptProviderCredential } from '../src/lib/providers/credential-crypto.ts'
-const url = new URL(process.env.DATABASE_URL || 'http://invalid')
-if (url.pathname !== '/omniai_development' || !url.searchParams.get('host')?.startsWith('/private/tmp/omniai-pg-test.')) throw new Error('Local development database required')
-if (process.env.TRUSTED_PROXY !== 'true' || (process.env.TRUSTED_PROXY_SECRET?.length ?? 0) < 32 || (process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? '').length < 32) throw new Error('Configure signed ingress and authentication first')
-const connection = JSON.parse(readFileSync(new URL('../.local/freellmapi-connection.json', import.meta.url), 'utf8'))
-if (connection.baseUrl !== 'http://127.0.0.1:3001/v1') throw new Error('Fixed local gateway required')
-const response = await fetch('http://127.0.0.1:3001/api/keys', { headers: { authorization: `Bearer ${connection.adminToken}` }, signal: AbortSignal.timeout(10000) })
-if (!response.ok) throw new Error('Gateway configuration could not be verified')
-const enabled = (await response.json()).filter((key) => key.enabled)
-if (!enabled.length || enabled.some((key) => key.platform !== 'ovh' || key.keyless !== true || (key.baseUrl && key.baseUrl !== 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1'))) throw new Error('Only anonymous native OVH keys may be enabled for this free local setup')
+import { DEFAULT_GUEST_POLICY, guestPolicySchema } from '../src/lib/guest-policy.ts'
+import { OllamaChatAdapter } from '../src/lib/providers/ollama.ts'
+
+const url = new URL(process.env.DATABASE_URL)
+if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+    url.pathname !== '/omniai_development' || url.searchParams.has('host')) {
+  throw new Error('A loopback OmniAI development database is required')
+}
+if (process.env.OLLAMA_ENABLED !== 'true') throw new Error('Enable local Ollama first')
+const modelId = 'qwen3.5:4b'
+const reply = await new OllamaChatAdapter().generateText(modelId, 'Reply with one word: ready.')
+if (!reply.trim()) throw new Error('Local model returned an empty reply')
+
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) })
 try {
-  const owner = await db.user.findUnique({ where: { email: process.env.OWNER_EMAIL } })
-  if (!owner?.isActive || !owner.emailVerified || owner.role !== 'SUPER_ADMIN') throw new Error('Verified configured owner required')
-  const provider = await db.provider.findUniqueOrThrow({ where: { key: 'freellmapi' } })
-  if (provider.status !== 'OPERATIONAL' || provider.costCurrency !== 'USD' || !provider.encryptedCredential) throw new Error('Verified USD gateway required')
-  if (decryptProviderCredential(provider.encryptedCredential, process.env.PROVIDER_CREDENTIAL_ENCRYPTION_KEY) !== connection.apiKey) throw new Error('Stored gateway credential differs from this local service')
-  const model = await db.aIModel.findUniqueOrThrow({ where: { providerId_providerModelId: { providerId: provider.id, providerModelId: 'qwen3.5-397b' } } })
-  if (model.status !== 'OPERATIONAL' || !model.lastVerifiedAt || model.contextWindow < 3048 || model.maxOutputTokens < 2048) throw new Error('Real verified model and sufficient context/output are required')
-  if ((model.inputPricePerMTok !== null && !model.inputPricePerMTok.equals(0)) || (model.outputPricePerMTok !== null && !model.outputPricePerMTok.equals(0))) throw new Error('Preserving existing nonzero pricing; configure guest access explicitly through the owner dashboard')
-  await db.$transaction(async (tx) => {
+  const created = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('omniai-guest-reservations', 0))::text`
-    const existing = await tx.guestPolicy.findUnique({ where: { id: 'global' } })
-    if (existing?.settings?.enabled) throw new Error('Guest Mode is already enabled; existing settings were preserved')
-    // This is configured pricing for an anonymous endpoint with no billable
-    // upstream account, not a fabricated provider-reported cost measurement.
-    await tx.aIModel.update({ where: { id: model.id }, data: { inputPricePerMTok: '0', outputPricePerMTok: '0' } })
-    const settings = { enabled: true, modelIds: [model.id], requestsPerSession: 3, dailyRequestsPerIp: 5, maxInputTokens: 1000, maxOutputTokens: 2048, concurrentRequests: 1, sessionHours: 2, dailySpendLimitUsd: '0.01' }
-    await tx.guestPolicy.upsert({ where: { id: 'global' }, create: { settings }, update: { settings } })
-    await tx.auditLog.create({ data: { actorId: owner.id, action: 'GUEST_POLICY_UPDATED', targetType: 'guest_policy', targetId: 'global', metadata: { enabled: true, modelCount: 1, source: 'verified-anonymous-local-OVH', pricingBasis: 'configured-anonymous-zero-rates' } } })
+    if (await tx.guestPolicy.findUnique({ where: { id: 'global' } })) return false
+    const model = await tx.aIModel.findFirstOrThrow({
+      where: {
+        providerModelId: modelId, status: 'OPERATIONAL',
+        provider: { key: 'ollama', status: 'OPERATIONAL', costCurrency: 'USD' },
+        contextWindow: { gte: DEFAULT_GUEST_POLICY.maxInputTokens + DEFAULT_GUEST_POLICY.maxOutputTokens },
+        maxOutputTokens: { gte: DEFAULT_GUEST_POLICY.maxOutputTokens },
+      },
+    })
+    const prices = [model.inputPricePerMTok, model.outputPricePerMTok]
+    if (prices.some((price) => price !== null && !price.equals(0))) throw new Error('Existing nonzero model pricing must be preserved')
+    await tx.aIModel.update({
+      where: { id: model.id },
+      data: { inputPricePerMTok: '0', outputPricePerMTok: '0', lastVerifiedAt: new Date() },
+    })
+    const settings = guestPolicySchema.parse({
+      ...DEFAULT_GUEST_POLICY, enabled: true, modelIds: [model.id], dailySpendLimitUsd: '0.01',
+    })
+    await tx.guestPolicy.create({ data: { settings } })
+    await tx.auditLog.create({
+      data: {
+        action: 'GUEST_POLICY_UPDATED', targetType: 'guest_policy', targetId: 'global',
+        metadata: { enabled: true, modelCount: 1, source: 'local-ollama-setup' },
+      },
+    })
+    return true
   })
-  console.log('Configured bounded local Guest Mode for the verified anonymous OVH route. No paid credential or service was added; live guest HTTP testing is still required.')
-} finally { await db.$disconnect() }
+  console.log(created ? 'Enabled bounded local Guest Chat.' : 'Existing guest policy preserved.')
+} finally {
+  await db.$disconnect()
+}

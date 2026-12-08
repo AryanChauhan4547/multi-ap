@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { CredentialsSignin, type NextAuthConfig, type User } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import GoogleProvider from 'next-auth/providers/google'
@@ -5,14 +6,15 @@ import { PrismaAdapter } from '@auth/prisma-adapter'
 import { compare } from 'bcryptjs'
 import { z } from 'zod'
 import { lazyPrisma, getPrisma } from '@/lib/prisma'
-import { getClientAddress, consumeRateLimit } from '@/lib/rate-limit'
+import { getClientAddress, consumeRateLimit, isRateLimitAllowed } from '@/lib/rate-limit'
 import { startConfiguredTrial } from '@/lib/trials'
+import { promoteConfiguredOwnerIfFirst } from '@/lib/owner-bootstrap'
 import { mapVerifiedGoogleProfile } from '@/lib/google-oauth-policy'
 import { omitPersistedOAuthTokens } from '@/lib/oauth-account-security'
 import { shouldInvalidateAuthToken } from '@/lib/auth-session-policy'
 
 const credentialsSchema = z.object({
-  email: z.string().trim().email().max(254),
+  email: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(72).refine((value) => Buffer.byteLength(value, 'utf8') <= 72),
 })
 
@@ -39,30 +41,56 @@ const providers: NextAuthConfig['providers'] = [
         return null
       }
 
-      const email = parsed.data.email.toLowerCase()
-      console.log('[auth] Login attempt email:', email);
+      const identifier = parsed.data.email.trim()
+      const isEmail = identifier.includes('@')
+      const normalized = identifier.toLowerCase()
       const address = getClientAddress(request.headers ?? {})
-      const ipAllowed = address ? await consumeRateLimit('login-ip', address, 8, 600) : true
-      const emailAllowed = await consumeRateLimit('login-email', email, 8, 600)
-      console.log('[auth] Rate limit check:', { ipAllowed, emailAllowed });
+      const ipAllowed = address ? isRateLimitAllowed(await consumeRateLimit('login-ip', address, 8, 600)) === 'ok' : true
+      const emailAllowed = isRateLimitAllowed(await consumeRateLimit('login-email', normalized, 8, 600)) === 'ok'
       if (!ipAllowed || !emailAllowed) throw new LoginRateLimited()
-      const user = await getPrisma().user.findUnique({
-        where: { email },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          image: true,
-          passwordHash: true,
-          emailVerified: true,
-          isActive: true,
-        },
-      })
+
+      let user: {
+        id: string
+        name: string | null
+        email: string | null
+        image: string | null
+        passwordHash: string | null
+        emailVerified: Date | null
+        isActive: boolean
+      } | null = null
+
+      if (isEmail) {
+        user = await getPrisma().user.findUnique({
+          where: { email: normalized },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            image: true,
+            passwordHash: true,
+            emailVerified: true,
+            isActive: true,
+          },
+        })
+      } else {
+        const matches = await getPrisma().user.findMany({
+          where: { name: { equals: identifier, mode: 'insensitive' }, isActive: true },
+          take: 2,
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            image: true,
+            passwordHash: true,
+            emailVerified: true,
+            isActive: true,
+          },
+        })
+        user = matches.length === 1 ? matches[0] : null
+      }
 
       const passwordMatches = await compare(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH)
-      console.log('[auth] Password check:', { passwordMatches, userFound: !!user, isActive: user?.isActive, emailVerified: !!user?.emailVerified, hasPasswordHash: !!user?.passwordHash });
       if (!user?.isActive || !user.emailVerified || !user.passwordHash || !passwordMatches) {
-        console.log('[auth] Login rejected:', { reason: !user?.isActive ? 'inactive' : !user.emailVerified ? 'not verified' : !user.passwordHash ? 'no hash' : 'password mismatch' });
         return null
       }
 
@@ -72,6 +100,48 @@ const providers: NextAuthConfig['providers'] = [
         email: user.email,
         image: user.image,
       }
+    },
+  }),
+  CredentialsProvider({
+    id: 'passkey',
+    name: 'Passkey',
+    credentials: {
+      passkeyToken: { label: 'Passkey Token', type: 'text' },
+    },
+    async authorize(credentials) {
+      const token = typeof credentials?.passkeyToken === 'string' ? credentials.passkeyToken : ''
+      const dot = token.indexOf('.')
+      const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET
+      if (dot < 10 || !secret) return null
+      const payloadStr = token.slice(0, dot)
+      const sigStr = token.slice(dot + 1)
+      const expectedSig = createHmac('sha256', secret).update(payloadStr).digest()
+      let actualSig: Buffer
+      try {
+        actualSig = Buffer.from(sigStr, 'base64url')
+      } catch {
+        return null
+      }
+      if (actualSig.length !== expectedSig.length || !timingSafeEqual(actualSig, expectedSig)) return null
+
+      let parsed: { userId?: string; jti?: string; exp?: number }
+      try {
+        parsed = JSON.parse(Buffer.from(payloadStr, 'base64url').toString('utf8'))
+      } catch {
+        return null
+      }
+      if (!parsed.userId || !parsed.jti || !parsed.exp || Date.now() > parsed.exp) return null
+
+      const db = getPrisma()
+      const deleted = await db.systemSetting.deleteMany({ where: { key: `passkey-token:${parsed.jti}` } })
+      if (deleted.count !== 1) return null
+
+      const user = await db.user.findUnique({
+        where: { id: parsed.userId },
+        select: { id: true, name: true, email: true, image: true, isActive: true, emailVerified: true },
+      })
+      if (!user?.isActive || !user.emailVerified) return null
+      return { id: user.id, name: user.name, email: user.email, image: user.image }
     },
   }),
 ]
@@ -99,6 +169,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 export const authOptions: NextAuthConfig = {
   adapter: authenticationAdapter,
   trustHost: process.env.AUTH_TRUST_HOST === 'true',
+  useSecureCookies: process.env.NODE_ENV === 'production' && !process.env.NEXTAUTH_URL?.startsWith('http://'),
   providers,
   secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
   session: { strategy: 'jwt', maxAge: 60 * 60 * 24 * 30 },
@@ -136,6 +207,7 @@ export const authOptions: NextAuthConfig = {
     },
     async signIn({ user, account }) {
       if (!user.id) return
+      await getPrisma().$transaction((tx) => promoteConfiguredOwnerIfFirst(tx, user.id!))
       await getPrisma().auditLog.create({
         data: {
           actorId: user.id,

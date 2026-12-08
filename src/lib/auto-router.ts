@@ -48,13 +48,18 @@ function modelSignals(candidate: AutoCandidate) {
   }
 }
 
+export type AutoBudgetCap = { amount: number; currency: string }
+
 export function rankAutoCandidates(
   candidates: AutoCandidate[],
   prompt: string,
   profile: AutoProfile,
   maxOutputTokens = 1024,
-  history: AutoHistoryMessage[] = [],
+  budgetCapOrHistory: AutoBudgetCap | AutoHistoryMessage[] | null = null,
+  historyArg: AutoHistoryMessage[] = [],
 ) {
+  const budgetCap = budgetCapOrHistory && !Array.isArray(budgetCapOrHistory) ? budgetCapOrHistory : null
+  const history = Array.isArray(budgetCapOrHistory) ? budgetCapOrHistory : historyArg
   const task = classifyAutoTask(prompt)
   const currencies = new Set(candidates.map((candidate) => candidate.provider.costCurrency.toUpperCase()))
   const comparablePrices = currencies.size <= 1
@@ -74,6 +79,15 @@ export function rankAutoCandidates(
     const estimatedCost = inPrice !== null && outPrice !== null
       ? (inputTokens * inPrice + maxOutputTokens * outPrice) / 1_000_000
       : null
+    if (profile === 'BUDGET' && budgetCap) {
+      if (
+        estimatedCost === null ||
+        candidate.provider.costCurrency.toUpperCase() !== budgetCap.currency.toUpperCase() ||
+        estimatedCost > budgetCap.amount
+      ) {
+        return []
+      }
+    }
     const signals = modelSignals(candidate)
     const taskFit = task === 'CODING' || task === 'DEBUGGING'
       ? signals.coding ? 2 : 0

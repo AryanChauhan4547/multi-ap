@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.omniai.local-worker</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>/Users/YOUR_USERNAME/multi-ap/local-worker/dist/index.js</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/YOUR_USERNAME/multi-ap/local-worker</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/Users/YOUR_USERNAME/.local/share/omniai-worker/worker.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/YOUR_USERNAME/.local/share/omniai-worker/worker.error.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>WORKER_ID</key>
+    <string>mac-worker-01</string>
+    <key>ROUTER_URL</key>
+    <string>http://localhost:3000</string>
+  </dict>
+</dict>
+</plist>

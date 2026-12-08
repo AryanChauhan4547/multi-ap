@@ -1,0 +1,13 @@
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-theme-factory/theme-showcase.pdf
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-theme-factory/LICENSE.txt
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-theme-factory/SKILL.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/typescript/claude-api/tool-use.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/typescript/claude-api/README.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/typescript/claude-api/streaming.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/typescript/claude-api/batches.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-claude-api/typescript/claude-api/files-api.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-pdf/reference.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-pdf/SKILL.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-pdf/forms.md
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-pdf/LICENSE.txt
+/Users/aryanchauhan/multi ap/.agents/skills/anthropics-skills-skill-creator/eval-viewer/viewer.html

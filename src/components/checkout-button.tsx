@@ -25,11 +25,38 @@ export default function CheckoutButton({ planId, interval }: { planId: string; i
   }
 
   return (
-    <div className="mt-4">
-      <button type="button" onClick={startCheckout} disabled={working} className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
-        {working ? 'Connecting to Stripe…' : `Subscribe ${interval === 'MONTHLY' ? 'monthly' : 'yearly'}`}
+    <div data-motion-id="MOTION-000210" className="flex flex-col items-start">
+      <button
+        type="button"
+        onClick={startCheckout}
+        disabled={working}
+        data-state={working ? 'pending' : 'idle'}
+        className="omni-btn-primary relative h-9 overflow-hidden px-4 text-xs transition-transform duration-150 active:scale-[0.975] sm:text-sm"
+      >
+        {working && (
+          <span
+            aria-hidden="true"
+            className="omni-progress-silk pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+          />
+        )}
+        <span className="relative z-10 inline-flex items-center gap-2">
+          {working && (
+            <span
+              className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+              aria-hidden="true"
+            />
+          )}
+          <span>{working ? 'Connecting to Stripe…' : `Subscribe ${interval === 'MONTHLY' ? 'monthly' : 'yearly'}`}</span>
+        </span>
       </button>
-      {error && <p role="alert" className="mt-2 text-xs text-[var(--error)]">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="omni-shake-guard mt-2 rounded-lg border border-[var(--omni-danger)]/30 bg-[var(--omni-danger)]/10 px-2.5 py-1.5 text-xs text-[var(--omni-danger)]"
+        >
+          {error}
+        </p>
+      )}
     </div>
   )
 }

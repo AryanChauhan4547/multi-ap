@@ -8,18 +8,22 @@ function cn(...inputs: ClassValue[]) {
 }
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--omni-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--omni-canvas)] disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-white hover:bg-primary/90',
-        outline: 'border border-border bg-transparent hover:bg-background hover:text-foreground',
-        ghost: 'hover:bg-background hover:text-foreground',
-        danger: 'bg-error text-white hover:bg-error/90',
+        default:
+          'bg-omni-accent-solid text-white shadow-[var(--omni-shadow-xs)] hover:bg-omni-accent-solid/90',
+        outline:
+          'border border-[var(--omni-border-strong)] bg-[var(--omni-surface)] text-[var(--omni-text)] shadow-[var(--omni-shadow-xs)] hover:bg-[var(--omni-surface-2)]',
+        ghost:
+          'bg-transparent text-[var(--omni-text)] hover:bg-[var(--omni-surface-2)]',
+        danger:
+          'bg-omni-danger text-white shadow-[var(--omni-shadow-xs)] hover:bg-omni-danger/90 focus-visible:ring-omni-danger',
       },
       size: {
         default: 'h-10 px-4 py-2',
-        sm: 'h-9 px-3 rounded-md',
+        sm: 'h-9 px-3 rounded-lg',
         icon: 'h-9 w-9',
       },
     },
@@ -39,6 +43,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={ref}
+        data-motion-id="MOTION-000310"
         className={cn(buttonVariants({ variant, size, className }))}
         {...props}
       />
@@ -47,4 +52,4 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 )
 Button.displayName = 'Button'
 
-export { Button, buttonVariants }
+export { Button, buttonVariants, type ButtonProps }

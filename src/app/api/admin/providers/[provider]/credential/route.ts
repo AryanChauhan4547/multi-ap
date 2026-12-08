@@ -8,6 +8,7 @@ import { encryptProviderCredential } from '@/lib/providers/credential-crypto'
 import { getProviderCredentialEnvironmentKey } from '@/lib/providers'
 import { hasEnvironmentProviderCredential } from '@/lib/providers/provider-config'
 import { TEXT_PROVIDER_KEYS, type TextProviderKey } from '@/lib/providers/types'
+import { isRateLimitAllowed } from '@/lib/admin-auth'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 
@@ -15,24 +16,12 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const providerNames: Record<TextProviderKey, string> = {
-  freellmapi: 'FreeLLMAPI · Free routes',
   openai: 'OpenAI',
   anthropic: 'Anthropic',
   gemini: 'Google Gemini',
-  xai: 'xAI',
   deepseek: 'DeepSeek',
-  alibaba: 'Alibaba Cloud Model Studio',
-  openrouter: 'OpenRouter',
-  mistral: 'Mistral AI',
-  cohere: 'Cohere',
-  perplexity: 'Perplexity',
-  moonshot: 'Moonshot AI (Kimi)',
-  groq: 'Groq',
-  bedrock: 'Amazon Bedrock',
   ollama: 'Ollama (local)',
-  llama: 'Llama (local)',
-  replicate: 'Replicate',
-  meshapi: 'MeshAPI',
+  groq: 'Groq',
 }
 const bodySchema = z.object({ credential: z.string().min(8).max(4096) }).strict()
 const MAX_BODY_BYTES = 8192
@@ -47,9 +36,12 @@ async function authorize(request: Request, provider: string) {
   if (!user) return { response: jsonError('Authentication required.', 401) } as const
   if (!isOwnerAccount(user)) return { response: jsonError('Owner access required.', 403) } as const
   if (!isTrustedSameOrigin(request)) return { response: jsonError('Request origin rejected.', 403) } as const
-  if (provider === 'bedrock') return { response: jsonError('Amazon Bedrock uses the AWS IAM credential chain and does not accept API keys here.', 409) } as const
-  if (!(await consumeRateLimit(`admin-provider-credential-${provider}`, user.id, 10, 3600))) {
+  const rate = isRateLimitAllowed(await consumeRateLimit(`admin-provider-credential-${provider}`, user.id, 10, 3600))
+  if (rate === 'limited') {
     return { response: jsonError('Provider credential update limit reached.', 429) } as const
+  }
+  if (rate === 'unavailable') {
+    return { response: jsonError('Rate limiting is temporarily unavailable.', 503) } as const
   }
   const keyName = getProviderCredentialEnvironmentKey(provider)
   if (keyName && hasEnvironmentProviderCredential(provider)) {

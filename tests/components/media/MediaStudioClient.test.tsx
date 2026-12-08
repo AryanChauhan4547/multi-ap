@@ -1,15 +1,12 @@
 import { render, screen } from '@testing-library/react'
-import MediaStudioClient from '@/app/workspace/media/MediaStudioClient'
+import { MediaStudioTabs } from '@/components/media/MediaStudioTabs'
 
-test('renders all six tabs with a direct link for Audio Gen', () => {
-  render(<MediaStudioClient activeTab="video-search" videoSearch={null} initialModels={{video:[],audio:[],animation:[],image:[]}} canVideo={true} canAudio={true} canAnimation={true} canImage={true} />)
-  expect(screen.getByText('Video Search')).toBeInTheDocument()
-  expect(screen.getByText('Video Gen')).toBeInTheDocument()
-  expect(screen.getByText('Audio Gen')).toBeInTheDocument()
-  expect(screen.getByText('Animation Gen')).toBeInTheDocument()
-  expect(screen.getByText('Image Gen')).toBeInTheDocument()
+test('renders simplified Media Studio tabs (Image Studio, Image Search, and 18+ Video Search)', () => {
+  render(<MediaStudioTabs activeTab="video-search" canImage canImageSearch />)
+  expect(screen.getByText('Image Studio')).toBeInTheDocument()
+  expect(screen.queryByText('Video Studio')).not.toBeInTheDocument()
+  expect(screen.getByText('18+ Video Search')).toBeInTheDocument()
 
-  expect(screen.getByRole('link', { name: 'Prompt Gen' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Audio Gen' })).toHaveAttribute('href', '/workspace/media?tab=audio-gen')
-  expect(screen.getByRole('link', { name: 'Video Search' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByRole('link', { name: 'Image Search' })).toHaveAttribute('href', '/workspace/media?tab=image-search')
+  expect(screen.getByRole('link', { name: '18+ Video Search' })).toHaveAttribute('aria-current', 'page')
 })

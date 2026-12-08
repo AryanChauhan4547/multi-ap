@@ -32,8 +32,11 @@ export async function POST(request: Request) {
   if (!hasPlatformAccess(user)) return jsonError('An active subscription or trial is required.', 402)
   if (!isTrustedSameOrigin(request)) return jsonError('Request origin rejected.', 403)
 
-  const rateLimitResult = await consumeRateLimit('video-search', user.id, 30, 60)
-  if (!rateLimitResult) return jsonError('Video search limit reached. Try again later.', 429)
+  const rateLimitResult = (await consumeRateLimit('video-search', user.id, 30, 60)) as { status: string } | boolean
+  if ((typeof rateLimitResult === 'boolean' ? !rateLimitResult : rateLimitResult.status !== 'ok')) {
+    const limited = (typeof rateLimitResult === 'boolean' ? !rateLimitResult : rateLimitResult.status === 'limited')
+    return jsonError(limited ? 'Video search limit reached. Try again later.' : 'Rate limiting unavailable.', limited ? 429 : 503)
+  }
 
   const body = await readBoundedJsonRequest(request, 8000)
   if (!body.ok) return jsonError('Invalid request body.', 400)

@@ -6,6 +6,7 @@ import { readGuestPolicy } from '@/lib/guest-sessions'
 import { guestPolicySchema } from '@/lib/guest-policy'
 import { isTrustedSameOrigin } from '@/lib/http-security'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
+import { isRateLimitAllowed } from '@/lib/admin-auth'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { validateGuestActivation } from '@/lib/guest-activation'
 
@@ -26,7 +27,9 @@ export async function PUT(request: Request) {
   if (!user) return json({ error: 'Authentication required.' }, 401)
   if (!isOwnerAccount(user)) return json({ error: 'Owner access required.' }, 403)
   if (!isTrustedSameOrigin(request)) return json({ error: 'Request origin rejected.' }, 403)
-  if (!(await consumeRateLimit('admin-guest-policy', user.id, 20, 3600))) return json({ error: 'Guest policy update limit reached.' }, 429)
+  const rate = isRateLimitAllowed(await consumeRateLimit('admin-guest-policy', user.id, 20, 3600))
+  if (rate === 'limited') return json({ error: 'Guest policy update limit reached.' }, 429)
+  if (rate === 'unavailable') return json({ error: 'Rate limiting is temporarily unavailable.' }, 503)
   const body = await readBoundedJsonRequest(request, 8192)
   if (!body.ok) return json({ error: 'Invalid guest policy request.' }, body.reason === 'too_large' ? 413 : 400)
   const parsed = guestPolicySchema.safeParse(body.value)

@@ -14,3 +14,5 @@ src/generated/prisma/
 *.key
 backups/
 .local/
+.omni-browser-profiles/
+cookies.txt

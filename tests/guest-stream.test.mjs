@@ -14,15 +14,17 @@ async function setup(options = {}) {
     '@/lib/guest-generation': { prepareGuestTurn: async () => {
       calls.push('reserve')
       if (options.denied) throw new Error('GUEST_SPEND_LIMIT')
-      return { id: 'reservation', sessionId: 'session', modelId: 'model', prompt: 'fixture', providerKey: 'freellmapi', providerModelId: 'qwen3.5-397b', capabilities: {}, inputTokens: 20, maxOutputTokens: 256, inputPricePerMTok: '1', outputPricePerMTok: '2' }
+      return { id: 'reservation', sessionId: 'session', modelId: 'model', prompt: 'fixture', providerKey: 'ollama', providerModelId: 'qwen3.5:4b', capabilities: {}, inputTokens: 20, maxOutputTokens: 256, inputPricePerMTok: '1', outputPricePerMTok: '2' }
     } },
     '@/lib/guest-reservations': { finishGuestRequest: async (...args) => { calls.push({ settlement: args.slice(1) }); if (options.settlementFailure) throw new Error('DB unavailable'); return { count: 1 } } },
-    '@/lib/providers': { getTextProvider: async () => { calls.push('adapter'); return { streamText: async (modelId, messages, signal, cap) => { calls.push({ modelId, prompt: messages[0].content, cap, signal }); if (options.startupFailure) throw new Error('private credential must never escape'); return options.httpError ? new Response('{}', { status: 429 }) : new Response(`data: ${JSON.stringify(frame)}\n\ndata: [DONE]\n\n`) } } } },
+    '@/lib/providers': { getTextProvider: async () => { calls.push('adapter'); return { streamText: async (modelId, messages, signal, cap) => { calls.push({ modelId, prompt: messages.at(-1).content, systemPrompt: messages[0].role === 'system' ? messages[0].content : '', cap, signal }); if (options.startupFailure) throw new Error('private credential must never escape'); return options.httpError ? new Response('{}', { status: 429 }) : new Response(`data: ${JSON.stringify(frame)}\n\ndata: [DONE]\n\n`) } } } },
     '@/lib/providers/sse': { consumeProviderEventStream },
-    '@/lib/providers/errors': { getProviderErrorCode: async () => 'FREELLMAPI_HTTP_429' },
+    '@/lib/providers/errors': { getProviderErrorCode: async () => 'OLLAMA_HTTP_429' },
     '@/lib/model-capabilities': { supportsTextStreaming: () => true },
     '@/lib/flagship-models': { isAllowedChatModel: () => !options.unapproved, requiresTrainingConsent: () => false },
     '@/lib/provider-cost': { estimateProviderTokenCost },
+    '@/lib/date-context': { buildRuntimeDateContext: () => 'Verified date context' },
+    '@/lib/live-search-router': { classifyChatRequest: () => 'standard', formatLiveSourcesPrompt: () => '', retrieveLiveWebContext: async () => ({ sources: [], cached: false, retrievedAt: '' }) },
   }
   const source = await readFile(new URL('../src/lib/guest-stream.ts', import.meta.url), 'utf8')
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, {

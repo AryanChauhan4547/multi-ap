@@ -5,6 +5,7 @@ import { isTrustedSameOrigin } from '@/lib/http-security'
 import { getPrisma } from '@/lib/prisma'
 import { planInputSchema, validatePlanSemantics } from '@/lib/plan-input'
 import type { PlanInput } from '@/lib/plan-input'
+import { isRateLimitAllowed } from '@/lib/admin-auth'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 
@@ -22,7 +23,9 @@ async function prepare(request: Request) {
   if (!user) return { response: jsonError('Authentication required.', 401) } as const
   if (!isOwnerAccount(user)) return { response: jsonError('Owner access required.', 403) } as const
   if (!isTrustedSameOrigin(request)) return { response: jsonError('Request origin rejected.', 403) } as const
-  if (!(await consumeRateLimit('admin-plans', user.id, 30, 3600))) return { response: jsonError('Plan management limit reached.', 429) } as const
+  const rate = isRateLimitAllowed(await consumeRateLimit('admin-plans', user.id, 30, 3600))
+  if (rate === 'limited') return { response: jsonError('Plan management limit reached.', 429) } as const
+  if (rate === 'unavailable') return { response: jsonError('Rate limiting is temporarily unavailable.', 503) } as const
 
   const body = await readBoundedJsonRequest(request, MAX_BODY_BYTES)
   if (!body.ok) return { response: jsonError(body.reason === 'too_large' ? 'Plan request is too large.' : 'Invalid plan request.', body.reason === 'too_large' ? 413 : 400) } as const

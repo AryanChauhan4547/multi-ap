@@ -4,6 +4,10 @@ import { redirect } from 'next/navigation'
 import AccountDeletionForm from '@/components/account-deletion-form'
 import StripeCancellationForm from '@/components/stripe-cancellation-form'
 import { AccountSettingsForm } from '@/components/account-settings-form'
+import { MemorySettingsCard } from '@/components/memory-settings-card'
+import { SettingsConnectionsCard } from '@/components/settings-connections-card'
+import { PasskeySecurityCard } from '@/components/PasskeySecurityCard'
+import { SettingsShell } from '@/components/settings-shell'
 import { getCurrentUser } from '@/lib/current-user'
 import { getPrisma } from '@/lib/prisma'
 import { isConfiguredOwnerEmail, isOwnerAccount } from '@/lib/access-control'
@@ -17,21 +21,62 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   if (!user) redirect('/auth/signin?callbackUrl=/workspace/settings')
   const params = await searchParams
   const token = typeof params.deleteToken === 'string' && /^[A-Za-z0-9_-]{40,50}$/.test(params.deleteToken) ? params.deleteToken : ''
-  const [stripeSubscription, billingUser, [{ databaseNow }]] = await Promise.all([getPrisma().subscription.findFirst({
-    where: { userId: user.id, paymentProvider: 'STRIPE', status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] } },
-    select: { id: true, cancelAtPeriodEnd: true },
-  }), getPrisma().user.findUnique({ where: { id: user.id }, select: { billingCheckoutExpiresAt: true } }), getPrisma().$queryRaw<Array<{ databaseNow: Date }>>`SELECT NOW() AS "databaseNow"`])
+  const [stripeSubscription, billingUser, [{ databaseNow }]] = await Promise.all([
+    getPrisma().subscription.findFirst({
+      where: { userId: user.id, paymentProvider: 'STRIPE', status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] } },
+      select: { id: true, cancelAtPeriodEnd: true },
+    }),
+    getPrisma().user.findUnique({ where: { id: user.id }, select: { billingCheckoutExpiresAt: true } }),
+    getPrisma().$queryRaw<Array<{ databaseNow: Date }>>`SELECT NOW() AS "databaseNow"`,
+  ])
+
+  const billingSection = (
+    <div className="space-y-4">
+      <section className="omni-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+        <div>
+          <h2 className="text-sm font-semibold text-[var(--omni-text)]">Subscription &amp; plans</h2>
+          <p className="mt-0.5 text-xs text-[var(--omni-text-muted)]">
+            View active entitlements, upgrade your tier, or manage payment methods.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link href="/workspace/premium" className="omni-btn-secondary h-9 px-4 text-xs">
+            Plans &amp; Models
+          </Link>
+          <Link href="/billing" className="omni-btn-secondary h-9 px-4 text-xs">
+            Open billing
+          </Link>
+        </div>
+      </section>
+      {stripeSubscription && !stripeSubscription.cancelAtPeriodEnd && <StripeCancellationForm />}
+      {stripeSubscription?.cancelAtPeriodEnd && (
+        <p className="omni-card p-4 text-xs leading-5 text-[var(--omni-text-muted)]">
+          Stripe cancellation is scheduled for the end of the current billing period. Account deletion does not refund that period.
+        </p>
+      )}
+    </div>
+  )
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-5 py-10 text-[var(--foreground)] sm:px-8">
-      <div className="mx-auto max-w-3xl">
-        <Link href="/workspace" className="text-sm font-medium text-[var(--primary)]">← Workspace</Link>
-        <h1 className="mt-8 text-3xl font-semibold">Account settings</h1>
-        <AccountSettingsForm initialName={user.name ?? ''} initialEmail={user.email ?? ''} />
-        {stripeSubscription && !stripeSubscription.cancelAtPeriodEnd && <StripeCancellationForm />}
-        {stripeSubscription?.cancelAtPeriodEnd && <p className="mt-8 rounded-xl border border-[var(--border)] bg-[var(--sidebar)] p-4 text-sm text-[var(--text-secondary)]">Stripe cancellation is scheduled for the end of the current billing period. Account deletion does not refund that period.</p>}
-        <AccountDeletionForm email={user.email ?? ''} isOwner={isOwnerAccount(user) || isConfiguredOwnerEmail(user.email)} hasActiveStripeSubscription={Boolean(stripeSubscription && !stripeSubscription.cancelAtPeriodEnd)} hasPendingCheckout={hasPendingBillingCheckout(billingUser?.billingCheckoutExpiresAt ?? null, databaseNow)} token={token} />
-      </div>
-    </main>
+    <SettingsShell
+      generalSection={
+        <div className="space-y-6">
+          <AccountSettingsForm initialName={user.name ?? ''} initialEmail={user.email ?? ''} />
+          <MemorySettingsCard />
+        </div>
+      }
+      connectionsSection={<SettingsConnectionsCard />}
+      securitySection={<PasskeySecurityCard />}
+      billingSection={billingSection}
+      dangerSection={
+        <AccountDeletionForm
+          email={user.email ?? ''}
+          isOwner={isOwnerAccount(user) || isConfiguredOwnerEmail(user.email)}
+          hasActiveStripeSubscription={Boolean(stripeSubscription && !stripeSubscription.cancelAtPeriodEnd)}
+          hasPendingCheckout={hasPendingBillingCheckout(billingUser?.billingCheckoutExpiresAt ?? null, databaseNow)}
+          token={token}
+        />
+      }
+    />
   )
 }

@@ -41,7 +41,7 @@ describe('AdultVideoSearch', () => {
     unavailable: [],
     historyKey: 'test-history-key',
     showResults: true,
-    sort: 'views' as const,
+    sort: 'views',
     sorting: false,
     onSort: jest.fn(),
   }
@@ -69,7 +69,7 @@ describe('AdultVideoSearch', () => {
   test('shows hover preview on mouse enter for videos with preview URL', async () => {
     render(<AdultVideoSearch {...defaultProps} />)
     const videoCard = screen.getByText('Test Video 1').closest('li')
-    fireEvent.mouseEnter(videoCard!)
+    fireEvent.mouseEnter(videoCard)
     await waitFor(() => {
       expect(screen.getByTestId('preview-video')).toHaveAttribute('src', 'https://example.com/preview1.mp4')
     })
@@ -78,14 +78,14 @@ describe('AdultVideoSearch', () => {
   test('does not show hover preview for videos without preview URL', async () => {
     render(<AdultVideoSearch {...defaultProps} />)
     const videoCard = screen.getByText('Test Video 2').closest('li')
-    fireEvent.mouseEnter(videoCard!)
+    fireEvent.mouseEnter(videoCard)
     expect(screen.queryByTestId('preview-video')).not.toBeInTheDocument()
   })
 
   test('clicking anywhere on video card opens player', () => {
     render(<AdultVideoSearch {...defaultProps} />)
     const videoCard = screen.getByText('Test Video 1').closest('li')
-    fireEvent.click(videoCard!)
+    fireEvent.click(videoCard)
     expect(screen.getByText('Test Video 1')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /in-app video player/i })).toBeInTheDocument()
   })

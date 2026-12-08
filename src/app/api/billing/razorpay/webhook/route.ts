@@ -1,89 +1,118 @@
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
-import { isOwnerAccount } from '@/lib/access-control'
 import { getPrisma } from '@/lib/prisma'
-import { razorpayStatus, verifyRazorpaySignature } from '@/lib/razorpay'
-import { readBoundedRequestBody } from '@/lib/bounded-json-request'
+import { razorpayStatus } from '@/lib/razorpay'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-type RazorpayEvent = { id: string; type: string; payload: { subscription?: { id: string; status: string; current_period_end?: number; notes?: Record<string, string> } } }
-const json = (status: number) => NextResponse.json({ received: status === 200 }, { status, headers: { 'cache-control': 'no-store' } })
+function verifyWebhookSignature(rawBody: string, signature: string, secret: string): boolean {
+  if (!rawBody || !signature || !secret) return false
+  const expected = createHmac('sha256', secret).update(rawBody).digest('hex')
+  if (expected.length !== signature.length) return false
+  try {
+    return timingSafeEqual(Buffer.from(signature, 'utf-8'), Buffer.from(expected, 'utf-8'))
+  } catch {
+    return false
+  }
+}
 
 export async function POST(request: Request) {
-  const secret = process.env.RAZORPAY_KEY_SECRET
-  if (!secret) return json(503)
-  const body = await readBoundedRequestBody(request, 256_000)
-  if (!body.ok) return json(body.reason === 'too_large' ? 413 : 400)
-  let raw: string
-  try {
-    raw = new TextDecoder('utf-8', { fatal: true }).decode(body.value)
-  } catch {
-    return json(400)
-  }
-  const signature = request.headers.get('x-razorpay-signature')
-  const orderId = request.headers.get('x-razorpay-order-id') ?? ''
-  const paymentId = request.headers.get('x-razorpay-payment-id') ?? ''
-  if (!signature || !verifyRazorpaySignature(orderId, paymentId, signature, secret)) return json(400)
-
-  let event: RazorpayEvent
-  try {
-    event = JSON.parse(raw) as RazorpayEvent
-    if (typeof event.id !== 'string' || typeof event.type !== 'string' || !event.payload?.subscription) return json(400)
-  } catch {
-    return json(400)
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET
+  if (!secret) {
+    return NextResponse.json({ error: 'Razorpay webhook secret is not configured.' }, { status: 503 })
   }
 
-  const sub = event.payload.subscription
-  if (!sub?.id) return json(400)
+  const signature = request.headers.get('x-razorpay-signature') ?? ''
+  const eventId = request.headers.get('x-razorpay-event-id') ?? ''
+  const rawBody = await request.text()
 
+  if (!verifyWebhookSignature(rawBody, signature, secret)) {
+    return NextResponse.json({ error: 'Invalid webhook signature.' }, { status: 400 })
+  }
+
+  let payload: {
+    event?: string
+    payload?: {
+      payment?: { entity?: { id?: string; notes?: { userId?: string; planId?: string; interval?: string } } }
+      subscription?: { entity?: { id?: string; status?: string; notes?: { userId?: string; planId?: string } } }
+    }
+  }
   try {
-    const db = getPrisma()
-    await db.$transaction(async (tx) => {
-      if (event.type === 'subscription.authenticated' || event.type === 'subscription.activated') {
-        const status = razorpayStatus(sub.status)
-        if (!status) throw new Error('Razorpay subscription status is not ready to activate.')
-        const notes = sub.notes ?? {}
-        const userId = notes.userId
-        const planId = notes.planId
-        const interval = notes.interval
-        if (!userId || !planId || (interval !== 'MONTHLY' && interval !== 'YEARLY')) throw new Error('Razorpay subscription metadata is incomplete.')
-        await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
-        const [account, plan] = await Promise.all([
-          tx.user.findUnique({ where: { id: userId }, select: { id: true, email: true, emailVerified: true, role: true, isActive: true, billingExempt: true } }),
-          tx.subscriptionPlan.findUnique({ where: { id: planId }, select: { id: true, isActive: true } }),
-        ])
-        if (!account || !plan?.isActive || !account.isActive || !account.emailVerified || isOwnerAccount(account)) throw new Error('Razorpay account or plan is not eligible.')
-        const currentPeriodEndsAt = sub.current_period_end ? new Date(sub.current_period_end * 1000) : null
-        if (!currentPeriodEndsAt || currentPeriodEndsAt <= new Date()) throw new Error('Razorpay subscription period is not valid.')
-        await tx.subscription.updateMany({ where: { userId, status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] } }, data: { status: 'CANCELED', cancelAtPeriodEnd: false, currentPeriodEndsAt: new Date() } })
+    payload = JSON.parse(rawBody)
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 })
+  }
+
+  const resolvedEventId =
+    eventId ||
+    payload.payload?.payment?.entity?.id ||
+    payload.payload?.subscription?.entity?.id ||
+    createHmac('sha256', secret).update(rawBody).digest('hex').slice(0, 32)
+  const eventType = payload.event ?? 'unknown'
+
+  const db = getPrisma()
+  try {
+    const duplicate = await db.$transaction(async (tx) => {
+      const existing = await tx.paymentWebhookEvent.findUnique({
+        where: { eventId: resolvedEventId },
+        select: { id: true },
+      })
+      if (existing) return true
+
+      await tx.paymentWebhookEvent.create({
+        data: {
+          id: randomUUID(),
+          provider: 'RAZORPAY',
+          eventId: resolvedEventId,
+          eventType,
+        },
+      })
+
+      const paymentNotes = payload.payload?.payment?.entity?.notes
+      const subEntity = payload.payload?.subscription?.entity
+      const userId = paymentNotes?.userId ?? subEntity?.notes?.userId
+      const planId = paymentNotes?.planId ?? subEntity?.notes?.planId
+
+      if (userId && planId && (eventType === 'payment.captured' || eventType === 'subscription.activated')) {
+        const mappedStatus = razorpayStatus(subEntity?.status) ?? 'ACTIVE'
+        const periodEnd = new Date(Date.now() + (paymentNotes?.interval === 'YEARLY' ? 365 : 30) * 86_400_000)
+
         await tx.subscription.upsert({
-          where: { providerSubscriptionId: sub.id },
-          create: { userId, planId, status, billingInterval: interval, paymentProvider: 'RAZORPAY', providerSubscriptionId: sub.id, currentPeriodEndsAt },
-          update: { userId, planId, status, billingInterval: interval, paymentProvider: 'RAZORPAY', providerSubscriptionId: sub.id, currentPeriodEndsAt },
+          where: { providerSubscriptionId: subEntity?.id ?? `rzp_${userId}_${planId}` },
+          create: {
+            id: randomUUID(),
+            userId,
+            planId,
+            paymentProvider: 'RAZORPAY',
+            providerSubscriptionId: subEntity?.id ?? `rzp_${userId}_${planId}`,
+            billingInterval: paymentNotes?.interval === 'YEARLY' ? 'YEARLY' : 'MONTHLY',
+            status: mappedStatus,
+            currentPeriodEndsAt: periodEnd,
+          },
+          update: {
+            planId,
+            status: mappedStatus,
+            currentPeriodEndsAt: periodEnd,
+          },
         })
-        await tx.user.update({ where: { id: userId }, data: { billingCheckoutExpiresAt: null } })
-        await tx.auditLog.create({ data: { actorId: null, action: 'RAZORPAY_SUBSCRIPTION_ACTIVATED', targetType: 'subscription', targetId: sub.id, metadata: { userId, planId, interval, status } } })
-      } else if (event.type === 'subscription.cancelled' || event.type === 'subscription.expired') {
-        const current = await tx.subscription.findUnique({ where: { providerSubscriptionId: sub.id }, select: { id: true, userId: true } })
-        if (!current) throw new Error('Razorpay subscription has not been activated locally.')
-        await tx.$queryRaw`SELECT id FROM users WHERE id = ${current.userId} FOR UPDATE`
-        await tx.subscription.update({ where: { id: current.id }, data: { status: 'CANCELED', currentPeriodEndsAt: sub.current_period_end ? new Date(sub.current_period_end * 1000) : new Date() } })
-        await tx.auditLog.create({ data: { actorId: null, action: 'RAZORPAY_SUBSCRIPTION_UPDATED', targetType: 'subscription', targetId: sub.id, metadata: { status: 'CANCELED' } } })
-      } else if (event.type === 'subscription.updated') {
-        const current = await tx.subscription.findUnique({ where: { providerSubscriptionId: sub.id }, select: { id: true, userId: true } })
-        if (!current) throw new Error('Razorpay subscription has not been activated locally.')
-        await tx.$queryRaw`SELECT id FROM users WHERE id = ${current.userId} FOR UPDATE`
-        const status = razorpayStatus(sub.status)
-        if (!status) throw new Error('Razorpay subscription status is not supported.')
-        await tx.subscription.update({ where: { id: current.id }, data: { status, currentPeriodEndsAt: sub.current_period_end ? new Date(sub.current_period_end * 1000) : null } })
-        await tx.auditLog.create({ data: { actorId: null, action: 'RAZORPAY_SUBSCRIPTION_UPDATED', targetType: 'subscription', targetId: sub.id, metadata: { status } } })
+
+        await tx.auditLog.create({
+          data: {
+            id: randomUUID(),
+            actorId: userId,
+            action: 'razorpay.webhook.entitlement_updated',
+            targetType: 'Subscription',
+            targetId: planId,
+            metadata: { eventId: resolvedEventId, eventType, status: mappedStatus },
+          },
+        })
       }
-      await tx.paymentWebhookEvent.create({ data: { provider: 'RAZORPAY', eventId: event.id, eventType: event.type } })
+      return false
     })
-    return json(200)
-  } catch (cause) {
-    if (cause && typeof cause === 'object' && 'code' in cause && cause.code === 'P2002') return json(200)
-    return json(503)
+
+    return NextResponse.json({ received: true, duplicate, event: eventType })
+  } catch {
+    return NextResponse.json({ error: 'Webhook processing failed.' }, { status: 500 })
   }
 }

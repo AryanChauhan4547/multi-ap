@@ -14,7 +14,7 @@ async function setup(options = {}) {
     '@/lib/guest-sessions': { findGuestSession: async () => options.expired ? null : { id: 'own-session' }, readGuestPolicy: async () => ({ modelIds: ['allowed'], maxInputTokens: 1000, maxOutputTokens: 256 }) },
     '@/lib/providers': { isTextProviderConfigured: async () => options.configured !== false },
     '@/lib/flagship-models': { isAllowedChatModel, requiresTrainingConsent }, '@/lib/model-capabilities': { supportsTextStreaming },
-    '@/lib/prisma': { getPrisma: () => ({ aIModel: { findMany: async (query) => { queries++; assert.equal(query.where.id.in[0], 'allowed'); assert.equal(query.where.provider.costCurrency, 'USD'); return [{ id: 'allowed', displayName: 'Qwen fixture', providerModelId: 'qwen3.5-397b', provider: { key: 'freellmapi', name: 'Gateway fixture' }, capabilities: {} }, { id: 'unapproved', displayName: 'Fake Claude alias', providerModelId: 'claude-opus-4-5', provider: { key: 'freellmapi', name: 'Gateway fixture' } }] } } }) },
+    '@/lib/prisma': { getPrisma: () => ({ aIModel: { findMany: async (query) => { queries++; assert.equal(query.where.id.in[0], 'allowed'); assert.equal(query.where.provider.costCurrency, 'USD'); return [{ id: 'allowed', displayName: 'OpenAI fixture', providerModelId: 'gpt-6.2-astra', provider: { key: 'openai', name: 'Gateway fixture' }, capabilities: {} }, { id: 'unapproved', displayName: 'Fake Claude alias', providerModelId: 'claude-opus-4-5', provider: { key: 'openai', name: 'Gateway fixture' } }] } } }) },
   }
   runInNewContext(ts.transpileModule(await readFile(new URL('../src/app/api/guest/models/route.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, { exports, Response, Error, process: { env: { NODE_ENV: 'production', AUTH_SECRET: 's'.repeat(32) } }, require: (name) => dependencies[name] })
   return { ...exports, queries: () => queries }
@@ -26,6 +26,6 @@ test('guest model discovery requires origin, trusted network, original session a
 test('guest selector exposes only configured curated models and public labels, without caching', async () => {
   const api = await setup(), response = await api.GET(request())
   assert.equal(response.headers.get('cache-control'), 'no-store')
-  assert.deepEqual(await response.json(), { models: [{ id: 'allowed', name: 'Qwen fixture', provider: 'Gateway fixture' }] })
+  assert.deepEqual(await response.json(), { models: [{ id: 'allowed', name: 'OpenAI fixture', provider: 'Gateway fixture' }] })
   const off = await setup({ configured: false }); assert.deepEqual(await (await off.GET(request())).json(), { models: [] })
 })

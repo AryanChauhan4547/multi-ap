@@ -4,7 +4,11 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 export function isLocalEmailEnabled(): boolean {
-  if (process.env.NODE_ENV !== 'development' || process.env.LOCAL_EMAIL_DELIVERY !== 'true') return false
+  if (process.env.LOCAL_EMAIL_DELIVERY !== 'true') return false
+  const allowedRuntime =
+    process.env.NODE_ENV === 'development' ||
+    (process.env.NODE_ENV === 'production' && process.env.LOCAL_EMAIL_ALLOW_LOOPBACK_PROD === 'true')
+  if (!allowedRuntime) return false
   try {
     const url = new URL(process.env.NEXTAUTH_URL ?? '')
     return url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)

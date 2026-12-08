@@ -13,7 +13,7 @@ async function setup(options = {}) {
   const db = { aIModel: { findMany: async (query) => {
     assert.equal(query.where.provider.costCurrency, 'USD'); assert.equal(query.where.contextWindow.gte, 1256); assert.equal(query.where.maxOutputTokens.gte, 256)
     assert.equal(query.where.inputPricePerMTok.not, null)
-    return options.models ?? [{ id: 'allowed', providerModelId: 'qwen3.5-397b', provider: { key: 'freellmapi' }, capabilities: { text: true, streaming: true } }]
+    return options.models ?? [{ id: 'allowed', providerModelId: 'gpt-6.2-astra', provider: { key: 'openai' }, capabilities: { text: true, streaming: true } }]
   } } }
   return () => exports.validateGuestActivation(db, policy)
 }
@@ -23,7 +23,7 @@ test('guest activation requires signed ingress, secrets and eligible priced mode
 })
 test('guest activation refuses unconfigured, unapproved and nonstreaming models', async () => {
   await assert.rejects((await setup({ configured: false }))(), /GUEST_ACTIVATION_CAPABILITIES/)
-  await assert.rejects((await setup({ models: [{ id: 'allowed', providerModelId: 'auto', provider: { key: 'freellmapi' }, capabilities: {} }] }))(), /GUEST_ACTIVATION_CAPABILITIES/)
-  await assert.rejects((await setup({ models: [{ id: 'allowed', providerModelId: 'qwen3.5-397b', provider: { key: 'freellmapi' }, capabilities: { streaming: false } }] }))(), /GUEST_ACTIVATION_CAPABILITIES/)
+  await assert.rejects((await setup({ models: [{ id: 'allowed', providerModelId: 'auto', provider: { key: 'openai' }, capabilities: {} }] }))(), /GUEST_ACTIVATION_CAPABILITIES/)
+  await assert.rejects((await setup({ models: [{ id: 'allowed', providerModelId: 'gpt-6.2-astra', provider: { key: 'openai' }, capabilities: { streaming: false } }] }))(), /GUEST_ACTIVATION_CAPABILITIES/)
   await (await setup())()
 })

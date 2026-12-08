@@ -19,7 +19,10 @@ async function isDatabaseHealthy(): Promise<boolean> {
           r.conversation_id, r.user_message_id
           FROM users u CROSS JOIN verification_tokens v CROSS JOIN usage_reservations r LIMIT 0`
         cachedHealth = true
-      } catch {
+      } catch (err) {
+        if (typeof console !== 'undefined' && typeof console.error === 'function') {
+          console.error('[health] database readiness check failed:', err instanceof Error ? err.message : 'Unknown error')
+        }
         cachedHealth = false
       }
       cachedAt = Date.now()

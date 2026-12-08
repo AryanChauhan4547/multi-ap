@@ -3,7 +3,6 @@
 import { createContext, useContext, ReactNode, useState } from 'react'
 
 interface MediaStudioContextType {
-  canVideo: boolean
   canAudio: boolean
   canAnimation: boolean
   canImage: boolean
@@ -13,7 +12,6 @@ interface MediaStudioContextType {
 const MediaStudioContext = createContext<MediaStudioContextType | null>(null)
 
 interface MediaStudioClientProviderProps {
-  initialCanVideo: boolean
   initialCanAudio: boolean
   initialCanAnimation: boolean
   initialCanImage: boolean
@@ -22,20 +20,18 @@ interface MediaStudioClientProviderProps {
 }
 
 export function MediaStudioClientProvider({
-  initialCanVideo,
   initialCanAudio,
   initialCanAnimation,
   initialCanImage,
   viewer,
   children
 }: MediaStudioClientProviderProps) {
-  const [canVideo] = useState(initialCanVideo)
   const [canAudio] = useState(initialCanAudio)
   const [canAnimation] = useState(initialCanAnimation)
   const [canImage] = useState(initialCanImage)
 
   return (
-    <MediaStudioContext.Provider value={{ canVideo, canAudio, canAnimation, canImage, viewer }}>
+    <MediaStudioContext.Provider value={{ canAudio, canAnimation, canImage, viewer }}>
       {children}
     </MediaStudioContext.Provider>
   )

@@ -4,6 +4,7 @@ import { getPrisma } from '@/lib/prisma'
 import { getClientAddress } from '@/lib/client-address'
 
 export { getClientAddress } from '@/lib/client-address'
+export { isRateLimitAllowed } from '@/lib/rate-limit-status'
 
 /** Atomically consume a PostgreSQL window. Only a keyed digest is stored. */
 export async function consumeRateLimit(

@@ -1,191 +1,489 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter, usePathname } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
+import { useTheme } from '@/hooks/use-theme'
+import { OmniBrand, OmniLogoMark } from '@/components/omni-logo'
+import { openCommandPalette } from '@/components/UniversalCommandPalette'
+import { SidebarAccordionMotion } from '@/components/motion/controls/SidebarAccordionMotion'
+import { usePresenceState } from '@/lib/motion/presence'
 import {
-  HomeIcon,
-  FilmIcon,
-  PlusIcon,
-  ScaleIcon,
-  CodeBracketSquareIcon,
-  FolderIcon,
-  CircleStackIcon,
-  SparklesIcon,
-  ArchiveBoxIcon,
-  XMarkIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ArrowRightOnRectangleIcon,
-  MagnifyingGlassIcon,
-  Cog6ToothIcon,
-  CpuChipIcon,
-} from '@heroicons/react/24/outline'
-import { Button } from './ui/button'
+  Activity,
+  Archive,
+  BarChart3,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Database,
+  Film,
+  FolderKanban,
+  LayoutGrid,
+  LogIn,
+  LogOut,
+  MessageSquare,
+  Moon,
+  Plus,
+  Search,
+  Settings,
+  Shield,
+  Sparkles,
+  Sun,
+  X,
+} from 'lucide-react'
+import { useMotion } from '@/providers/MotionProvider'
 
-const navigation = [
-  { label: 'Overview', href: '/workspace', icon: HomeIcon, section: 'Workspace' },
-  { label: 'Compare models', href: '/workspace/compare', icon: ScaleIcon, section: 'Workspace' },
-  { label: 'Media Studio', href: '/workspace/media', icon: FilmIcon, section: 'Workspace' },
-  { label: 'Deep Research', href: '/workspace/research', icon: MagnifyingGlassIcon, section: 'Workspace' },
-  { label: 'Coding workspace', href: '/workspace/coding', icon: CodeBracketSquareIcon, section: 'Workspace' },
-  { label: 'Projects', href: '/workspace/projects', icon: FolderIcon, section: 'Organize', description: 'Group chats by project' },
-  { label: 'Knowledge base', href: '/workspace/knowledge', icon: CircleStackIcon, section: 'Organize', description: 'Manage reference material' },
-  { label: 'Agents', href: '/workspace/agents', icon: SparklesIcon, section: 'Organize', description: 'Open reusable assistants' },
-  { label: 'Usage', href: '/workspace/usage', icon:   CpuChipIcon, section: 'Workspace' },
-  { label: 'History', href: '/workspace#recent-conversations', icon: ArchiveBoxIcon, section: 'Organize', description: 'Manage recent conversations' },
+export type WorkspaceViewer = {
+  name: string | null
+  email: string | null
+  role: 'USER' | 'ADMIN' | 'SUPER_ADMIN'
+  isOwner: boolean
+  canAccessAdmin?: boolean
+}
+
+type NavSection = 'Workspace' | 'Projects & Intelligence' | 'Activity' | 'Account' | 'Administration'
+
+type SidebarNavItem = {
+  label: string
+  href: string
+  icon: typeof LayoutGrid
+  section: NavSection
+  accentClass: string
+  adminOnly?: boolean
+}
+
+// Temporarily hide standalone AI Studio nav during Chat Prompt Engineering consolidation evaluation.
+// All /workspace/ai-studio code, workflows, orchestration, and user data remain preserved.
+const SHOW_STANDALONE_AI_STUDIO_NAV = true
+
+const SIDEBAR_ITEMS: readonly SidebarNavItem[] = [
+  { label: 'Overview', href: '/workspace', icon: LayoutGrid, section: 'Workspace', accentClass: 'ds-accent-overview' },
+  { label: 'Chat', href: '/workspace/chat', icon: MessageSquare, section: 'Workspace', accentClass: 'ds-accent-chat' },
+  { label: 'AI Studio', href: '/workspace/ai-studio', icon: Sparkles, section: 'Workspace', accentClass: 'ds-accent-workflows' },
+  { label: 'Deep Research', href: '/workspace/research', icon: Search, section: 'Workspace', accentClass: 'ds-accent-research' },
+  { label: 'Media Studio', href: '/workspace/media', icon: Film, section: 'Workspace', accentClass: 'ds-accent-media' },
+  { label: 'Projects', href: '/workspace/projects', icon: FolderKanban, section: 'Projects & Intelligence', accentClass: 'ds-accent-projects' },
+  { label: 'Knowledge Base', href: '/workspace/knowledge', icon: Database, section: 'Projects & Intelligence', accentClass: 'ds-accent-knowledge' },
+  { label: 'Data Lab', href: '/workspace/data-lab', icon: BarChart3, section: 'Projects & Intelligence', accentClass: 'ds-accent-data-lab' },
+  { label: 'Agents', href: '/workspace/agents', icon: Bot, section: 'Projects & Intelligence', accentClass: 'ds-accent-agents' },
+  { label: 'History', href: '/workspace/history', icon: Archive, section: 'Activity', accentClass: 'ds-accent-history' },
+  { label: 'Usage', href: '/workspace/usage', icon: Activity, section: 'Activity', accentClass: 'ds-accent-usage' },
+  { label: 'Plans & Models', href: '/workspace/premium', icon: Crown, section: 'Account', accentClass: 'ds-accent-premium' },
+  { label: 'Settings', href: '/workspace/settings', icon: Settings, section: 'Account', accentClass: 'ds-accent-settings' },
+  { label: 'Admin Panel', href: '/admin', icon: Shield, section: 'Administration', accentClass: 'ds-accent-admin', adminOnly: true },
 ]
+
+const SECTION_ORDER: readonly NavSection[] = ['Workspace', 'Projects & Intelligence', 'Activity', 'Account', 'Administration']
 
 type SidebarProps = {
   collapsed: boolean
   onToggle: () => void
-  viewer: {
-    name: string | null
-    email: string | null
-    role: 'USER' | 'ADMIN' | 'SUPER_ADMIN'
-    isOwner: boolean
-    canCompare: boolean
-  }
+  mobileOpen?: boolean
+  onCloseMobile?: () => void
+  viewer?: WorkspaceViewer | null
 }
 
-export function AppSidebar({ viewer, collapsed, onToggle }: SidebarProps) {
-  const router = useRouter()
+export function AppSidebar({
+  viewer = null,
+  collapsed,
+  onToggle,
+  mobileOpen = false,
+  onCloseMobile,
+}: SidebarProps) {
   const pathname = usePathname()
+  const { theme, toggleTheme } = useTheme()
+  const { effectiveQuality } = useMotion()
+  const motionStopped = effectiveQuality === 'static'
+  const isDark = theme === 'dark'
+  const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+  const [railRect, setRailRect] = useState<{ top: number; height: number; visible: boolean }>({
+    top: 0,
+    height: 32,
+    visible: false,
+  })
+  const mobilePresence = usePresenceState(mobileOpen, 240)
+  const [openSections, setOpenSections] = useState<Record<NavSection, boolean>>({
+    Workspace: true,
+    'Projects & Intelligence': true,
+    Activity: true,
+    Account: true,
+    Administration: true,
+  })
+  const toggleSection = (sec: NavSection) =>
+    setOpenSections((prev) => ({ ...prev, [sec]: !prev[sec] }))
 
-  const visibleNavigation = navigation.filter(
-    (item) => item.label !== 'Compare models' || viewer.canCompare
+  const showAdmin = Boolean(
+    viewer?.canAccessAdmin ?? (viewer && (viewer.isOwner || viewer.role === 'ADMIN' || viewer.role === 'SUPER_ADMIN')),
   )
 
-  const grouped = visibleNavigation.reduce<Record<string, typeof navigation>>((groups, item) => {
-    groups[item.section] = [...(groups[item.section] ?? []), item]
-    return groups
-  }, {})
+  useEffect(() => {
+    if (!mobileOpen) return
+    closeBtnRef.current?.focus()
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseMobile?.()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileOpen, onCloseMobile])
 
-  const sidebarClasses = `
-    fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-sidebar transition-all duration-300
-    invisible -translate-x-full peer-checked:visible peer-checked:translate-x-0 lg:visible lg:translate-x-0
-    ${collapsed ? 'w-[72px]' : 'w-[264px]'}
-  `
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      const nav = navRef.current
+      if (!nav) return
+      const activeEl = nav.querySelector<HTMLElement>('[data-active="true"]')
+      if (!activeEl) {
+        setRailRect((prev) => (prev.visible ? { ...prev, visible: false } : prev))
+        return
+      }
+      const navBox = nav.getBoundingClientRect()
+      const elBox = activeEl.getBoundingClientRect()
+      const top = elBox.top - navBox.top + nav.scrollTop
+      setRailRect({ top, height: Math.max(24, elBox.height), visible: true })
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [pathname, collapsed, openSections])
+
+  const visibleItems = SIDEBAR_ITEMS.filter((item) => {
+    if (!SHOW_STANDALONE_AI_STUDIO_NAV && item.href === '/workspace/ai-studio') return false
+    if (item.adminOnly && !showAdmin) return false
+    return true
+  })
+
+  const renderSidebarBody = (mode: 'desktop' | 'tablet-rail' | 'mobile') => {
+    const isMobileDrawer = mode === 'mobile'
+    const compact = mode === 'tablet-rail' || (mode === 'desktop' && collapsed)
+    const closeIfMobile = isMobileDrawer ? onCloseMobile : undefined
+
+    const glassActive = effectiveQuality !== 'static'
+    return (
+      <div
+        data-effect="liquid-glass"
+        data-quality={effectiveQuality}
+        className={`flex h-full min-h-0 flex-col text-[var(--ds-text)] ${
+          glassActive ? 'bg-[var(--ds-sidebar)]/88 backdrop-blur-md' : 'bg-[var(--ds-sidebar)]'
+        }`}
+      >
+        {/* Header */}
+        <div
+          className={`flex h-14 shrink-0 items-center border-b border-[var(--ds-line)] px-3 ${
+            compact ? 'justify-center' : 'justify-between'
+          }`}
+        >
+          {!compact ? (
+            <OmniBrand href="/workspace" />
+          ) : (
+            <Link
+              href="/workspace"
+              aria-label="OmniAI Studio Overview"
+              title="OmniAI Studio Overview"
+              className="flex h-9 w-9 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-line-strong)]"
+            >
+              <OmniLogoMark size="md" />
+            </Link>
+          )}
+
+          {mode === 'desktop' && !compact && (
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--ds-text-3)] transition-colors duration-150 hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-line-strong)]"
+            >
+              <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          )}
+
+          {isMobileDrawer && (
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close workspace navigation"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md text-[var(--ds-text-2)] transition-colors duration-150 hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-line-strong)]"
+            >
+              <X className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+
+        {/* Primary Actions */}
+        <div className={`shrink-0 space-y-1.5 border-b border-[var(--ds-line)] ${compact ? 'px-2 py-2.5' : 'px-3 py-2.5'}`}>
+          <Link
+            href="/workspace/chat"
+            onClick={closeIfMobile}
+            aria-label={compact ? 'New conversation' : undefined}
+            title={compact ? 'New conversation' : undefined}
+            className={`ds-btn-primary inline-flex w-full cursor-pointer items-center justify-center gap-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-line-strong)] ${
+              compact ? 'h-9 px-0' : 'h-9 px-3 text-[13px]'
+            } ${isMobileDrawer ? 'min-h-[44px]' : ''}`}
+          >
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            {!compact && <span>New conversation</span>}
+          </Link>
+
+          <button
+            type="button"
+            data-motion-id="MOTION-000444"
+            data-motion-tier="S"
+            onClick={() => {
+              closeIfMobile?.()
+              openCommandPalette()
+            }}
+            aria-label="Open Command Palette"
+            title={compact ? 'Search / Command Palette (⌘K)' : undefined}
+            className={`flex w-full cursor-pointer items-center rounded-md border border-[var(--ds-line)] bg-[var(--ds-panel-2)] text-xs text-[var(--ds-text-2)] transition-colors duration-150 hover:border-[var(--ds-line-strong)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-line-strong)] ${
+              compact ? 'h-9 justify-center px-0' : 'h-8 justify-between gap-2 px-2.5'
+            } ${isMobileDrawer ? 'min-h-[44px]' : ''}`}
+          >
+            <span className="inline-flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0 text-[var(--ds-text-3)]" strokeWidth={1.75} aria-hidden="true" />
+              {!compact && <span className="truncate">Search…</span>}
+            </span>
+            {!compact && (
+              <kbd className="omni-kbd shrink-0 rounded border border-[var(--ds-line-strong)] bg-[var(--ds-panel)] px-1.5 py-0.5 text-[10px] text-[var(--ds-text-3)]">
+                ⌘K
+              </kbd>
+            )}
+          </button>
+
+          {mode === 'desktop' && compact && (
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="flex h-8 w-full cursor-pointer items-center justify-center rounded-md text-[var(--ds-text-3)] transition-colors duration-150 hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-line-strong)]"
+            >
+              <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+
+        {/* Independently Scrollable Navigation */}
+        <nav
+          ref={mode === 'desktop' ? navRef : undefined}
+          aria-label="Workspace navigation"
+          className={`omni-scrollbar-subtle relative min-h-0 flex-1 overflow-y-auto ${compact ? 'space-y-1.5 px-2 py-2' : 'space-y-3.5 px-2.5 py-2.5'}`}
+        >
+          {/* MOTION-0123: Elastic active route rail gliding across sidebar links */}
+          {mode === 'desktop' && railRect.visible && (
+            <div
+              aria-hidden="true"
+              data-motion-id="MOTION-0123"
+              style={{
+                transform: `translate3d(0, ${railRect.top}px, 0)`,
+                height: `${railRect.height}px`,
+                transition:
+                  effectiveQuality === 'static'
+                    ? 'none'
+                    : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), height 200ms ease',
+              }}
+              className="pointer-events-none absolute left-1 top-0 z-10 w-[2.5px] rounded-full bg-[var(--ds-accent)] shadow-[0_0_8px_var(--ds-accent)]"
+            />
+          )}
+          {SECTION_ORDER.map((section, groupIndex) => {
+            const items = visibleItems.filter((item) => item.section === section)
+            if (items.length === 0) return null
+            return (
+              <div key={section}>
+                {groupIndex > 0 && compact && (
+                  <div aria-hidden="true" className="mx-1.5 mb-1.5 h-px bg-[var(--ds-line)]" />
+                )}
+                {!compact ? (
+                  <SidebarAccordionMotion
+                    title={section}
+                    open={openSections[section] ?? true}
+                    onToggle={() => toggleSection(section)}
+                  >
+                    <div className="space-y-0.5 pt-0.5">
+                      {items.map((item) => {
+                        const Icon = item.icon
+                        const active =
+                          item.href === '/workspace'
+                            ? pathname === '/workspace'
+                            : pathname === item.href || pathname.startsWith(`${item.href}/`)
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={closeIfMobile}
+                            data-active={active ? 'true' : undefined}
+                            aria-current={active ? 'page' : undefined}
+                            className={`ds-nav-item ${item.accentClass} cursor-pointer text-[13px] ${
+                              isMobileDrawer ? 'min-h-[44px] gap-2.5 px-2.5 py-2' : 'h-8 gap-2.5 px-2.5'
+                            }`}
+                          >
+                            <Icon className="ds-nav-icon h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  </SidebarAccordionMotion>
+                ) : (
+                  <div className="space-y-0.5">
+                    {items.map((item) => {
+                      const Icon = item.icon
+                      const active =
+                        item.href === '/workspace'
+                          ? pathname === '/workspace'
+                          : pathname === item.href || pathname.startsWith(`${item.href}/`)
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={closeIfMobile}
+                          data-active={active ? 'true' : undefined}
+                          aria-current={active ? 'page' : undefined}
+                          aria-label={item.label}
+                          title={item.label}
+                          className={`ds-nav-item ${item.accentClass} h-8 cursor-pointer justify-center px-0 text-[13px]`}
+                        >
+                          <Icon className="ds-nav-icon h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </nav>
+
+        {/* Refined Account Footer */}
+        <div className={`shrink-0 border-t border-[var(--ds-line)] ${compact ? 'space-y-1 p-2' : 'space-y-1 p-2.5'}`}>
+          <div className={`flex items-center ${compact ? 'flex-col gap-1' : 'gap-1'}`}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={compact ? (isDark ? 'Light mode' : 'Dark mode') : undefined}
+              className={`flex flex-1 cursor-pointer items-center rounded-md text-xs font-medium text-[var(--ds-text-2)] transition-colors duration-150 hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-line-strong)] ${
+                compact ? 'h-8 w-full justify-center px-0' : isMobileDrawer ? 'min-h-[44px] gap-2.5 px-2.5' : 'h-8 gap-2.5 px-2'
+              }`}
+            >
+              <span
+                key={theme}
+                data-motion-id="MOTION-0138"
+                className="inline-flex shrink-0 items-center justify-center"
+                style={{
+                  animation:
+                    effectiveQuality === 'static'
+                      ? 'none'
+                      : 'omniCelestialSwap 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both',
+                }}
+              >
+                {isDark ? (
+                  <Sun className="h-4 w-4 shrink-0 text-[var(--ds-text-3)]" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Moon className="h-4 w-4 shrink-0 text-[var(--ds-text-3)]" strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </span>
+              {!compact && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}
+            </button>
+          </div>
+
+          {viewer ? (
+            <div
+              className={`flex items-center rounded-md ${
+                compact ? 'flex-col justify-center gap-1.5 py-1' : 'gap-2.5 px-2 py-1.5'
+              }`}
+            >
+              <div
+                title={compact ? viewer.name || viewer.email || 'Account' : undefined}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--ds-line-strong)] bg-[var(--ds-panel-2)] text-[11px] font-semibold text-[var(--ds-text)]"
+              >
+                {(viewer.name || viewer.email || 'U').slice(0, 1).toUpperCase()}
+              </div>
+              {!compact && (
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium text-[var(--ds-text)]">
+                    {viewer.name || viewer.email || 'Account'}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--ds-text-3)]">
+                    {viewer.isOwner ? 'Owner' : viewer.role === 'ADMIN' ? 'Admin' : 'Member'}
+                  </p>
+                </div>
+              )}
+              <button
+                type="button"
+                aria-label="Sign out"
+                title="Sign out"
+                onClick={() => signOut({ callbackUrl: '/auth/signin' })}
+                className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ds-text-3)] transition-colors duration-150 hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-line-strong)] ${
+                  isMobileDrawer ? 'h-10 w-10' : 'h-7 w-7'
+                }`}
+              >
+                <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/auth/signin"
+              onClick={closeIfMobile}
+              title={compact ? 'Sign in' : undefined}
+              className={`flex items-center rounded-md text-xs font-medium text-[var(--ds-text-2)] transition-colors duration-150 hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] ${
+                compact ? 'h-8 justify-center px-0' : 'h-8 gap-2 px-2'
+              }`}
+            >
+              <LogIn className="h-4 w-4 shrink-0 text-[var(--ds-text-3)]" strokeWidth={1.75} aria-hidden="true" />
+              {!compact && <span>Sign in</span>}
+            </Link>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
-      {/* Mobile Overlay */}
-      <label htmlFor="workspace-menu" aria-label="Close workspace navigation" className="fixed inset-0 z-30 hidden cursor-pointer bg-slate-950/30 peer-checked:max-lg:block" />
-      <aside id="workspace-sidebar" className={sidebarClasses}>
-        {/* Header */}
-        <div className={`flex h-[72px] items-center px-5 border-b border-border ${collapsed ? 'justify-center' : 'justify-between'}`}>
-          {!collapsed && (
-            <Link href="/" className="flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
-                <SparklesIcon className="h-4 w-4" />
-              </span>
-              <span className="text-sm font-semibold">OmniAI <span className="text-text-secondary">Studio</span></span>
-            </Link>
-          )}
-          {collapsed && (
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
-              <SparklesIcon className="h-4 w-4" />
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden lg:flex"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={onToggle}
+      {/* Mobile slide-over drawer (< md) with true open/close presence choreography (MOTION-0122) */}
+      {mobilePresence.rendered && (
+        <div
+          data-motion-id="MOTION-0122"
+          data-state={mobilePresence.phase}
+          className="fixed inset-0 z-50 md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Workspace navigation"
+        >
+          <div
+            className={`fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-200 ${
+              mobilePresence.phase === 'entered' ? 'opacity-100' : 'opacity-0'
+            }`}
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <aside
+            style={{
+              transform: mobilePresence.phase === 'entered' ? 'translate3d(0, 0, 0)' : 'translate3d(-100%, 0, 0)',
+              transition:
+                effectiveQuality === 'static'
+                  ? 'none'
+                  : 'transform 240ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+            className="fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-[var(--ds-line)] bg-[var(--ds-panel)] shadow-xl"
           >
-            {collapsed ? <ChevronRightIcon className="h-4 w-4" /> : <ChevronLeftIcon className="h-4 w-4" />}
-          </Button>
-          <label htmlFor="workspace-menu" aria-label="Close workspace navigation" className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg lg:hidden">
-            <XMarkIcon className="h-4 w-4" />
-          </label>
+            {renderSidebarBody('mobile')}
+          </aside>
         </div>
+      )}
 
-        {/* New Chat Button */}
-        <div className="p-4">
-          <Link href="/workspace/chat" className="block">
-            <Button className="w-full" size={collapsed ? 'icon' : 'default'}>
-              <PlusIcon className={`${collapsed ? '' : 'mr-2'} h-4 w-4`} />
-              {!collapsed && "New chat"}
-            </Button>
-          </Link>
-        </div>
-
-        {/* Navigation */}
-        <nav aria-label="Workspace navigation" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-2">
-          {Object.entries(grouped).map(([section, items]) => (
-            <div key={section} className="border-b border-border pb-4">
-              {!collapsed && (
-                <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
-                  {section}
-                </p>
-              )}
-              <div className="space-y-0.5">
-                {items.map((item) => {
-                  const Icon = item.icon
-                  const active = pathname === item.href || (item.href !== '/workspace' && pathname.startsWith(`${item.href}/`))
-                  return (
-                    <Link
-                      key={item.label}
-                      href={item.href}
-                      aria-current={active ? 'page' : undefined}
-                      className={`
-                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors
-                        hover:bg-background
-                        ${active ? 'bg-primary/10 text-primary font-medium' : 'text-text-secondary hover:text-foreground'}
-                        ${collapsed ? 'justify-center px-0' : ''}
-                      `}
-                      title={collapsed ? item.label : undefined}
-                    >
-                      <Icon className="h-5 w-5 shrink-0" />
-                      {!collapsed && (
-                        <span className="min-w-0">
-                          <span className="block">{item.label}</span>
-                          {item.description && <span className="block text-xs font-normal text-text-secondary">{item.description}</span>}
-                        </span>
-                      )}
-                    </Link>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-
-        </nav>
-
-        {/* Footer / Profile */}
-        <div className="border-t border-border p-3 space-y-2">
-          {viewer.isOwner && !collapsed && (
-            <Link href="/admin" className="block">
-              <Button variant="outline" className="w-full text-xs h-8">
-                Admin Panel
-              </Button>
-            </Link>
-          )}
-
-          <div className={`flex items-center gap-3 rounded-lg p-2 ${collapsed ? 'justify-center' : ''}`}>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-              {(viewer.name || viewer.email || 'U').slice(0, 1).toUpperCase()}
-            </div>
-            {!collapsed && (
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium">{viewer.name || viewer.email || 'Account'}</p>
-                <p className="truncate text-[10px] text-text-secondary">{viewer.isOwner ? 'Owner' : viewer.role}</p>
-              </div>
-            )}
-            {!collapsed && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label="Sign out"
-                onClick={() => signOut({ callbackUrl: '/auth/signin' })}
-              >
-                <ArrowRightOnRectangleIcon className="h-4 w-4 text-text-secondary" />
-              </Button>
-            )}
-          </div>
-        </div>
+      {/* Desktop & tablet adaptive sticky sidebar with collapse inertia (MOTION-0124) */}
+      <aside
+        id="workspace-sidebar"
+        data-motion-id="MOTION-0124"
+        className={`hidden md:sticky md:top-0 md:flex md:h-dvh md:shrink-0 md:flex-col md:border-r md:border-[var(--ds-line)] md:bg-[var(--ds-panel)] transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          collapsed ? 'md:w-[64px]' : 'md:w-[256px]'
+        }`}
+      >
+        {renderSidebarBody('desktop')}
       </aside>
     </>
   )

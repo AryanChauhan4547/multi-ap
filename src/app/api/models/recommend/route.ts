@@ -31,7 +31,11 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   if (!hasPlatformAccess(user)) return NextResponse.json({ error: 'An active subscription or trial is required.' }, { status: 402 })
   if (!isTrustedSameOrigin(request)) return NextResponse.json({ error: 'Request origin rejected.' }, { status: 403 })
-  if (!(await consumeRateLimit('auto-model-recommend', user.id, 30, 3600))) return NextResponse.json({ error: 'Auto mode recommendation limit reached.', }, { status: 429 })
+  const rl = (await consumeRateLimit('auto-model-recommend', user.id, 30, 3600)) as { status: string } | boolean
+  if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
+    const limited = (typeof rl === 'boolean' ? !rl : rl.status === 'limited')
+    return NextResponse.json({ error: limited ? 'Auto mode recommendation limit reached.' : 'Rate limiting unavailable.' }, { status: limited ? 429 : 503 })
+  }
   const body = await readBoundedJsonRequest(request, MAX_COMPOSED_PROMPT_CHARS * 6 + 4096)
   if (!body.ok) return NextResponse.json({ error: body.reason === 'too_large' ? 'Request is too large.' : 'Invalid request body.' }, { status: body.reason === 'too_large' ? 413 : 400 })
   const parsed = schema.safeParse(body.value)

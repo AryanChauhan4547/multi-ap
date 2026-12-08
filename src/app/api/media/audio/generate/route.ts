@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { getCurrentUser } from '@/lib/current-user'
 import { hasPlatformAccess, isOwnerAccount, hasAudioEntitlement, isAudioModelEntitled } from '@/lib/access-control'
 import { isTrustedSameOrigin } from '@/lib/http-security'
-import { consumeRateLimit } from '@/lib/rate-limit'
+import { consumeRateLimit, isRateLimitAllowed } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { getPrisma } from '@/lib/prisma'
 import { isImageProviderConfigured } from '@/lib/image-providers'
@@ -38,8 +38,9 @@ export async function POST(request: Request) {
   if (!hasPlatformAccess(user)) return jsonError('An active subscription or trial is required.', 402)
   if (!isTrustedSameOrigin(request)) return jsonError('Request origin rejected.', 403)
 
-  const rateLimitResult = await consumeRateLimit('audio-generate', user.id, 10, 3600)
-  if (!rateLimitResult) return jsonError('Audio generation limit reached. Try again later.', 429)
+  const rateStatus = isRateLimitAllowed(await consumeRateLimit('audio-generate', user.id, 10, 3600))
+  if (rateStatus === 'limited') return jsonError('Audio generation limit reached. Try again later.', 429)
+  if (rateStatus === 'unavailable') return jsonError('Rate limiting is temporarily unavailable.', 503)
 
   const body = await readBoundedJsonRequest(request, 8000)
   if (!body.ok) return jsonError('Invalid request body.', 400)

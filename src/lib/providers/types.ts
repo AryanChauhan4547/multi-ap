@@ -1,4 +1,4 @@
-export const TEXT_PROVIDER_KEYS = ['freellmapi', 'openai', 'anthropic', 'gemini', 'xai', 'deepseek', 'alibaba', 'openrouter', 'mistral', 'cohere', 'perplexity', 'moonshot', 'groq', 'bedrock', 'ollama', 'llama', 'replicate', 'meshapi'] as const
+export const TEXT_PROVIDER_KEYS = ['openai', 'anthropic', 'gemini', 'deepseek', 'groq', 'ollama'] as const
 export type TextProviderKey = typeof TEXT_PROVIDER_KEYS[number]
 
 export const VIDEO_SEARCH_PROVIDER_KEYS = ['youtube', 'vimeo', 'dailymotion'] as const
@@ -28,5 +28,11 @@ export type ProviderStreamEvent =
 export interface TextProviderAdapter {
   readonly providerKey: TextProviderKey
   generateText(modelId: string, prompt: string, signal?: AbortSignal): Promise<string>
-  streamText(modelId: string, messages: ChatInputMessage[], signal?: AbortSignal, maxOutputTokens?: number): Promise<Response>
+  streamText(
+    modelId: string,
+    messages: ChatInputMessage[],
+    signal?: AbortSignal,
+    maxOutputTokens?: number,
+    options?: { reasoningEffort?: 'none' | 'low' | 'medium' | 'high' },
+  ): Promise<Response>
 }
