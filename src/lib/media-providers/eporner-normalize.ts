@@ -1,4 +1,4 @@
-import { epornerListingUrl, epornerThumbnailUrl } from './eporner-player.ts'
+import { epornerListingUrl, epornerPlayerUrl, epornerThumbnailUrl } from './eporner-player.ts'
 import {
   countrySearchKeyword,
   languageSearchKeyword,
@@ -11,6 +11,7 @@ export type EpornerCatalogEntry = {
   title: string
   keywords?: string | null
   url?: string | null
+  embed?: string | null
   views?: number
   rate?: string | number
   length_sec?: number
@@ -137,7 +138,7 @@ export function normalizeEpornerCatalogEntries(
       id: entry.id,
       title: entry.title,
       url: listing,
-      preview: null,
+      preview: epornerPlayerUrl(entry.embed, entry.id),
       thumbnail,
       thumbnails,
       source: 'Eporner',

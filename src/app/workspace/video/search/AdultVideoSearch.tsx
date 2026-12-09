@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { filterAdultVideoResults, type AdultVideoSource, type DurationFilter } from '@/lib/media-providers/adult-search-options'
-import { epornerListingUrl, epornerThumbnailUrl } from '@/lib/media-providers/eporner-player'
+import { epornerListingUrl, epornerPlayerUrl, epornerThumbnailUrl } from '@/lib/media-providers/eporner-player'
 
 export type { DurationFilter } from '@/lib/media-providers/adult-search-options'
 
@@ -69,6 +69,22 @@ function resolvePreviewFrames(video: Video): string[] {
   return Array.from(new Set([defaultThumb, ...sanitized].filter((src): src is string => Boolean(src))))
 }
 
+function toThumbProxyUrl(raw?: string): string | undefined {
+  if (!raw) return undefined
+  return `/api/media/eporner/thumb?${new URLSearchParams({ url: raw })}`
+}
+
+function samplePreviewFrames(frames: string[], maxFrames = 8): string[] {
+  if (frames.length <= maxFrames) return frames
+  const sampled: string[] = [frames[0]]
+  const step = (frames.length - 1) / (maxFrames - 1)
+  for (let i = 1; i < maxFrames - 1; i += 1) {
+    sampled.push(frames[Math.round(i * step)])
+  }
+  sampled.push(frames[frames.length - 1])
+  return Array.from(new Set(sampled))
+}
+
 function VideoCardThumbnail({
   video,
   previewEnabled,
@@ -76,54 +92,82 @@ function VideoCardThumbnail({
   video: Video
   previewEnabled: boolean
 }) {
-  const frames = useMemo(() => resolvePreviewFrames(video), [video])
+  const frames = useMemo(() => samplePreviewFrames(resolvePreviewFrames(video), 8), [video])
   const [hovered, setHovered] = useState(false)
   const [frameIndex, setFrameIndex] = useState(0)
-  const [proxyFrames, setProxyFrames] = useState<Set<string>>(() => new Set())
+  const [loadedSet, setLoadedSet] = useState<Set<string>>(() => new Set())
   const [brokenSet, setBrokenSet] = useState<Set<string>>(() => new Set())
-  const preloadedRef = useRef(false)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const usableFrames = useMemo(
     () => frames.filter((src) => !brokenSet.has(src)),
     [frames, brokenSet],
   )
 
-  const resolveSrc = (raw?: string) => {
-    if (!raw) return undefined
-    return proxyFrames.has(raw) ? `/api/media/image-proxy?${new URLSearchParams({ url: raw })}` : raw
-  }
+  const readyFrames = useMemo(() => {
+    const loaded = usableFrames.filter((src) => loadedSet.has(src))
+    if (loaded.length > 0) return loaded
+    return usableFrames.slice(0, 1)
+  }, [usableFrames, loadedSet])
 
-  // Preload all storyboard frames on first hover so playback is smooth and instant
-  useEffect(() => {
-    if (!hovered || !previewEnabled || usableFrames.length <= 1 || preloadedRef.current) return
-    preloadedRef.current = true
-    for (const src of usableFrames) {
-      const img = new window.Image()
-      img.referrerPolicy = 'no-referrer'
-      img.src = resolveSrc(src) ?? src
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hovered, previewEnabled, usableFrames.length, proxyFrames])
-
+  // Preload sampled storyboard frames on hover (StrictMode-safe)
   useEffect(() => {
     if (!hovered || !previewEnabled || usableFrames.length <= 1) return
-    // Smooth 10–20s continuous storyboard preview (15 frames × 850ms ≈ 12.8s per loop)
-    const interval = window.setInterval(() => {
-      setFrameIndex((prev) => (prev + 1) % usableFrames.length)
-    }, 850)
-    return () => window.clearInterval(interval)
-  }, [hovered, previewEnabled, usableFrames.length])
+    for (const raw of usableFrames) {
+      if (loadedSet.has(raw) || brokenSet.has(raw)) continue
+      const proxied = toThumbProxyUrl(raw)
+      if (!proxied) continue
+      const img = new window.Image()
+      img.onload = () => {
+        if (!mountedRef.current) return
+        setLoadedSet((prev) => {
+          if (prev.has(raw)) return prev
+          const next = new Set(prev)
+          next.add(raw)
+          return next
+        })
+      }
+      img.onerror = () => {
+        if (!mountedRef.current) return
+        setBrokenSet((prev) => {
+          if (prev.has(raw)) return prev
+          const next = new Set(prev)
+          next.add(raw)
+          return next
+        })
+      }
+      img.src = proxied
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hovered, previewEnabled, usableFrames])
 
-  const rawActiveSrc = usableFrames[frameIndex % Math.max(1, usableFrames.length)]
-  const activeSrc = resolveSrc(rawActiveSrc)
-  const showPreviewUi = hovered && previewEnabled && usableFrames.length > 1
+  useEffect(() => {
+    if (!hovered || !previewEnabled || readyFrames.length <= 1) return
+    const interval = window.setInterval(() => {
+      setFrameIndex((prev) => (prev + 1) % readyFrames.length)
+    }, 650)
+    return () => window.clearInterval(interval)
+  }, [hovered, previewEnabled, readyFrames.length])
+
+  const rawActiveSrc = hovered && previewEnabled
+    ? readyFrames[frameIndex % Math.max(1, readyFrames.length)]
+    : usableFrames[0]
+  const activeSrc = toThumbProxyUrl(rawActiveSrc)
+  const showPreviewUi = hovered && previewEnabled && readyFrames.length > 1
 
   return (
     <span
       className="relative block h-full w-full"
       onMouseEnter={() => {
         setHovered(true)
-        if (previewEnabled && usableFrames.length > 1) {
+        if (previewEnabled && readyFrames.length > 1) {
           setFrameIndex(1)
         }
       }}
@@ -135,19 +179,12 @@ function VideoCardThumbnail({
       {activeSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          key={activeSrc}
           src={activeSrc}
           alt={video.title}
           loading="lazy"
           decoding="async"
-          referrerPolicy="no-referrer"
           onError={() => {
             if (!rawActiveSrc) return
-            if (!proxyFrames.has(rawActiveSrc)) {
-              setProxyFrames((previous) => new Set(previous).add(rawActiveSrc))
-              preloadedRef.current = false
-              return
-            }
             setBrokenSet((previous) => new Set(previous).add(rawActiveSrc))
           }}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -180,7 +217,7 @@ function VideoCardThumbnail({
         <span className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-black/50">
           <span
             className="block h-full bg-[var(--omni-accent)] transition-all duration-150"
-            style={{ width: `${((frameIndex + 1) / usableFrames.length) * 100}%` }}
+            style={{ width: `${(((frameIndex % readyFrames.length) + 1) / readyFrames.length) * 100}%` }}
           />
         </span>
       )}
@@ -216,9 +253,16 @@ export function AdultVideoSearch({
   onWatch?: (video: Video) => void
 }) {
   const playerRef = useRef<HTMLElement>(null)
+  const videoElRef = useRef<HTMLVideoElement>(null)
+  const resumeTimeRef = useRef(0)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const [previewEnabled, setPreviewEnabled] = useState(true)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [qualityState, setQualityState] = useState<{
+    videoId: string
+    qualities: string[]
+    selectedQuality: string
+  } | null>(null)
 
   const filteredResults = useMemo(
     () => filterAdultVideoResults(results, durationFilter),
@@ -227,6 +271,42 @@ export function AdultVideoSearch({
 
   const selected = selectedIndex !== null ? filteredResults[selectedIndex] ?? null : null
   const listingUrl = selected ? epornerListingUrl(selected.url, selected.id) : undefined
+  const isEpornerStreamable = Boolean(selected && selected.source === 'Eporner' && /^[A-Za-z0-9]{11}$/.test(selected.id))
+  const qualities = isEpornerStreamable && selected && qualityState?.videoId === selected.id
+    ? qualityState.qualities
+    : []
+  const selectedQuality = isEpornerStreamable && selected && qualityState?.videoId === selected.id
+    ? qualityState.selectedQuality
+    : ''
+  const streamUrl = isEpornerStreamable && selected
+    ? `/api/media/eporner/stream?${new URLSearchParams({
+        id: selected.id,
+        ...(selectedQuality ? { quality: selectedQuality } : {}),
+      })}`
+    : null
+  const playerUrl = selected ? epornerPlayerUrl(selected.preview, selected.id) : null
+
+  useEffect(() => {
+    if (!isEpornerStreamable || !selected) return
+    const targetId = selected.id
+    let active = true
+    fetch(`/api/media/eporner/stream?${new URLSearchParams({ id: targetId, meta: '1' })}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { qualities?: string[]; defaultQuality?: string | null } | null) => {
+        if (!active || !data?.qualities?.length) return
+        setQualityState({
+          videoId: targetId,
+          qualities: data.qualities,
+          selectedQuality: data.defaultQuality ?? data.qualities[0],
+        })
+      })
+      .catch(() => {
+        // ignore quality metadata errors; default stream still plays
+      })
+    return () => {
+      active = false
+    }
+  }, [isEpornerStreamable, selected])
 
   useEffect(() => {
     if (!selected) return
@@ -236,6 +316,7 @@ export function AdultVideoSearch({
   const selectVideo = (index: number) => {
     const item = filteredResults[index]
     if (!item) return
+    resumeTimeRef.current = 0
     setSelectedIndex(index)
     onWatch?.(item)
   }
@@ -350,6 +431,33 @@ export function AdultVideoSearch({
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              {qualities.length > 0 && (
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--omni-border)] bg-[var(--omni-surface)] px-2 py-1 text-xs text-[var(--omni-text-muted)]">
+                  <span>Quality</span>
+                  <select
+                    aria-label="Video quality"
+                    value={selectedQuality}
+                    onChange={(event) => {
+                      const nextQuality = event.target.value
+                      if (videoElRef.current && Number.isFinite(videoElRef.current.currentTime)) {
+                        resumeTimeRef.current = videoElRef.current.currentTime
+                      }
+                      setQualityState((prev) => ({
+                        videoId: selected.id,
+                        qualities: prev?.videoId === selected.id ? prev.qualities : qualities,
+                        selectedQuality: nextQuality,
+                      }))
+                    }}
+                    className="bg-transparent font-medium text-[var(--omni-text)] focus:outline-none"
+                  >
+                    {qualities.map((quality) => (
+                      <option key={quality} value={quality} className="bg-zinc-900 text-white">
+                        {quality}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {selectedIndex !== null && selectedIndex > 0 && (
                 <button
                   type="button"
@@ -423,9 +531,43 @@ export function AdultVideoSearch({
             </div>
           </div>
 
-          <div className="flex min-h-32 items-center justify-center bg-black p-4 text-center text-sm text-[var(--omni-text-muted)]">
-            MAU playback is unavailable while Eporner embed authorization is unverified. Use the Eporner link to continue on the provider site.
-          </div>
+          {streamUrl ? (
+            <div className="aspect-video w-full bg-black">
+              <video
+                ref={videoElRef}
+                key={streamUrl}
+                src={streamUrl}
+                poster={resolveThumbnail(selected)}
+                controls
+                autoPlay
+                playsInline
+                preload="metadata"
+                onLoadedMetadata={() => {
+                  if (videoElRef.current && resumeTimeRef.current > 0) {
+                    videoElRef.current.currentTime = resumeTimeRef.current
+                    resumeTimeRef.current = 0
+                  }
+                }}
+                className="h-full w-full bg-black"
+              />
+            </div>
+          ) : playerUrl ? (
+            <div className="aspect-video w-full bg-black">
+              <iframe
+                key={playerUrl}
+                src={playerUrl}
+                title={selected.title}
+                className="h-full w-full border-0"
+                allow="autoplay; fullscreen; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="no-referrer"
+              />
+            </div>
+          ) : (
+            <div className="flex min-h-32 items-center justify-center bg-black p-4 text-center text-sm text-[var(--omni-text-muted)]">
+              In-app playback is unavailable for this video.
+            </div>
+          )}
         </section>
       )}
 
