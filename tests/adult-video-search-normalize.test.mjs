@@ -159,3 +159,16 @@ test('buildEpornerSearchUrl and normalizeEpornerCatalogEntries apply country, la
   assert.equal(items[1].countryCode, 'IN')
   assert.equal(items[1].languageCode, 'hi')
 })
+
+test('provider-supplied embed URL is normalized into preview for in-app playback', () => {
+  const [video] = normalizeEpornerCatalogEntries([
+    {
+      id: 'AbCdEf12345',
+      title: 'Embed clip',
+      url: 'https://www.eporner.com/video-AbCdEf12345/embed-clip/',
+      embed: 'https://www.eporner.com/embed/AbCdEf12345',
+    },
+  ], 1, 'views')
+
+  assert.equal(video.preview, 'https://www.eporner.com/embed/AbCdEf12345/')
+})
