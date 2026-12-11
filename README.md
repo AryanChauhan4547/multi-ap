@@ -1,82 +1,125 @@
 <div align="center">
-  <img src=".github/banner.svg" alt="OmniAI Studio Banner" width="100%" />
 
-  <br /><br />
+<h1>OmniAI Studio</h1>
 
-  <p>
-    <a href="#verification--quality-gates">
-      <img src="https://img.shields.io/badge/TypeScript-Strict_Mode-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
-    </a>
-    <a href="#verification--quality-gates">
-      <img src="https://img.shields.io/badge/Tests-1%2C430_Passing-10B981?style=for-the-badge&logo=vitest&logoColor=white" alt="Tests Passing" />
-    </a>
-    <a href="#architecture">
-      <img src="https://img.shields.io/badge/Inference-Groq_SSE_%2B_Ollama-6366F1?style=for-the-badge" alt="Hybrid Inference" />
-    </a>
-    <a href="LICENSE">
-      <img src="https://img.shields.io/badge/License-MIT-18181B?style=for-the-badge" alt="MIT License" />
-    </a>
-  </p>
+<p>
+  <strong>Hybrid local & cloud AI workspace built for Groq SSE streaming, local macOS Ollama workers, and BYOK provider routing.</strong>
+</p>
 
-  <p>
-    <a href="#-core-capabilities"><strong>Features</strong></a> ·
-    <a href="#-system-architecture"><strong>Architecture</strong></a> ·
-    <a href="#-quick-start"><strong>Quick Start</strong></a> ·
-    <a href="#-verification--quality-gates"><strong>Quality Gates</strong></a> ·
-    <a href="#-contributing"><strong>Contributing</strong></a>
-  </p>
+<p>
+  <a href="#verification">
+    <img src="https://img.shields.io/badge/TypeScript-Strict-18181B?style=flat&logo=typescript&logoColor=3178C6" alt="TypeScript Strict" />
+  </a>
+  <a href="#verification">
+    <img src="https://img.shields.io/badge/Tests-1%2C430_Passing-18181B?style=flat&logo=checkmarx&logoColor=10B981" alt="1,430 Tests Passing" />
+  </a>
+  <a href="#routing-matrix">
+    <img src="https://img.shields.io/badge/Inference-Groq_SSE_%2B_Ollama-18181B?style=flat&logo=ollama&logoColor=white" alt="Groq SSE + Ollama" />
+  </a>
+  <a href="#security--reliability">
+    <img src="https://img.shields.io/badge/Worker_Auth-HMAC--SHA256_JWT-18181B?style=flat&logo=jsonwebtokens&logoColor=38BDF8" alt="HMAC-SHA256 JWT" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-18181B?style=flat" alt="MIT License" />
+  </a>
+</p>
+
+<p>
+  <a href="#why-omniai-studio">Why OmniAI</a>  · 
+  <a href="#architecture">Architecture</a>  · 
+  <a href="#core-capabilities">Capabilities</a>  · 
+  <a href="#quick-start">Quick Start</a>  · 
+  <a href="#verification">Verification</a>  · 
+  <a href="#contributing">Contributing</a>
+</p>
+
 </div>
 
 ---
 
 > [!IMPORTANT]
-> **Built for real-world hybrid AI routing:** OmniAI Studio combines low-latency cloud streaming (**Groq SSE + BYOK**) with self-hosted **local macOS workers** (`ollama:*` and `local-z-image:*`) behind an HMAC-SHA256 authenticated job queue.
+> **Single workspace, dual execution:** Route ultra-fast cloud chat over **Groq SSE** with **BYOK** keys, or dispatch private chat (`ollama:*`) and image generation (`local-z-image:*`) directly to your own **local macOS workers** through an authenticated, fault-tolerant job queue.
 
-<!--
-  TIP: Jab UI ready ho, apni app ka ek clean dark-mode screenshot (.github/preview.png) add karke neeche wali line uncomment kar dena — visual impact direct 2x ho jayega:
-  <p align="center"><img src=".github/preview.png" alt="OmniAI Studio UI Preview" width="100%" /></p>
--->
+## Why OmniAI Studio
 
-## ⚡ Core Capabilities
+Most AI interfaces force a tradeoff between fast cloud APIs and private local compute. OmniAI Studio unifies both behind one control plane:
+
+| Capability | Cloud-Only Wrappers | Local-Only GUIs | **OmniAI Studio** |
+| :--- | :---: | :---: | :---: |
+| **Cloud SSE Token Streaming (Groq)** | Yes | No | **Yes** |
+| **Local macOS Chat Workers (`ollama:*`)** | No | Yes | **Yes** |
+| **Local Image Generation (`local-z-image:*`)** | No | Limited | **Yes** |
+| **BYOK Per-Request Credential Injection** | Partial | N/A | **Yes** |
+| **HMAC-SHA256 Worker Auth & Stale-Job Recovery** | No | No | **Yes** |
+| **Admin Worker, Job Queue & GPU Controls** | No | No | **Yes** |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Web Workspace & Admin UI<br/>Chat · Images · Worker & GPU Panels"]
+    API["Core API & Auth Gateway<br/>HMAC-SHA256 JWT · BYOK Injection"]
+    Queue["Hardened Job Queue<br/>Ownership Checks · Stale-Job Recovery"]
+    Groq["Groq Cloud Provider<br/>SSE Streaming"]
+    Ollama["Local macOS Worker<br/>ollama:* Chat Models"]
+    Image["Local Image Worker<br/>local-z-image:* Pipeline"]
+
+    UI --> API
+    API -->|Cloud Route| Groq
+    API -->|Local Route| Queue
+    Queue --> Ollama
+    Queue --> Image
+
+    style UI fill:#18181B,stroke:#71717A,stroke-width:1.5px,color:#FAFAFA
+    style API fill:#1E1B4B,stroke:#818CF8,stroke-width:1.5px,color:#FAFAFA
+    style Queue fill:#0F172A,stroke:#38BDF8,stroke-width:1.5px,color:#FAFAFA
+    style Groq fill:#052E16,stroke:#22C55E,stroke-width:1.5px,color:#F0FDF4
+    style Ollama fill:#18181B,stroke:#A855F7,stroke-width:1.5px,color:#FAFAFA
+    style Image fill:#18181B,stroke:#EC4899,stroke-width:1.5px,color:#FAFAFA
+```
+
+---
+
+## Core Capabilities
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔀 Hybrid Model Routing</h3>
-      Dynamically routes requests between cloud streaming providers and local macOS compute:
+      <h3>Hybrid Local & Cloud Routing</h3>
+      <p>Model prefixes automatically determine execution targets without switching interfaces:</p>
       <ul>
-        <li><code>ollama:*</code> — Local chat inference workers</li>
-        <li><code>local-z-image:*</code> — Local image generation pipelines</li>
-        <li><strong>Groq SSE</strong> — Low-latency cloud token streaming (<code>src/lib/providers/groq.ts</code>)</li>
+        <li><code>ollama:*</code> dispatches chat inference to connected local macOS Ollama workers.</li>
+        <li><code>local-z-image:*</code> routes image generation to local worker pipelines.</li>
+        <li><strong>Groq SSE</strong> streams low-latency cloud responses via <code>src/lib/providers/groq.ts</code>.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🔐 Hardened Worker Security</h3>
-      Production-grade authentication and queue isolation built directly into the core:
+      <h3>Security & Reliability</h3>
+      <p>Built with strict worker trust boundaries and deterministic queue recovery:</p>
       <ul>
-        <li><strong>HMAC-SHA256 JWT</strong> worker authentication (<code>worker-registry.ts</code>)</li>
-        <li><strong>Job Ownership Enforcement</strong> per worker & request</li>
-        <li><strong>BYOK Injection</strong> — Dynamic per-request provider keys</li>
+        <li><strong>HMAC-SHA256 JWT</strong> verification for worker registration and polling (<code>worker-registry.ts</code>).</li>
+        <li><strong>Job Ownership Enforcement</strong> ensures workers only mutate assigned jobs.</li>
+        <li><strong>Stale-Job Recovery</strong> automatically reclaims orphaned tasks (<code>job-queue.ts</code>).</li>
       </ul>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚙️ Fault-Tolerant Job Queue</h3>
-      Engineered to prevent stuck tasks and dropped local compute jobs:
+      <h3>BYOK Provider Injection</h3>
+      <p>Keep credentials decoupled from deployment infrastructure:</p>
       <ul>
-        <li>Automated <strong>stale-job recovery</strong> (<code>job-queue.ts</code>)</li>
-        <li>Deterministic worker heartbeats & state tracking</li>
-        <li>Clean separation across chat and image worker branches</li>
+        <li>Dynamic per-request <strong>Bring Your Own Key</strong> injection across supported providers.</li>
+        <li>Clean provider abstraction layer built for adding new inference backends.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🖥️ Admin & GPU Control Plane</h3>
-      Full observability and infrastructure management from a unified interface:
+      <h3>Admin & GPU Control Plane</h3>
+      <p>Built-in operational visibility for self-hosted hardware and job pipelines:</p>
       <ul>
-        <li>Dedicated <strong>Admin API routes</strong> & dashboard UI panels</li>
-        <li>Live worker status & active queue inspection</li>
-        <li>Built-in <strong>GPU controls</strong> for local hardware management</li>
+        <li>Dedicated <strong>Admin API routes</strong> and dashboard panels for live worker monitoring.</li>
+        <li>Real-time job queue inspection and <strong>GPU controls</strong> for local compute nodes.</li>
       </ul>
     </td>
   </tr>
@@ -84,41 +127,25 @@
 
 ---
 
-## 🏗️ System Architecture
+## Routing Matrix
 
-```mermaid
-flowchart LR
-    Client["🖥️ Web Client & Admin UI<br/>(Chat · Images · Worker/GPU Panels)"]
-    API["🛡️ Core API & Auth Layer<br/>(HMAC-SHA256 JWT · BYOK Injection)"]
-    Queue["⚙️ Hardened Job Queue<br/>(Ownership Enforcement · Stale-Job Recovery)"]
-    Groq["⚡ Groq Cloud Provider<br/>(SSE Streaming)"]
-    Ollama["🦙 Local macOS Worker<br/>(ollama:* Chat Models)"]
-    Img["🎨 Local Image Worker<br/>(local-z-image:*)"]
-
-    Client --> API
-    API -->|Cloud Stream| Groq
-    API -->|Local Dispatch| Queue
-    Queue --> Ollama
-    Queue --> Img
-
-    style Client fill:#18181B,stroke:#6366F1,stroke-width:2px,color:#F4F4F5
-    style API fill:#1E1B4B,stroke:#818CF8,stroke-width:2px,color:#F4F4F5
-    style Queue fill:#18181B,stroke:#06B6D4,stroke-width:2px,color:#F4F4F5
-    style Groq fill:#064E3B,stroke:#10B981,stroke-width:2px,color:#ECFDF5
-    style Ollama fill:#18181B,stroke:#A855F7,stroke-width:2px,color:#F4F4F5
-    style Img fill:#18181B,stroke:#EC4899,stroke-width:2px,color:#F4F4F5
-```
+| Target Prefix / Provider | Execution Layer | Workload | Transport |
+| :--- | :--- | :--- | :--- |
+| `groq` | Cloud (`src/lib/providers/groq.ts`) | Text / Chat Inference | Server-Sent Events (SSE) |
+| `ollama:*` | Local macOS Worker | Text / Chat Inference | Authenticated Job Queue |
+| `local-z-image:*` | Local macOS Worker | Image Generation | Authenticated Job Queue |
+| **BYOK Providers** | Dynamic Per-Request | Cloud Inference | Provider API |
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
-- **Node.js** & **npm**
-- **Ollama** *(optional — required only when routing `ollama:*` models to a local macOS worker)*
+- **Node.js** and **npm**
+- **Ollama** *(optional — required only for `ollama:*` local macOS worker routing)*
 
-### Local Setup
+### Install & Verify Locally
 
 ```bash
 # 1. Clone the repository
@@ -128,49 +155,67 @@ cd multi-ap
 # 2. Install dependencies
 npm install
 
-# 3. Verify TypeScript, lint, build, and tests
+# 3. Run typecheck, lint, production build, and test suite
 npx tsc --noEmit && npm run lint && npm run build && npm test
 ```
 
+> [!TIP]
+> Configure your local environment variables and worker credentials as documented in the repository setup docs before connecting local macOS workers or cloud BYOK providers.
+
 <details>
-<summary><strong>🔧 Key Core Modules & Worker Architecture</strong></summary>
+<summary><strong>Explore Core Architecture Modules</strong></summary>
 <br />
 
-| Module | Responsibility |
+| File / Subsystem | Purpose |
 | :--- | :--- |
-| `src/lib/providers/groq.ts` | Groq provider integration and SSE token streaming handler |
-| `worker-registry.ts` | HMAC-SHA256 JWT worker registration and verification |
+| `src/lib/providers/groq.ts` | Groq provider adapter and SSE response streaming |
+| `worker-registry.ts` | Worker registration and HMAC-SHA256 JWT authentication |
 | `job-queue.ts` | Job dispatch, ownership enforcement, and stale-job recovery |
-| Admin Routes & Panels | Worker health, job queue monitoring, and GPU controls |
+| `index.ts` | Core entry and typed subsystem wiring |
+| Admin Routes & UI Panels | Worker lifecycle, queue observability, and GPU control plane |
 
 </details>
 
 ---
 
-## ✅ Verification & Quality Gates
+## Verification
 
-Every core subsystem is validated across strict static analysis, production builds, and automated tests:
+All static analysis, build, and automated test gates are verified locally:
 
-| Gate | Command | Result |
+| Quality Gate | Command | Status |
 | :--- | :--- | :--- |
-| **Type Safety** | `npx tsc --noEmit` | 🟢 **Passing** |
-| **Linting** | `npm run lint` | 🟢 **Passing** |
-| **Production Build** | `npm run build` | 🟢 **Passing** |
-| **Automated Test Suite** | `npm test` | 🟢 **1,430 Passing** |
+| **TypeScript Strict Check** | `npx tsc --noEmit` | Passing |
+| **Linting** | `npm run lint` | Passing |
+| **Production Build** | `npm run build` | Passing |
+| **Automated Test Suite** | `npm test` | **1,430 Passing** |
 
 ---
 
-## 🤝 Contributing
+## Roadmap
 
-Contributions, bug reports, and pull requests are welcome:
+- [x] Hybrid cloud (Groq SSE) and local macOS worker (`ollama:*`, `local-z-image:*`) routing
+- [x] HMAC-SHA256 worker JWT auth, job ownership enforcement, and stale-job recovery
+- [x] BYOK credential injection and Admin Worker / Job / GPU control panels
+- [x] 1,430-test automated verification suite
+- [ ] Containerized Docker production packaging
+- [ ] Public open-source `v1.0` launch and contributor onboarding docs
 
-1. **Fork** the repository and create a branch (`git checkout -b feat/your-feature`)
-2. **Verify** all checks pass locally (`npx tsc --noEmit && npm run lint && npm test`)
-3. **Commit** with clear messages (`git commit -m "feat: add your change"`)
-4. **Open a Pull Request** describing the motivation and test coverage
+---
+
+## Contributing
+
+Contributions, issues, and feature requests are welcome:
+
+1. **Fork** the repository and create a branch (`git checkout -b feat/your-feature`).
+2. **Verify** all quality gates pass locally:
+   ```bash
+   npx tsc --noEmit && npm run lint && npm test
+   ```
+3. **Commit** with a clear message (`git commit -m "feat: add your feature"`).
+4. **Open a Pull Request** outlining the motivation, architecture impact, and test coverage.
 
 ---
 
 <div align="center">
-  <sub>Released under the <a href="LICENSE"><strong>MIT License</strong></a> · Engineered by <a href="https://github.com/AryanChauhan4547"><strong>Aryan Chauhan</strong></a></sub>
+  <sub>Licensed under the <a href="LICENSE"><strong>MIT License</strong></a> · Built by <a href="https://github.com/AryanChauhan4547"><strong>Aryan Chauhan</strong></a></sub>
 </div>
