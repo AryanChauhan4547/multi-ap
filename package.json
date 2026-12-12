@@ -5,7 +5,7 @@
   "engines": {
     "node": ">=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1"
   },
-  "description": "OmniAI Studio - Multi-Model AI SaaS Platform",
+  "description": "Omni AI - Multi-provider AI workspace for cloud models and local Ollama workers",
   "scripts": {
     "dev": "prisma generate && next dev",
     "build": "prisma generate && next build --webpack",
