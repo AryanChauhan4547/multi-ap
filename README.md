@@ -1,98 +1,156 @@
-# OmniAI Studio
+<div align="center">
 
-An AI workspace for combining cloud inference with local model workers in one application. Cloud chat can stream from Groq; local requests can be routed to connected Ollama workers. Provider credentials are configured server-side or supplied through the BYOK flow.
+# Omni AI
 
-## What it includes
+### A multi-provider AI workspace for cloud models and local Ollama workers
 
-- **Hybrid routing:** cloud chat streaming and authenticated jobs for local Ollama workers.
-- **Provider integrations:** provider adapters and model configuration in the admin workspace.
-- **Conversation workflows:** chat history, attachments, model selection, and multi-model comparison.
-- **Security boundaries:** worker authentication, job ownership checks, provider credential protection, and usage reservations.
-- **Operations:** PostgreSQL-backed state, admin controls, and Docker Compose deployment files.
+[Overview](#overview) · [Capabilities](#capabilities) · [Architecture](#architecture) · [Run locally](#run-locally) · [Contribute](#contributing)
 
-This repository is actively developed. Some providers and product areas require deployment credentials or remain incomplete; see [development status](DEVELOPMENT_STATUS.md), the [roadmap](docs/development-roadmap.md), and [deployment notes](docs/deployment/setup.md) for the current limits.
+</div>
+
+Omni AI brings several model providers and local inference workers into one web application. The repository is named multi-ap; **Omni AI** is the product name. It is actively developed, and this README distinguishes existing code from work that still needs completion or deployment-specific configuration.
+
+> Before deploying or relying on a feature, review [Development Status](DEVELOPMENT_STATUS.md), the [roadmap](docs/development-roadmap.md), [deployment setup](docs/deployment/setup.md), and [security documentation](docs/security/).
+
+## Overview
+
+Omni AI is designed around a single workspace for selecting models, starting conversations, comparing outputs, and connecting cloud inference with local workers. The codebase includes a Next.js web interface, server-side provider integrations, persistent PostgreSQL data, and authenticated worker jobs.
+
+The repository contains provider adapters for OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, Alibaba DashScope, OpenRouter, Mistral, Cohere, Perplexity, Moonshot/Kimi, Groq, Amazon Bedrock, Ollama, and FreeLLMAPI. An adapter in source does not mean that a provider is configured, enabled, available under your account, or validated in a particular deployment. Configure secrets on the server and verify each model before enabling it.
+
+## Capabilities in the repository
+
+- **Chat workspace:** conversation workflows, model selection, message rendering, attachments, and streamed responses.
+- **Cloud and local inference:** provider adapters for cloud APIs and authenticated work routed to Ollama workers.
+- **Provider configuration:** model and provider administration backed by server-side credentials.
+- **Identity and access:** credentials authentication, optional Google OAuth configuration, and session-backed application access.
+- **Usage controls:** usage records and reservations are part of the application data model; configure and verify limits for your deployment.
+- **Guest workflows:** a bounded guest flow exists, with remaining comparison, abuse-control, and browser verification work tracked in the status and roadmap.
+- **Persistent application data:** PostgreSQL and Prisma models for accounts, conversations, messages, providers, usage, and related records.
+- **Operations:** Docker and Compose files, database migration commands, environment examples, and a standalone Node.js start path.
+
+The application is not represented as a finished, production-certified SaaS. Some product areas remain incomplete, and live provider, identity, email, billing, and infrastructure behavior depends on deployment configuration. See the linked status and deployment documents for the current state.
 
 ## Architecture
 
-```text
-Browser workspace
-       │
-       ▼
-Next.js application ─── PostgreSQL / Prisma
-       │
-       ├── Cloud provider adapters (including Groq SSE)
-       │
-       └── Authenticated job queue ─── Local Ollama workers
-```
+~~~text
+Browser
+  │
+  ▼
+Next.js App Router ───────── PostgreSQL
+  │                              ▲
+  ├── Server-side provider layer │ Prisma
+  │     ├── Cloud model APIs     │
+  │     └── Groq streaming       │
+  │
+  └── Authenticated worker jobs ─── Ollama workers
+~~~
 
-The application and worker processes keep provider credentials on the server side. Review the security and deployment documentation before exposing a deployment publicly.
+Provider secrets belong in deployment secrets or the server-side encrypted credential store. They must not be sent to the browser or committed to the repository. Worker requests are authenticated and associated with the requesting application context; review the security notes before exposing workers or a public deployment.
 
-## Stack
+## Technology
 
-- Next.js App Router, React, TypeScript
+- Next.js App Router, React, and TypeScript
 - PostgreSQL and Prisma
-- Node.js test runner
-- Docker Compose for a self-hosted deployment
-- Groq streaming and local Ollama workers
+- NextAuth for authentication
+- Tailwind CSS and project UI components
+- Node.js built-in test runner
+- Docker and Docker Compose for self-hosted deployment
+- Cloud provider APIs and local Ollama workers
 
-## Local setup
+Use a Node.js release permitted by the engines field in package.json: 22.23.4 or newer within the supported major-version ranges listed there.
 
-### Requirements
+## Run locally
 
-Use a Node.js version allowed by the `engines` field in `package.json`, plus PostgreSQL for the full application.
+### Prerequisites
 
-1. Clone the repository and install the locked dependencies:
+- A compatible Node.js release and npm
+- PostgreSQL for the full application
+- Provider credentials only for the providers you want to test
+- Optional Ollama installation and a reachable worker for local inference
 
-   ```bash
-   git clone https://github.com/AryanChauhan4547/multi-ap.git
-   cd multi-ap
-   npm ci
-   ```
+### Install
 
-2. Create a local environment file and configure the database, authentication, and any provider credentials you plan to use:
+~~~bash
+git clone https://github.com/AryanChauhan4547/multi-ap.git
+cd multi-ap
+npm ci
+cp .env.example .env
+~~~
 
-   ```bash
-   cp .env.example .env
-   ```
+Edit the environment file for your local database and authentication setup. Add only provider credentials you intend to use. Never commit local environment files or production secrets.
 
-   See [deployment setup](docs/deployment/setup.md) and the comments in `.env.example`. Keep real credentials out of source control.
+Apply migrations and start the development server:
 
-3. Apply database migrations and start the development server:
+~~~bash
+npm run db:deploy
+npm run dev
+~~~
 
-   ```bash
-   npm run db:deploy
-   npm run dev
-   ```
+For provider setup, trusted-host configuration, email delivery, owner bootstrap, credential encryption, and Docker deployment, follow [deployment setup](docs/deployment/setup.md). Some registration and AI features remain unavailable until their required services and secrets are configured.
 
-### Quality checks
+### Useful commands
 
-Run the checks supported by the current package scripts:
-
-```bash
-npx tsc --noEmit
+~~~bash
+npm run dev
+npm run build
+npm run start
 npm run lint
 npm test
-npm run build
-```
+npx tsc --noEmit
+npm run db:validate
+npm run db:deploy
+~~~
 
-`npm test` runs the Node.js tests under `tests/*.test.mjs`. Additional integration scripts under `scripts/test-*.mjs` have their own database and environment requirements. This README does not claim a passing result; use the commands above against the revision you intend to ship.
+The test command runs the Node.js test files under tests/*.test.mjs. Other scripts may need a configured database or service. Run checks against your current checkout and report the actual result; this README does not imply that a command has passed in every environment.
 
 ## Deployment
 
-A Dockerfile and Compose configuration are included. Follow [deployment setup](docs/deployment/setup.md) for required secrets, database migration, owner bootstrap, provider setup, and known deployment limitations. Validate the Compose stack in the target environment before exposing it publicly.
+The repository includes a multi-stage Dockerfile and a Compose configuration for PostgreSQL, migrations, and the application. Deployment requires environment-specific setup, including a database, a secure authentication secret, a trusted HTTPS URL, and any email or provider services you intend to enable.
+
+For a manual Node deployment, install locked dependencies, configure secrets, apply database migrations, build, and start:
+
+~~~bash
+npm ci
+npm run db:deploy
+npm run build
+npm run start
+~~~
+
+Use the deployment guide for exact environment variables and owner bootstrap. Do not expose an internet-facing deployment until you have reviewed authentication, trusted proxy, database, credential, backup, and provider configuration for that environment.
+
+## Security and privacy
+
+- Keep provider keys, authentication secrets, and database credentials out of source control.
+- Do not expose an Ollama worker directly to an untrusted network.
+- Configure trusted proxy and host settings only for infrastructure that enforces them.
+- Treat provider and guest features as deployment-sensitive; read the security notes and roadmap.
+- Do not put real user data or secrets into demo environments.
+- Report vulnerabilities privately using the process in [security documentation](docs/security/).
 
 ## Contributing
 
-Issues and focused pull requests are welcome. Before proposing a change:
+Focused issues and pull requests are welcome.
 
-1. Read [development status](DEVELOPMENT_STATUS.md) and the relevant documentation.
-2. Keep secrets, local database files, and generated artifacts out of commits.
-3. Run the applicable type, lint, test, and build checks.
-4. In a pull request, describe behavior changes and include the verification you ran.
+1. Read [Development Status](DEVELOPMENT_STATUS.md) and the relevant roadmap entry before starting work.
+2. Open an issue for larger changes so behavior and boundaries can be discussed.
+3. Keep pull requests focused and explain the user-visible effect and design choices.
+4. Add or update tests for changed behavior, especially provider failures, authorization, data isolation, and usage accounting.
+5. Run relevant type, lint, test, and build checks, and list the commands and results in the pull request.
+6. Keep credentials, generated files, local databases, and unrelated formatting changes out of the patch.
 
-## Project notes
+## Project documentation
 
 - [Development status](DEVELOPMENT_STATUS.md)
-- [Roadmap and known gaps](docs/development-roadmap.md)
+- [Development roadmap](docs/development-roadmap.md)
 - [Deployment setup](docs/deployment/setup.md)
 - [Security documentation](docs/security/)
+- [Environment variable reference](.env.example)
+
+---
+
+<div align="center">
+
+Built in public by [Aryan Chauhan](https://github.com/AryanChauhan4547) · Contributions and thoughtful feedback are welcome.
+
+</div>
