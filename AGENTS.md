@@ -16,6 +16,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Implement one independently verifiable phase at a time. Reuse current architecture, approved design research, and installed skills. Avoid unnecessary dependencies, paid services without approval, broad audits, and unrelated redesigns.
 - Report implementation status and verification truthfully. Do not claim provider capability, source counts, test results, or performance gains without evidence. Keep `CODEX-TAKEOVER-CHECKPOINT.md` concise and current.
 
+## Git Commit & Push Policy (Standing User Instruction)
+
+- After every code change, commit and push to GitHub (`origin` → https://github.com/AryanChauhan4547/multi-ap, current branch) without asking for confirmation each time.
+- Use small, descriptive commits. Only stage files you changed. Never commit secrets (`.env*`, credentials, keys) and never force-push or rewrite history.
+
 ## OmniAI Studio Permanent S/S+ Motion Directives
 
 - **Long-Term Target**: Scale OmniAI Studio's motion system to **100,000 S/S+ effects** (**50,000 S+** and **50,000 S**). Maintain **zero A-tier or lower entries** and **zero duplicate or cosmetic alias entries**; every registered `MOTION-XXXXXX` must be materially distinct.
