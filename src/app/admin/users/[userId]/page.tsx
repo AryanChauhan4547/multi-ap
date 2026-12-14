@@ -3,6 +3,7 @@ import { getAdminViewerContext } from '@/lib/admin-auth'
 import { hasAdminPermission } from '@/lib/admin-permissions'
 import { getPrisma } from '@/lib/prisma'
 import { canManageUserTarget } from '@/lib/user-admin-policy'
+import { readUserTelemetryRecord } from '@/lib/user-telemetry'
 import { AdminUserDetailClient } from '@/components/admin/admin-user-detail-client'
 
 export const dynamic = 'force-dynamic'
@@ -23,7 +24,7 @@ export default async function AdminUserDetailPage({
   const now = new Date()
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 
-  const [target, usageMonth, activeReservations, creditAdjMonth, creditHistory, auditLogs, tickets] =
+  const [target, usageMonth, activeReservations, creditAdjMonth, creditHistory, auditLogs, tickets, telemetry] =
     await Promise.all([
       db.user.findUnique({
         where: { id: userId },
@@ -114,6 +115,7 @@ export default async function AdminUserDetailPage({
         take: 10,
         select: { id: true, subject: true, status: true, priority: true, updatedAt: true },
       }),
+      readUserTelemetryRecord(db, userId),
     ])
 
   if (!target) notFound()
@@ -175,6 +177,7 @@ export default async function AdminUserDetailPage({
           ...t,
           updatedAt: t.updatedAt.toISOString(),
         })),
+        telemetry,
       }}
     />
   )

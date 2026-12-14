@@ -8,6 +8,7 @@ import { recoverStaleChatRequests } from '@/lib/chat-recovery'
 import { getPrisma } from '@/lib/prisma'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { canManageUserTarget } from '@/lib/user-admin-policy'
+import { readUserTelemetryRecord, telemetryStoreKey } from '@/lib/user-telemetry'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -39,7 +40,7 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
   const now = new Date()
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 
-  const [target, usageMonth, activeReservations, creditAdjMonth, creditHistory, auditLogs, tickets] = await Promise.all([
+  const [target, usageMonth, activeReservations, creditAdjMonth, creditHistory, auditLogs, tickets, telemetry] = await Promise.all([
     db.user.findUnique({
       where: { id: userId },
       select: {
@@ -132,6 +133,7 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
       take: 10,
       select: { id: true, subject: true, status: true, priority: true, updatedAt: true },
     }),
+    readUserTelemetryRecord(db, userId),
   ])
 
   if (!target) return jsonError('User not found.', 404)
@@ -189,6 +191,7 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
       ...t,
       updatedAt: t.updatedAt.toISOString(),
     })),
+    telemetry,
   }, { headers: { 'cache-control': 'no-store' } })
 }
 
@@ -423,6 +426,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
         tx.knowledgeBase.deleteMany({ where: { userId: target.id } }),
         tx.adminPermissionGrant.deleteMany({ where: { userId: target.id } }),
         tx.subscription.deleteMany({ where: { userId: target.id } }),
+        tx.systemSetting.deleteMany({ where: { key: { in: [telemetryStoreKey(target.id), `memory:user:${target.id}`] } } }),
       ])
 
       await tx.user.update({

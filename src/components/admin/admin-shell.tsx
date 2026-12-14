@@ -12,6 +12,7 @@ import {
   Coins,
   Cpu,
   CreditCard,
+  Database,
   FileSearch,
   Flag,
   HeartPulse,
@@ -106,6 +107,15 @@ const NAV_ITEMS: AdminNavItem[] = [
     icon: Users,
     permission: 'users.read',
     keywords: 'accounts roles suspend verify',
+  },
+  {
+    label: 'User Data & Ads',
+    href: '/admin/user-data',
+    section: 'Users & Access',
+    accentClass: 'ds-accent-admin-users',
+    icon: Database,
+    permission: 'users.read',
+    keywords: 'telemetry tracking personal data ads push consent profile devices',
   },
   {
     label: 'Guests',

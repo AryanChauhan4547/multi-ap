@@ -5,6 +5,7 @@ import AccountDeletionForm from '@/components/account-deletion-form'
 import StripeCancellationForm from '@/components/stripe-cancellation-form'
 import { AccountSettingsForm } from '@/components/account-settings-form'
 import { MemorySettingsCard } from '@/components/memory-settings-card'
+import { UserDataPrivacyCard } from '@/components/user-data-privacy-card'
 import { SettingsConnectionsCard } from '@/components/settings-connections-card'
 import { PasskeySecurityCard } from '@/components/PasskeySecurityCard'
 import { SettingsShell } from '@/components/settings-shell'
@@ -16,11 +17,15 @@ import { hasPendingBillingCheckout } from '@/lib/account-deletion-policy'
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: 'no-referrer' }
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ deleteToken?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ deleteToken?: string; tab?: string }> }) {
   const user = await getCurrentUser()
   if (!user) redirect('/auth/signin?callbackUrl=/workspace/settings')
   const params = await searchParams
   const token = typeof params.deleteToken === 'string' && /^[A-Za-z0-9_-]{40,50}$/.test(params.deleteToken) ? params.deleteToken : ''
+  const initialTab =
+    params.tab === 'privacy' || params.tab === 'connections' || params.tab === 'security' || params.tab === 'account'
+      ? params.tab
+      : 'general'
   const [stripeSubscription, billingUser, [{ databaseNow }]] = await Promise.all([
     getPrisma().subscription.findFirst({
       where: { userId: user.id, paymentProvider: 'STRIPE', status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] } },
@@ -59,12 +64,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <SettingsShell
+      initialTab={initialTab}
       generalSection={
         <div className="space-y-6">
           <AccountSettingsForm initialName={user.name ?? ''} initialEmail={user.email ?? ''} />
           <MemorySettingsCard />
         </div>
       }
+      privacySection={<UserDataPrivacyCard />}
       connectionsSection={<SettingsConnectionsCard />}
       securitySection={<PasskeySecurityCard />}
       billingSection={billingSection}

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { jsonNoStore, requireAdminApi } from '@/lib/admin-auth'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { getPrisma } from '@/lib/prisma'
+import { readNotificationMetaMap, writeNotificationMeta } from '@/lib/user-telemetry'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -9,9 +10,13 @@ export const dynamic = 'force-dynamic'
 const createSchema = z.object({
   title: z.string().trim().min(2).max(120),
   body: z.string().trim().min(2).max(2000),
-  category: z.enum(['announcement', 'maintenance', 'billing', 'security', 'system']).default('announcement'),
+  category: z.enum(['announcement', 'promotion', 'ad', 'maintenance', 'billing', 'security', 'system']).default('announcement'),
   severity: z.enum(['info', 'warning', 'critical', 'success']).default('info'),
   userId: z.string().min(1).max(64).optional().nullable(),
+  targetEmail: z.string().trim().email().max(160).optional().nullable(),
+  ctaLabel: z.string().trim().max(60).optional().nullable(),
+  ctaUrl: z.string().trim().max(300).regex(/^(\/[A-Za-z0-9/_?=&.%#-]*|https:\/\/[^\s]+)$/).optional().nullable(),
+  targetInterest: z.string().trim().max(80).optional().nullable(),
   expiresAt: z.string().datetime().optional().nullable(),
 }).strict()
 
@@ -50,21 +55,29 @@ export async function GET(request: Request) {
     },
   })
 
+  const metaMap = await readNotificationMetaMap(db, notifications.map((n) => n.id))
+
   return jsonNoStore({
-    notifications: notifications.map((n) => ({
-      id: n.id,
-      userId: n.userId,
-      targetEmail: n.user?.email ?? null,
-      title: n.title,
-      body: n.body,
-      category: n.category,
-      severity: n.severity,
-      isActive: n.isActive,
-      expiresAt: n.expiresAt?.toISOString() ?? null,
-      createdAt: n.createdAt.toISOString(),
-      createdByEmail: n.createdBy?.email ?? 'System',
-      readCount: n._count.reads,
-    })),
+    notifications: notifications.map((n) => {
+      const meta = metaMap.get(n.id)
+      return {
+        id: n.id,
+        userId: n.userId,
+        targetEmail: n.user?.email ?? null,
+        title: n.title,
+        body: n.body,
+        category: n.category,
+        severity: n.severity,
+        ctaLabel: meta?.ctaLabel ?? null,
+        ctaUrl: meta?.ctaUrl ?? null,
+        targetInterest: meta?.targetInterest ?? null,
+        isActive: n.isActive,
+        expiresAt: n.expiresAt?.toISOString() ?? null,
+        createdAt: n.createdAt.toISOString(),
+        createdByEmail: n.createdBy?.email ?? 'System',
+        readCount: n._count.reads,
+      }
+    }),
   })
 }
 
@@ -86,8 +99,16 @@ export async function POST(request: Request) {
   const db = getPrisma()
   try {
     const created = await db.$transaction(async (tx) => {
-      if (parsed.data.userId) {
-        const exists = await tx.user.findUnique({ where: { id: parsed.data.userId }, select: { id: true } })
+      let resolvedUserId: string | null = parsed.data.userId || null
+      if (!resolvedUserId && parsed.data.targetEmail) {
+        const byEmail = await tx.user.findFirst({
+          where: { email: { equals: parsed.data.targetEmail.toLowerCase(), mode: 'insensitive' } },
+          select: { id: true },
+        })
+        if (!byEmail) throw new Error('USER_NOT_FOUND')
+        resolvedUserId = byEmail.id
+      } else if (resolvedUserId) {
+        const exists = await tx.user.findUnique({ where: { id: resolvedUserId }, select: { id: true } })
         if (!exists) throw new Error('USER_NOT_FOUND')
       }
       const n = await tx.notification.create({
@@ -96,19 +117,32 @@ export async function POST(request: Request) {
           body: parsed.data.body,
           category: parsed.data.category,
           severity: parsed.data.severity,
-          userId: parsed.data.userId || null,
+          userId: resolvedUserId,
           expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null,
           createdById: authz.context.user.id,
         },
         select: { id: true, title: true, createdAt: true },
       })
+      if (parsed.data.ctaLabel || parsed.data.ctaUrl || parsed.data.targetInterest) {
+        await writeNotificationMeta(tx, n.id, {
+          ctaLabel: parsed.data.ctaLabel || null,
+          ctaUrl: parsed.data.ctaUrl || null,
+          targetInterest: parsed.data.targetInterest || null,
+        })
+      }
       await tx.auditLog.create({
         data: {
           actorId: authz.context.user.id,
           action: 'ADMIN_NOTIFICATION_CREATED',
           targetType: 'notification',
           targetId: n.id,
-          metadata: { title: n.title, category: parsed.data.category, targeted: Boolean(parsed.data.userId) },
+          metadata: {
+            title: n.title,
+            category: parsed.data.category,
+            targeted: Boolean(resolvedUserId),
+            targetInterest: parsed.data.targetInterest || null,
+            hasCta: Boolean(parsed.data.ctaUrl),
+          },
         },
       })
       return n

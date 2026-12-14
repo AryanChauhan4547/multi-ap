@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getCurrentUser } from '@/lib/current-user'
 import { isTrustedSameOrigin, isTrustedSameOriginRead } from '@/lib/http-security'
 import { getPrisma } from '@/lib/prisma'
+import { readNotificationMetaMap, readUserTelemetryRecord } from '@/lib/user-telemetry'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -18,38 +19,62 @@ export async function GET(request: Request) {
 
   const now = new Date()
   const db = getPrisma()
-  const items = await db.notification.findMany({
-    where: {
-      isActive: true,
-      AND: [
-        { OR: [{ userId: null }, { userId: user.id }] },
-        { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-      ],
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 20,
-    select: {
-      id: true,
-      title: true,
-      body: true,
-      category: true,
-      severity: true,
-      createdAt: true,
-      reads: { where: { userId: user.id }, select: { readAt: true } },
-    },
+  const [items, telemetry] = await Promise.all([
+    db.notification.findMany({
+      where: {
+        isActive: true,
+        AND: [
+          { OR: [{ userId: null }, { userId: user.id }] },
+          { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 25,
+      select: {
+        id: true,
+        userId: true,
+        title: true,
+        body: true,
+        category: true,
+        severity: true,
+        createdAt: true,
+        reads: { where: { userId: user.id }, select: { readAt: true } },
+      },
+    }),
+    readUserTelemetryRecord(db, user.id),
+  ])
+
+  const metaMap = await readNotificationMetaMap(db, items.map((n) => n.id))
+  const adsOptedOut = telemetry.consent.acknowledgedAt !== null && telemetry.consent.personalizedAdsAndPush === false
+  const userInterests = new Set(telemetry.profile.interests)
+
+  const filtered = items.filter((n) => {
+    const isPromo = n.category === 'ad' || n.category === 'promotion'
+    if (isPromo && adsOptedOut) return false
+    const meta = metaMap.get(n.id)
+    if (isPromo && meta?.targetInterest && n.userId !== user.id) {
+      return userInterests.has(meta.targetInterest)
+    }
+    return true
   })
 
   return NextResponse.json(
     {
-      notifications: items.map((n) => ({
-        id: n.id,
-        title: n.title,
-        body: n.body,
-        category: n.category,
-        severity: n.severity,
-        createdAt: n.createdAt.toISOString(),
-        read: n.reads.length > 0,
-      })),
+      notifications: filtered.map((n) => {
+        const meta = metaMap.get(n.id)
+        return {
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          category: n.category,
+          severity: n.severity,
+          ctaLabel: meta?.ctaLabel ?? null,
+          ctaUrl: meta?.ctaUrl ?? null,
+          targetInterest: meta?.targetInterest ?? null,
+          createdAt: n.createdAt.toISOString(),
+          read: n.reads.length > 0,
+        }
+      }),
     },
     { headers: { 'cache-control': 'no-store' } },
   )

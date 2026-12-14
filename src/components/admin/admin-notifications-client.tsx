@@ -30,6 +30,9 @@ export function AdminNotificationsClient({ initialItems }: { initialItems: Notif
   const [body, setBody] = useState('')
   const [category, setCategory] = useState('announcement')
   const [severity, setSeverity] = useState('info')
+  const [targetEmail, setTargetEmail] = useState('')
+  const [ctaLabel, setCtaLabel] = useState('')
+  const [ctaUrl, setCtaUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
@@ -50,12 +53,23 @@ export function AdminNotificationsClient({ initialItems }: { initialItems: Notif
       const res = await fetch('/api/admin/notifications', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title, body, category, severity }),
+        body: JSON.stringify({
+          title,
+          body,
+          category,
+          severity,
+          ...(targetEmail.trim() ? { targetEmail: targetEmail.trim() } : {}),
+          ...(ctaLabel.trim() ? { ctaLabel: ctaLabel.trim() } : {}),
+          ...(ctaUrl.trim() ? { ctaUrl: ctaUrl.trim() } : {}),
+        }),
       })
       const payload = (await res.json().catch(() => ({}))) as { error?: string }
       if (!res.ok) throw new Error(payload.error || 'Could not publish announcement.')
       setTitle('')
       setBody('')
+      setTargetEmail('')
+      setCtaLabel('')
+      setCtaUrl('')
       await reload()
       setNotice({ tone: 'success', text: 'Announcement published to all workspace users.' })
     } catch (err) {
@@ -127,6 +141,8 @@ export function AdminNotificationsClient({ initialItems }: { initialItems: Notif
                 className="omni-input mt-1.5 w-full rounded-xl px-3 py-2 text-sm"
               >
                 <option value="announcement">Announcement</option>
+                <option value="promotion">Promotional Offer</option>
+                <option value="ad">Sponsored Ad</option>
                 <option value="maintenance">Maintenance</option>
                 <option value="billing">Billing</option>
                 <option value="security">Security</option>
@@ -145,6 +161,38 @@ export function AdminNotificationsClient({ initialItems }: { initialItems: Notif
                 <option value="warning">Warning</option>
                 <option value="critical">Critical</option>
               </select>
+            </label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="text-xs font-medium text-[var(--omni-text-muted)]">
+              Target Email (optional)
+              <input
+                type="email"
+                value={targetEmail}
+                onChange={(e) => setTargetEmail(e.target.value)}
+                placeholder="Leave blank for broadcast"
+                className="omni-input mt-1.5 w-full rounded-xl px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="text-xs font-medium text-[var(--omni-text-muted)]">
+              CTA Button Label (optional)
+              <input
+                maxLength={60}
+                value={ctaLabel}
+                onChange={(e) => setCtaLabel(e.target.value)}
+                placeholder="Upgrade Now"
+                className="omni-input mt-1.5 w-full rounded-xl px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="text-xs font-medium text-[var(--omni-text-muted)]">
+              CTA URL (optional)
+              <input
+                maxLength={300}
+                value={ctaUrl}
+                onChange={(e) => setCtaUrl(e.target.value)}
+                placeholder="/workspace/premium"
+                className="omni-input mt-1.5 w-full rounded-xl px-3 py-2 font-mono text-sm"
+              />
             </label>
           </div>
           <label className="block text-xs font-medium text-[var(--omni-text-muted)]">

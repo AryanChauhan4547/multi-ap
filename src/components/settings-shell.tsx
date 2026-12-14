@@ -12,6 +12,7 @@ import { SuccessCheckmarkDraw } from '@/components/motion/app-interactions/Succe
 import {
   ArrowLeft,
   CreditCard,
+  Database,
   KeyRound,
   Moon,
   Plug,
@@ -21,22 +22,26 @@ import {
   UserCog,
 } from 'lucide-react'
 
-type SettingsTab = 'general' | 'connections' | 'security' | 'account'
+type SettingsTab = 'general' | 'privacy' | 'connections' | 'security' | 'account'
 
 export function SettingsShell({
   generalSection,
+  privacySection,
   connectionsSection,
   securitySection,
   billingSection,
   dangerSection,
+  initialTab = 'general',
 }: {
   generalSection: ReactNode
+  privacySection?: ReactNode
   connectionsSection: ReactNode
   securitySection: ReactNode
   billingSection: ReactNode
   dangerSection: ReactNode
+  initialTab?: SettingsTab
 }) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('general')
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab)
   const [tabDirection, setTabDirection] = useState<1 | -1>(1)
   const { theme, toggleTheme } = useTheme()
   const { effectiveQuality, capabilities, preference, setPreference, isPaused } = useMotion()
@@ -47,6 +52,7 @@ export function SettingsShell({
   const navRef = useRef<HTMLElement>(null)
   const tabButtonRefs = useRef<Record<SettingsTab, HTMLButtonElement | null>>({
     general: null,
+    privacy: null,
     connections: null,
     security: null,
     account: null,
@@ -60,7 +66,7 @@ export function SettingsShell({
   })
   useGsapChoreography(panelWrapRef, 'gsap-context-panel-reveal')
 
-  const tabOrder: readonly SettingsTab[] = ['general', 'connections', 'security', 'account']
+  const tabOrder: readonly SettingsTab[] = ['general', 'privacy', 'connections', 'security', 'account']
 
   const handleSelectTab = (next: SettingsTab) => {
     if (next === activeTab) return
@@ -127,6 +133,12 @@ export function SettingsShell({
       label: 'General & Appearance',
       description: 'Profile, memory & theme',
       icon: Settings2,
+    },
+    {
+      id: 'privacy',
+      label: 'Privacy & Data',
+      description: 'Collected data, profile & ads',
+      icon: Database,
     },
     {
       id: 'connections',
@@ -414,6 +426,10 @@ export function SettingsShell({
                   </div>
                 </section>
               </div>
+            )}
+
+            {renderedTab === 'privacy' && (
+              <div className="space-y-6 [&>section]:mt-0">{privacySection}</div>
             )}
 
             {renderedTab === 'connections' && (

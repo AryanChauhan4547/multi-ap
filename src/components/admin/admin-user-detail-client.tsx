@@ -12,6 +12,7 @@ import {
   StatusBadge,
   formatCompactNumber,
 } from './admin-ui'
+import type { UserTelemetryRecord } from '@/lib/user-telemetry-types'
 
 type UserDetailPayload = {
   user: {
@@ -83,6 +84,7 @@ type UserDetailPayload = {
     priority: string
     updatedAt: string
   }>
+  telemetry?: UserTelemetryRecord
 }
 
 export function AdminUserDetailClient({
@@ -100,7 +102,7 @@ export function AdminUserDetailClient({
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
-  const { user, usage, creditHistory, auditLogs, tickets } = data
+  const { user, usage, creditHistory, auditLogs, tickets, telemetry } = data
 
   async function reload() {
     const res = await fetch(`/api/admin/users/${user.id}`, { cache: 'no-store' })
@@ -366,6 +368,56 @@ export function AdminUserDetailClient({
           )}
         </AdminPanelCard>
       </div>
+
+      {telemetry && (
+        <AdminPanelCard
+          title="Collected Personal Profile, Device Diagnostics & Activity Stream"
+          description="Consent-governed personal profile, browser/device fingerprint, route visits, and ad engagement."
+        >
+          <div className="grid gap-4 text-xs lg:grid-cols-3">
+            <div className="space-y-1.5 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/50 p-3.5">
+              <p className="font-semibold text-[var(--omni-text)]">Personal Profile &amp; Consent</p>
+              <p><span className="text-[var(--omni-text-muted)]">Phone:</span> {telemetry.profile.phone || '—'}</p>
+              <p><span className="text-[var(--omni-text-muted)]">Location:</span> {[telemetry.profile.city, telemetry.profile.country].filter(Boolean).join(', ') || '—'}</p>
+              <p><span className="text-[var(--omni-text-muted)]">Occupation:</span> {telemetry.profile.occupation || '—'}</p>
+              <p><span className="text-[var(--omni-text-muted)]">Organization:</span> {telemetry.profile.organization || '—'}</p>
+              <p><span className="text-[var(--omni-text-muted)]">Age Group:</span> {telemetry.profile.ageGroup || '—'}</p>
+              <p><span className="text-[var(--omni-text-muted)]">Interests:</span> {telemetry.profile.interests.length ? telemetry.profile.interests.join(', ') : '—'}</p>
+              <p className="pt-1 text-[11px] text-[var(--omni-text-muted)]">
+                Consent: Tracking {telemetry.consent.usageAndRouteTracking ? 'ON' : 'OFF'} · Device {telemetry.consent.deviceAndEnvironment ? 'ON' : 'OFF'} · Ads {telemetry.consent.personalizedAdsAndPush ? 'ON' : 'OFF'}
+              </p>
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/50 p-3.5">
+              <p className="font-semibold text-[var(--omni-text)]">Device &amp; Network</p>
+              {telemetry.device ? (
+                <>
+                  <p><span className="text-[var(--omni-text-muted)]">Browser / OS:</span> {telemetry.device.browser} · {telemetry.device.os} ({telemetry.device.deviceType})</p>
+                  <p><span className="text-[var(--omni-text-muted)]">Screen / Viewport:</span> {telemetry.device.screenResolution || '—'} / {telemetry.device.viewport || '—'}</p>
+                  <p><span className="text-[var(--omni-text-muted)]">Timezone / Lang:</span> {telemetry.device.timezone || '—'} ({telemetry.device.language || '—'})</p>
+                  <p><span className="text-[var(--omni-text-muted)]">Masked IP:</span> <span className="font-mono">{telemetry.device.ipMasked || '—'}</span></p>
+                  <p><span className="text-[var(--omni-text-muted)]">Last Path:</span> <span className="font-mono">{telemetry.device.lastActivePath || '—'}</span></p>
+                </>
+              ) : (
+                <p className="text-[var(--omni-text-muted)]">No device diagnostics captured yet.</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/50 p-3.5">
+              <p className="font-semibold text-[var(--omni-text)]">Engagement &amp; Ads</p>
+              <p><span className="text-[var(--omni-text-muted)]">Page Views:</span> {telemetry.counters.totalPageViews}</p>
+              <p><span className="text-[var(--omni-text-muted)]">Ad Impressions / Clicks:</span> {telemetry.counters.adImpressions} / {telemetry.counters.adClicks}</p>
+              <div className="mt-2 max-h-28 space-y-1 overflow-y-auto">
+                {telemetry.events.slice(0, 6).map((ev) => (
+                  <p key={ev.id} className="truncate font-mono text-[11px] text-[var(--omni-text-muted)]">
+                    [{ev.type}] {ev.path}
+                  </p>
+                ))}
+              </div>
+            </div>
+          </div>
+        </AdminPanelCard>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <AdminPanelCard title="Recent Audit Events" description="Events where this account was actor or target.">

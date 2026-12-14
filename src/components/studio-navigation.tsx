@@ -9,6 +9,8 @@ import { UniversalCommandPalette, openCommandPalette } from '@/components/Univer
 import { WorkspaceChoreographyOrchestrator } from '@/components/motion/WorkspaceChoreographyOrchestrator'
 import { MorphingMenuIcon } from '@/components/motion/controls/MorphingMenuIcon'
 import { BreadcrumbSlideTransition } from '@/components/motion/controls/BreadcrumbSlideTransition'
+import { UserTelemetryConsentGate } from '@/components/UserTelemetryConsentGate'
+import { WorkspacePushBanner } from '@/components/WorkspacePushBanner'
 import { Moon, Search, Sun } from 'lucide-react'
 
 const SIDEBAR_STORAGE_KEY = 'omni:sidebar-collapsed'
@@ -147,6 +149,7 @@ export function StudioNavigation({
           isProtectedMediaRoute ? 'omni-workspace-canvas' : 'bg-[var(--ds-bg)] text-[var(--ds-text)]'
         }`}
       >
+        {!isProtectedMediaRoute && <WorkspacePushBanner enabled={Boolean(viewer)} />}
         {!isProtectedMediaRoute && activeSection !== 'overview' && (
           <div className="border-b border-[var(--ds-line-subtle)] bg-[var(--ds-bg)]/80 px-4 py-2 sm:px-6">
             <BreadcrumbSlideTransition
@@ -170,6 +173,7 @@ export function StudioNavigation({
           </div>
         )}
       </main>
+      <UserTelemetryConsentGate enabled={Boolean(viewer)} />
     </div>
   )
 }
