@@ -591,7 +591,7 @@ export function AdminOverviewClient({
               <td className="max-w-[220px] truncate px-4 py-2.5 text-xs text-[var(--ds-text-2)]">
                 {event.actorEmail}
               </td>
-              <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-[11px] tabular-nums text-[var(--ds-text-3)]">
+              <td suppressHydrationWarning className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-[11px] tabular-nums text-[var(--ds-text-3)]">
                 {new Date(event.createdAt).toLocaleString()}
               </td>
             </tr>

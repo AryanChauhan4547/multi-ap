@@ -798,6 +798,7 @@ export function PremiumSubscriptionClient({
             <Smartphone className="h-4 w-4 text-[var(--omni-accent)]" />
             <span>Supports UPI &amp; Google Pay on eligible devices</span>
           </div>
+          <span className="font-medium text-[var(--omni-text)]">Developed by Aryan Chauhan</span>
         </footer>
       </div>
     </div>

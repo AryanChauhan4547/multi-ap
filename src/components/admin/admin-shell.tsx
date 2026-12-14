@@ -645,6 +645,11 @@ export function AdminShell({
               </div>
             </div>
           )}
+          {!compact && (
+            <p className="truncate px-2 pt-0.5 text-[10px] font-medium tracking-wide text-[var(--ds-text-3)]">
+              Developed by Aryan Chauhan
+            </p>
+          )}
         </div>
       </div>
     )

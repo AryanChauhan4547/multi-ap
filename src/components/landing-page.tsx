@@ -719,7 +719,10 @@ export default function LandingPage() {
 
       <footer className="mx-auto max-w-6xl border-t border-[var(--ds-line)] px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--ds-text-3)]">
-          <OmniBrand href="/" />
+          <div className="flex flex-wrap items-center gap-3">
+            <OmniBrand href="/" />
+            <span className="text-xs font-medium text-[var(--ds-text-2)]">· Developed by Aryan Chauhan</span>
+          </div>
           <div className="flex items-center gap-5">
             <Link href="/workspace" className="hover:text-[var(--ds-text)]">
               Workspace

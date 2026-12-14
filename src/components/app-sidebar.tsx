@@ -436,6 +436,11 @@ export function AppSidebar({
               {!compact && <span>Sign in</span>}
             </Link>
           )}
+          {!compact && (
+            <p className="truncate px-2 pt-1 text-[10px] font-medium tracking-wide text-[var(--ds-text-3)]">
+              Developed by Aryan Chauhan
+            </p>
+          )}
         </div>
       </div>
     )

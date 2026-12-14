@@ -840,7 +840,11 @@ export default function ChatWorkspace({
               <span className="inline-flex rounded border border-[var(--ds-ai)]/30 bg-[var(--ds-ai-soft)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ds-ai)]">
                 Auto Route · {routingProfile.toLowerCase()}
               </span>
-              <h2 className="text-sm font-semibold text-[var(--ds-text)]">{recommendation.provider} · {recommendation.model}</h2>
+              <h2 className="text-sm font-semibold text-[var(--ds-text)]">
+                {recommendation.model.toLowerCase().startsWith(recommendation.provider.toLowerCase())
+                  ? recommendation.model
+                  : `${recommendation.provider} · ${recommendation.model}`}
+              </h2>
             </div>
             <p className="mt-1.5 text-xs leading-5 text-[var(--ds-text-2)]">{recommendation.reason}</p>
             <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--ds-text-3)]">

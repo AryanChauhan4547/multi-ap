@@ -573,7 +573,7 @@ export default function WorkspaceShell({
                     Water Surface · Interactive
                   </span>
                   <span className="rounded-full bg-white/75 px-2.5 py-0.5 text-[11px] font-medium text-slate-800 backdrop-blur-sm dark:bg-slate-950/60 dark:text-sky-100">
-                    OmniAI Studio
+                    OmniAI Studio · Developed by Aryan Chauhan
                   </span>
                 </div>
               </div>

@@ -63,11 +63,10 @@ export async function POST(request: Request) {
   let orderedModels = candidates
   if (english) {
     const eligible = candidates.filter(({ provider, providerModelId }) =>
-      provider.key === 'ollama' &&
-      isAllowedChatModel('ollama', providerModelId) &&
-      (isOwnerAccount(user) || isChatModelEntitled(user.subscriptions[0]?.plan.featureEntitlements, `ollama:${providerModelId}`)),
+      isAllowedChatModel(provider.key, providerModelId) &&
+      (isOwnerAccount(user) || isChatModelEntitled(user.subscriptions[0]?.plan.featureEntitlements, `${provider.key}:${providerModelId}`)),
     )
-    const preferred = eligible.find(({ providerModelId }) => providerModelId === 'qwen3.5:4b')
+    const preferred = eligible.find(({ provider, providerModelId }) => provider.key === 'ollama' && providerModelId === 'qwen3.5:4b')
     orderedModels = preferred ? [preferred, ...eligible.filter((m) => m.id !== preferred.id)] : eligible
   } else if (parsed.data.modelId) {
     const requested = candidates.find((m) => m.id === parsed.data.modelId)

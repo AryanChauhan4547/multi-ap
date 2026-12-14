@@ -241,15 +241,15 @@ export function ChatComposer({
         )}
       </form>
 
-      <p id="chat-composer-help" className="mt-2 hidden items-center justify-center gap-2 text-[11px] text-[var(--ds-text-3)] sm:flex">
-        <span>
+      <p id="chat-composer-help" className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-[var(--ds-text-3)]">
+        <span className="hidden sm:inline">
           <kbd className="omni-kbd rounded border border-[var(--ds-line)] bg-[var(--ds-panel)] px-1.5 py-0.5 text-[10px] text-[var(--ds-text-2)]">
             Enter
           </kbd>{' '}
           to send
         </span>
-        <span aria-hidden="true">·</span>
-        <span>
+        <span aria-hidden="true" className="hidden sm:inline">·</span>
+        <span className="hidden sm:inline">
           <kbd className="omni-kbd rounded border border-[var(--ds-line)] bg-[var(--ds-panel)] px-1.5 py-0.5 text-[10px] text-[var(--ds-text-2)]">
             Shift
           </kbd>{' '}
@@ -259,6 +259,8 @@ export function ChatComposer({
           </kbd>{' '}
           for new line
         </span>
+        <span aria-hidden="true" className="hidden sm:inline">·</span>
+        <span className="font-medium text-[var(--ds-text-2)]">Developed by Aryan Chauhan</span>
       </p>
     </div>
   )
