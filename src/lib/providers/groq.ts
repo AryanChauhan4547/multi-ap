@@ -51,7 +51,12 @@ export class GroqChatAdapter implements TextProviderAdapter {
     maxOutputTokens = 1024,
     options?: { reasoningEffort?: 'none' | 'low' | 'medium' | 'high' },
   ): Promise<Response> {
-    const modelMaxTokens = modelId === 'allam-2-7b' ? 2048 : modelId === 'qwen/qwen3.8-27b' ? 16384 : 65536
+    const modelMaxTokens =
+      modelId === 'allam-2-7b'
+        ? 2048
+        : modelId === 'qwen/qwen3.8-27b' || modelId === 'openai/gpt-oss-safeguard-20b'
+          ? 16384
+          : 65536
     const boundedMaxTokens = Math.max(1, Math.min(maxOutputTokens, modelMaxTokens))
     return this.request({
       model: modelId,

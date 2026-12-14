@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Cpu, Lock, Sparkles } from 'lucide-react'
-import { MODEL_LINEUP } from '@/lib/flagship-models'
+import { FLAGSHIP_MODELS } from '@/lib/flagship-models'
 import { ModelSelectionMorph } from '@/components/motion/ai-workflow/ModelSelectionMorph'
 import { usePresenceState } from '@/lib/motion/presence'
 import { useMotion } from '@/providers/MotionProvider'
@@ -195,12 +195,25 @@ export function ModelSelector({
 
   const unavailableLineup = useMemo(
     () =>
-      MODEL_LINEUP.filter(
+      FLAGSHIP_MODELS.filter(
         (entry) =>
           !models.some((model) => model.provider.key === entry.key && model.providerModelId === entry.modelId),
       ),
     [models],
   )
+
+  const highlightedIdxRef = useRef(highlightedIdx)
+  const optionsRef = useRef(options)
+  const currentValueRef = useRef(isAuto ? 'auto' : modelId)
+
+  useEffect(() => {
+    highlightedIdxRef.current = highlightedIdx
+  }, [highlightedIdx])
+
+  useEffect(() => {
+    optionsRef.current = options
+    currentValueRef.current = isAuto ? 'auto' : modelId
+  }, [isAuto, modelId, options])
 
   const updateAnchor = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect()
@@ -210,11 +223,17 @@ export function ModelSelector({
     const spaceBelow = window.innerHeight - rect.bottom
     const openUp = spaceAbove > 280 || spaceAbove >= spaceBelow
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - panelWidth - 12))
-    if (openUp) {
-      setCoords({ left, bottom: Math.max(12, window.innerHeight - rect.top + 8), openUp: true })
-    } else {
-      setCoords({ left, top: Math.max(12, rect.bottom + 8), openUp: false })
-    }
+    const next: { top?: number; bottom?: number; left: number; openUp: boolean } = openUp
+      ? { left, bottom: Math.max(12, window.innerHeight - rect.top + 8), openUp: true }
+      : { left, top: Math.max(12, rect.bottom + 8), openUp: false }
+    setCoords((prev) =>
+      prev.left === next.left &&
+      prev.top === next.top &&
+      prev.bottom === next.bottom &&
+      prev.openUp === next.openUp
+        ? prev
+        : next,
+    )
   }, [])
 
   const selectOption = useCallback(
@@ -239,35 +258,42 @@ export function ModelSelector({
     [setAutoMode, setModelId, setTrainingConsent],
   )
 
+  // Initialize anchor & highlighted row strictly once when the menu opens
   useEffect(() => {
     if (!open) return
     const raf = window.requestAnimationFrame(() => {
       updateAnchor()
-      const currentValue = isAuto ? 'auto' : modelId
-      const idx = options.findIndex((o) => o.value === currentValue)
+      const idx = optionsRef.current.findIndex((o) => o.value === currentValueRef.current)
       setHighlightedIdx(idx >= 0 ? idx : 0)
     })
+    return () => window.cancelAnimationFrame(raf)
+  }, [open, updateAnchor])
+
+  // Keyboard navigation, outside click, and outer-page scroll listeners (never reset highlightedIdx on hover)
+  useEffect(() => {
+    if (!open) return
 
     const onKeyDown = (e: KeyboardEvent) => {
+      const currentOptions = optionsRef.current
       if (e.key === 'Escape') {
         e.preventDefault()
         setOpen(false)
         triggerRef.current?.focus()
       } else if (e.key === 'ArrowDown') {
         e.preventDefault()
-        setHighlightedIdx((prev) => (prev + 1) % Math.max(1, options.length))
+        setHighlightedIdx((prev) => (prev + 1) % Math.max(1, currentOptions.length))
       } else if (e.key === 'ArrowUp') {
         e.preventDefault()
-        setHighlightedIdx((prev) => (prev - 1 + options.length) % Math.max(1, options.length))
+        setHighlightedIdx((prev) => (prev - 1 + currentOptions.length) % Math.max(1, currentOptions.length))
       } else if (e.key === 'Home') {
         e.preventDefault()
         setHighlightedIdx(0)
       } else if (e.key === 'End') {
         e.preventDefault()
-        setHighlightedIdx(Math.max(0, options.length - 1))
+        setHighlightedIdx(Math.max(0, currentOptions.length - 1))
       } else if (e.key === 'Enter') {
         e.preventDefault()
-        const target = options[highlightedIdx]
+        const target = currentOptions[highlightedIdxRef.current]
         if (target && !target.disabled) selectOption(target)
       }
     }
@@ -283,18 +309,22 @@ export function ModelSelector({
       }
     }
 
+    const onWindowScroll = (e: Event) => {
+      if (e.target instanceof Node && popoverRef.current?.contains(e.target)) return
+      updateAnchor()
+    }
+
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('mousedown', onMouseDown)
     window.addEventListener('resize', updateAnchor)
-    window.addEventListener('scroll', updateAnchor, true)
+    window.addEventListener('scroll', onWindowScroll, true)
     return () => {
-      window.cancelAnimationFrame(raf)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('mousedown', onMouseDown)
       window.removeEventListener('resize', updateAnchor)
-      window.removeEventListener('scroll', updateAnchor, true)
+      window.removeEventListener('scroll', onWindowScroll, true)
     }
-  }, [highlightedIdx, isAuto, modelId, open, options, selectOption, updateAnchor])
+  }, [open, selectOption, updateAnchor])
 
   // Measure highlighted option for elastic sliding highlight pill (MOTION-0129)
   useEffect(() => {
@@ -421,7 +451,7 @@ export function ModelSelector({
                     onMouseEnter={() => setHighlightedIdx(idx)}
                     onClick={() => selectOption(opt)}
                     style={
-                      animated && presence.phase !== 'exiting' && idx < 10
+                      animated && idx < 10
                         ? {
                             animation: `omniPaletteRowIn 200ms cubic-bezier(0.16, 1, 0.3, 1) ${idx * 20}ms both`,
                           }

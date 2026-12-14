@@ -17,7 +17,7 @@ export const FREE_TIER_MODELS = [
   { key: 'groq', label: 'Groq · GPT-OSS 120B (Free)', modelId: 'openai/gpt-oss-120b' },
   { key: 'groq', label: 'Groq · GPT-OSS 20B (Free)', modelId: 'openai/gpt-oss-20b' },
   { key: 'groq', label: 'Groq · Qwen 3.8 27B (Free)', modelId: 'qwen/qwen3.8-27b' },
-  { key: 'groq', label: 'Groq · ALLaM 2 7B (Free)', modelId: 'allam-2-7b' },
+  { key: 'groq', label: 'Groq · GPT-OSS Safeguard 20B (Free)', modelId: 'openai/gpt-oss-safeguard-20b' },
 ] as const
 
 export const MODEL_LINEUP = [
