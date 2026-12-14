@@ -88,7 +88,13 @@ function nextCursor(payload: unknown, provider: TextProviderKey): string | undef
 
 export async function listProviderModels(provider: TextProviderKey, signal?: AbortSignal, credential?: string | null) {
   if (provider === 'ollama') throw new Error('PROVIDER_MODEL_DISCOVERY_UNSUPPORTED')
-  const keyName = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', deepseek: 'DEEPSEEK_API_KEY' }[provider as string]
+  const keyName = {
+    openai: 'OPENAI_API_KEY',
+    anthropic: 'ANTHROPIC_API_KEY',
+    gemini: 'GEMINI_API_KEY',
+    deepseek: 'DEEPSEEK_API_KEY',
+    groq: 'GROQ_API_KEY',
+  }[provider as string]
   const apiKey = credential ?? (keyName ? process.env[keyName]?.trim() : undefined)
   if (!apiKey) throw new Error('PROVIDER_NOT_CONFIGURED')
   const controller = new AbortController()
@@ -97,7 +103,7 @@ export async function listProviderModels(provider: TextProviderKey, signal?: Abo
   signal?.addEventListener('abort', abort, { once: true })
   try {
     const headers: Record<string, string> = { accept: 'application/json' }
-    if (provider === 'openai' || provider === 'deepseek') headers.authorization = `Bearer ${apiKey}`
+    if (provider === 'openai' || provider === 'deepseek' || provider === 'groq') headers.authorization = `Bearer ${apiKey}`
     if (provider === 'anthropic') {
       headers['x-api-key'] = apiKey
       headers['anthropic-version'] = '2023-06-01'

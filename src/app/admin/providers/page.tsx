@@ -17,6 +17,7 @@ const PROVIDERS: Array<{ key: TextProviderKey; name: string }> = [
   { key: 'openai', name: 'OpenAI' },
   { key: 'anthropic', name: 'Anthropic' },
   { key: 'gemini', name: 'Google Gemini' },
+  { key: 'groq', name: 'Groq' },
   { key: 'deepseek', name: 'DeepSeek' },
   { key: 'ollama', name: 'Ollama · Local models' },
 ]

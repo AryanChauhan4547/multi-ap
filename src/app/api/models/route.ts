@@ -5,7 +5,7 @@ import { getPrisma } from '@/lib/prisma'
 import { isTextProviderConfigured } from '@/lib/providers'
 import { isImageProviderConfigured } from '@/lib/image-providers'
 import { supportsTextStreaming } from '@/lib/model-capabilities'
-import { isFlagshipModel } from '@/lib/flagship-models'
+import { isAllowedChatModel } from '@/lib/flagship-models'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -110,12 +110,11 @@ export async function GET(request: Request) {
     )
   } else {
     configuredModels = models.filter((model) => {
-      const isFlagship = isFlagshipModel(model.provider.key, model.providerModelId)
-      const isOllama = model.provider.key === 'ollama' && model.providerModelId === 'qwen3.5:4b'
+      const isAllowed = isAllowedChatModel(model.provider.key, model.providerModelId)
       const isConfigured = configuredProviderKeys.has(model.provider.key)
       const supportsStreaming = supportsTextStreaming(model.capabilities)
 
-      return (isFlagship || isOllama) && isConfigured && supportsStreaming
+      return isAllowed && isConfigured && supportsStreaming
     })
   }
 

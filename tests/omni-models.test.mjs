@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MODEL_LINEUP, isAllowedChatModel } from '../src/lib/flagship-models.ts'
+import { FLAGSHIP_MODELS, FREE_TIER_MODELS, MODEL_LINEUP, isAllowedChatModel } from '../src/lib/flagship-models.ts'
 
-test('selected flagship chat models remain in the lineup', () => {
-  assert.deepEqual(MODEL_LINEUP.filter(model => model.key !== 'ollama').map(model => model.modelId), [
+test('selected flagship and free-tier chat models remain in the lineup', () => {
+  assert.deepEqual(FLAGSHIP_MODELS.map(model => model.modelId), [
     'gpt-6.2-astra', 'claude-fable-5-2', 'gemini-4-argon', 'deepseek-v4-pro',
   ])
+  assert.equal(FREE_TIER_MODELS.length, 8)
   for (const model of MODEL_LINEUP) assert.ok(isAllowedChatModel(model.key, model.modelId))
 })
 test('retired models and the empty local router cannot enter chat', () => {

@@ -20,7 +20,7 @@ export async function consumeProviderEventStream(
   if (providerKey === 'anthropic') return consumeAnthropicEventStream(response, onEvent)
   if (providerKey === 'gemini') return consumeGeminiEventStream(response, onEvent)
   if (providerKey === 'deepseek') return consumeOpenAIEventStream(response, onEvent, providerKey)
-  if (providerKey === 'groq') return consumeOpenAIEventStream(response, onEvent, providerKey)
+  if (providerKey === 'groq') return consumeChatCompletionEventStream('groq', response, onEvent, expectedModelId)
   if (providerKey === 'ollama') return consumeChatCompletionEventStream(providerKey, response, onEvent, expectedModelId)
   throw new Error('PROVIDER_NOT_IMPLEMENTED')
 }
@@ -193,7 +193,7 @@ export function createThinkTagFilter() {
 }
 
 export async function consumeChatCompletionEventStream(
-  providerKey: 'ollama',
+  providerKey: 'ollama' | 'groq',
   response: Response,
   onEvent: (event: ProviderStreamEvent) => void,
   expectedModelId = 'qwen3.5:4b',
@@ -213,6 +213,7 @@ export async function consumeChatCompletionEventStream(
       return
     }
     if (isRecord(payload.usage)) usage = usageFromOpenRouter(payload.usage)
+    else if (isRecord(payload.x_groq) && isRecord(payload.x_groq.usage)) usage = usageFromOpenRouter(payload.x_groq.usage)
     if (Array.isArray(payload.choices)) {
       for (const choice of payload.choices) {
         if (!isRecord(choice)) continue
@@ -254,7 +255,7 @@ export async function consumeChatCompletionEventStream(
 export async function consumeOpenAIEventStream(
   response: Response,
   onEvent: (event: ProviderStreamEvent) => void,
-  providerKey: 'openai' | 'deepseek' | 'groq' = 'openai',
+  providerKey: 'openai' | 'deepseek' = 'openai',
 ): Promise<{ text: string; usage?: ProviderUsage }> {
   if (!response.body) throw new Error('OPENAI_STREAM_EMPTY')
   let output = ''

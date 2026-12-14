@@ -3,6 +3,7 @@ import test from 'node:test'
 import { AnthropicMessagesAdapter } from '../src/lib/providers/anthropic.ts'
 import { GeminiGenerateContentAdapter } from '../src/lib/providers/gemini.ts'
 import { DeepSeekResponsesAdapter } from '../src/lib/providers/deepseek.ts'
+import { GroqChatAdapter } from '../src/lib/providers/groq.ts'
 import { consumeProviderEventStream } from '../src/lib/providers/sse.ts'
 
 function responseFromChunks(chunks) {
@@ -160,4 +161,40 @@ test('provider SSE parser caps cumulative output even when its caller ignores de
     consumeProviderEventStream('openai', responseFromChunks([delta('x'.repeat(600_000)), delta('y'.repeat(600_000))]), () => {}),
     /PROVIDER_OUTPUT_LIMIT_EXCEEDED/,
   )
+})
+
+test('Groq adapter uses chat completions endpoint with usage streaming and clamps model max_tokens', async () => {
+  const originalFetch = globalThis.fetch
+  let captured
+  globalThis.fetch = async (url, init) => {
+    captured = { url: String(url), init }
+    return new Response('ok', { status: 200 })
+  }
+  try {
+    const adapter = new GroqChatAdapter('gsk-test-secret')
+    await adapter.streamText('allam-2-7b', [{ role: 'user', content: 'Hi' }], undefined, 8192)
+    assert.equal(captured.url, 'https://api.groq.com/openai/v1/chat/completions')
+    assert.equal(captured.init.headers.authorization, 'Bearer gsk-test-secret')
+    assert.deepEqual(JSON.parse(captured.init.body), {
+      model: 'allam-2-7b',
+      messages: [{ role: 'user', content: 'Hi' }],
+      max_tokens: 2048,
+      stream: true,
+      stream_options: { include_usage: true },
+    })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('Groq Chat Completions SSE parses choices deltas and x_groq usage', async () => {
+  const events = []
+  const result = await consumeProviderEventStream('groq', responseFromChunks([
+    'data: {"choices":[{"delta":{"content":"Hello "},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"delta":{"content":"Groq"},"finish_reason":"stop"}],"x_groq":{"usage":{"prompt_tokens":14,"completion_tokens":5,"completion_tokens_details":{"reasoning_tokens":2}}}}\n\n',
+    'data: [DONE]\n\n',
+  ]), event => events.push(event))
+  assert.equal(result.text, 'Hello Groq')
+  assert.deepEqual(result.usage, { inputTokens: 14, outputTokens: 5, reasoningTokens: 2 })
+  assert.equal(events.at(-1).type, 'completed')
 })

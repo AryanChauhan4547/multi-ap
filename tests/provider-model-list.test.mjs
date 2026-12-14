@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { listProviderModels } from '../src/lib/providers/list-models.ts'
 
 async function withFetch(provider, pages, run) {
-  const keyName = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', deepseek: 'DEEPSEEK_API_KEY' }[provider]
+  const keyName = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', deepseek: 'DEEPSEEK_API_KEY', groq: 'GROQ_API_KEY' }[provider]
   const oldKey = process.env[keyName]
   const oldFetch = globalThis.fetch
   process.env[keyName] = 'test-key'
@@ -78,5 +78,17 @@ test('DeepSeek model discovery uses the official models list and bearer key', as
       models: [{ id: 'deepseek-test', displayName: 'DeepSeek Test' }],
       truncated: false,
     })
+  })
+})
+
+test('Groq model discovery uses OpenAI-compatible models list and bearer key', async () => {
+  await withFetch('groq', [
+    { data: [{ id: 'openai/gpt-oss-120b' }, { id: 'qwen/qwen3.8-27b' }] },
+  ], async (requests) => {
+    const result = await listProviderModels('groq')
+    assert.equal(requests[0].url.toString(), 'https://api.groq.com/openai/v1/models')
+    assert.equal(requests[0].options.headers.authorization, 'Bearer test-key')
+    assert.deepEqual(result.models.map(({ id }) => id), ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'])
+    assert.equal(result.truncated, false)
   })
 })

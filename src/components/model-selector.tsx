@@ -83,9 +83,11 @@ function ProviderEmblem({ providerKey, animated }: { providerKey: string; animat
             ? 'text-blue-500'
             : key.includes('deepseek')
               ? 'text-cyan-500'
-              : key.includes('mistral')
+              : key.includes('groq')
                 ? 'text-orange-500'
-                : 'text-violet-500'
+                : key.includes('mistral')
+                  ? 'text-orange-500'
+                  : 'text-violet-500'
 
   return (
     <span
@@ -119,6 +121,10 @@ function ProviderEmblem({ providerKey, animated }: { providerKey: string; animat
         <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
           <circle cx="8" cy="8" r="5.5" />
           <path d="M5 8.5c1.2-2.2 4.8-2.2 6 0" strokeLinecap="round" />
+        </svg>
+      ) : key.includes('groq') ? (
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M9.2 1.8 3.8 8.8h4l-1 5.4 5.4-7h-4l1-5.4Z" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       ) : (
         <Cpu className="h-3.5 w-3.5" strokeWidth={1.8} />
