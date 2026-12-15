@@ -123,7 +123,7 @@ try {
       imageGeneration: true,
       dailyLimit: 40,
       flagged: true,
-      flagReason: 'Upstream Subnp Free Relay returned generation failure across repeated live checks',
+      flagReason: 'Subnp upstream deprecated all 21 listed models on /api/free/generate (returns Unsupported model)',
     },
   })
 
@@ -140,43 +140,62 @@ try {
     capabilities: { imageGeneration: true, dailyLimit: 250 },
   })
 
-  const tongyiProviderId = await upsertProvider({ key: 'tongyi-image', name: 'Alibaba Tongyi', status: 'DEGRADED' })
+  const hasHfToken = Boolean(process.env.HF_TOKEN?.trim())
+  const tongyiProviderId = await upsertProvider({
+    key: 'tongyi-image',
+    name: 'Alibaba Tongyi',
+    status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
+    envVar: 'HF_TOKEN',
+  })
   await upsertModel(tongyiProviderId, {
     modelId: 'Tongyi-MAI/Z-Image-Turbo',
     displayName: 'Z-Image Turbo',
-    status: 'DEGRADED',
+    status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
     capabilities: {
       imageGeneration: true,
       dailyLimit: 25,
-      flagged: true,
-      flagReason: 'HF ZeroGPU space requests 90s GPU reservation per run; add HF_TOKEN in .env.local to unlock',
+      ...(hasHfToken
+        ? {}
+        : {
+            flagged: true,
+            flagReason: 'Hugging Face ZeroGPU anonymous runs limit reached; add free HF_TOKEN in .env.local to unlock',
+          }),
     },
   })
   await upsertModel(tongyiProviderId, {
     modelId: 'Qwen/Qwen-Image',
     displayName: 'Qwen-Image 20B',
-    status: 'DEGRADED',
+    status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
     capabilities: {
       imageGeneration: true,
       dailyLimit: 20,
-      flagged: true,
-      flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
+      ...(hasHfToken
+        ? {}
+        : {
+            flagged: true,
+            flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
+          }),
     },
   })
 
-  const bflProviderId = await upsertProvider({ key: 'hf-zerogpu', name: 'Black Forest Labs', status: 'DEGRADED' })
+  const bflProviderId = await upsertProvider({
+    key: 'hf-zerogpu',
+    name: 'Black Forest Labs',
+    status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
+    envVar: 'HF_TOKEN',
+  })
   for (const m of [
     {
       modelId: 'black-forest-labs/FLUX.1-schnell',
       displayName: 'FLUX.1 Schnell (ZeroGPU)',
       dailyLimit: 25,
-      flagReason: 'Hugging Face ZeroGPU anonymous IP quota exhausted; add HF_TOKEN in .env.local to unlock',
+      flagReason: 'Hugging Face ZeroGPU anonymous IP quota exhausted; add free HF_TOKEN in .env.local to unlock',
     },
     {
       modelId: 'multimodalart/FLUX.1-merged',
       displayName: 'FLUX.1 Merged',
       dailyLimit: 25,
-      flagReason: 'Upstream ZeroGPU space requires HF_TOKEN or is currently busy',
+      flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
     },
     {
       modelId: 'black-forest-labs/FLUX.2-klein-4B',
@@ -194,12 +213,11 @@ try {
     await upsertModel(bflProviderId, {
       modelId: m.modelId,
       displayName: m.displayName,
-      status: 'DEGRADED',
+      status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
       capabilities: {
         imageGeneration: true,
         dailyLimit: m.dailyLimit,
-        flagged: true,
-        flagReason: m.flagReason,
+        ...(hasHfToken ? {} : { flagged: true, flagReason: m.flagReason }),
       },
     })
   }

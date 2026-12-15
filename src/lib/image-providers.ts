@@ -67,7 +67,13 @@ export async function getImageProvider(providerKey: string, credentialOverride?:
     return new (await import('./providers/gemini-vector-image')).GeminiVectorImageAdapter(apiKey)
   }
   if (providerKey === 'hf-zerogpu' || providerKey === 'tongyi-image') {
-    return new (await import('./providers/hf-zerogpu-image')).HfZeroGpuImageAdapter(credentialOverride, providerKey)
+    const token =
+      credentialOverride?.trim() ||
+      process.env.HF_TOKEN?.trim() ||
+      (await getProviderApiKey(providerKey as any).catch(() => null)) ||
+      (providerKey === 'tongyi-image' ? await getProviderApiKey('hf-zerogpu' as any).catch(() => null) : null) ||
+      undefined
+    return new (await import('./providers/hf-zerogpu-image')).HfZeroGpuImageAdapter(token, providerKey)
   }
   if (!Object.prototype.hasOwnProperty.call(PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS, providerKey)) {
     throw new Error('PROVIDER_NOT_CONFIGURED')
