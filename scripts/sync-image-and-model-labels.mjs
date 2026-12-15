@@ -266,15 +266,28 @@ try {
     envVar: 'OPENROUTER_API_KEY',
   })
   for (const m of [
-    { modelId: 'nvidia/nemotron-3-ultra-550b-a55b:free', displayName: 'OpenRouter · Nemotron 3 Ultra 550B', contextWindow: 131072, maxOutputTokens: 8192 },
-    { modelId: 'nvidia/nemotron-3.5-lightning:free', displayName: 'OpenRouter · Nemotron 3.5 Lightning', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'meta/muse-ember-1.1:free', displayName: 'OpenRouter · Meta Muse Ember 1.1', contextWindow: 131072, maxOutputTokens: 8192 },
-    { modelId: 'recursive/flint-v1.1:free', displayName: 'OpenRouter · Recursive Flint 1.1', contextWindow: 131072, maxOutputTokens: 8192 },
   ]) {
     await upsertModel(openrouterId, {
       ...m,
       status: 'OPERATIONAL',
       capabilities: { streaming: true, textGeneration: true },
+    })
+  }
+  for (const m of [
+    { modelId: 'nvidia/nemotron-3-ultra-550b-a55b:free', displayName: 'OpenRouter · Nemotron 3 Ultra 550B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nvidia/nemotron-3.5-lightning:free', displayName: 'OpenRouter · Nemotron 3.5 Lightning', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'recursive/flint-v1.1:free', displayName: 'OpenRouter · Recursive Flint 1.1', contextWindow: 131072, maxOutputTokens: 8192 },
+  ]) {
+    await upsertModel(openrouterId, {
+      ...m,
+      status: 'DEGRADED',
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        flagged: true,
+        flagReason: 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429); auto-resets daily at 00:00 UTC',
+      },
     })
   }
 
@@ -284,16 +297,27 @@ try {
     status: 'OPERATIONAL',
     envVar: 'NVIDIA_API_KEY',
   })
-  for (const m of [
-    { modelId: 'nvidia/nemotron-3-ultra-550b-a55b', displayName: 'NVIDIA · Nemotron 3 Ultra 550B', contextWindow: 131072, maxOutputTokens: 8192 },
-    { modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b', displayName: 'NVIDIA · Nemotron 3.5 Lightning 30B', contextWindow: 131072, maxOutputTokens: 8192 },
-  ]) {
-    await upsertModel(nvidiaId, {
-      ...m,
-      status: 'OPERATIONAL',
-      capabilities: { streaming: true, textGeneration: true },
-    })
-  }
+  await upsertModel(nvidiaId, {
+    modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    displayName: 'NVIDIA · Nemotron 3.5 Lightning 30B',
+    contextWindow: 131072,
+    maxOutputTokens: 8192,
+    status: 'OPERATIONAL',
+    capabilities: { streaming: true, textGeneration: true },
+  })
+  await upsertModel(nvidiaId, {
+    modelId: 'nvidia/nemotron-3-ultra-550b-a55b',
+    displayName: 'NVIDIA · Nemotron 3 Ultra 550B',
+    contextWindow: 131072,
+    maxOutputTokens: 8192,
+    status: 'DEGRADED',
+    capabilities: {
+      streaming: true,
+      textGeneration: true,
+      flagged: true,
+      flagReason: 'NVIDIA NIM returned HTTP 503 JetStream / >55s timeout across solo live tests',
+    },
+  })
 
   const cohereId = await upsertProvider({
     key: 'cohere',
@@ -315,15 +339,8 @@ try {
 
   // 3b. Additional live-verified chat models (probe 2026-12-15)
   const extraChat = [
-    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B'],
     [geminiProviderId, 'gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
     [geminiProviderId, 'gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash Lite Preview'],
-    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash'],
-    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash'],
-    [openrouterId, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter · Nemotron 3.5 Super VL'],
-    [openrouterId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'OpenRouter · Nemotron 3 Nano Omni'],
-    [openrouterId, 'liquid/lfm-3-1.7b:free', 'OpenRouter · Liquid LFM 3 1.7B'],
-    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B'],
     [nvidiaId, 'minimaxai/minimax-m3.1-flash', 'NVIDIA · MiniMax M3.1 Flash'],
     [nvidiaId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'NVIDIA · Nemotron 3 Nano Omni'],
     [nvidiaId, 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'NVIDIA · Nemotron 3.5 Super VL 120B'],
@@ -337,7 +354,6 @@ try {
     [cohereId, 'command-r7b-12-2024', 'Cohere · Command R7B'],
     // Additional live-verified models (one-by-one 10-provider sweep 2026-12-15)
     [nvidiaId, 'nvidia/riva-translate-4b-instruct-v2', 'NVIDIA · Riva Translate 4B V2'],
-    [openrouterId, '~recursive/flint-latest:free', 'OpenRouter · Recursive Flint Latest'],
     [openrouterId, 'openrouter/free', 'OpenRouter · Smart Router'],
     [cohereId, 'c4ai-aya-vision-32b', 'Cohere · Aya Vision 32B'],
     [cohereId, 'command-a-vision-07-2025', 'Cohere · Command A Vision'],
@@ -357,8 +373,16 @@ try {
   for (const [pid, modelId, displayName, flagReason] of [
     [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4', 'NVIDIA NIM returned HTTP 410 Gone (model retired upstream on integrate.api.nvidia.com)'],
     [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro', 'NVIDIA NIM router queue timeout (HTTP 503 Overload) across repeated checks'],
+    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B', 'NVIDIA NIM upstream exceeded 55s timeout across solo live tests'],
     [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Google Gemini upstream returned HTTP 503 High Demand across repeated checks'],
+    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini upstream exceeded 55s timeout across solo live tests'],
+    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],
+    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B', 'Google Gemini returned HTTP 503 high demand across repeated checks'],
     [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
+    [openrouterId, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter · Nemotron 3.5 Super VL', 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429)'],
+    [openrouterId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'OpenRouter · Nemotron 3 Nano Omni', 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429)'],
+    [openrouterId, 'liquid/lfm-3-1.7b:free', 'OpenRouter · Liquid LFM 3 1.7B', 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429)'],
+    [openrouterId, '~recursive/flint-latest:free', 'OpenRouter · Recursive Flint Latest', 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429)'],
   ]) {
     await upsertModel(pid, {
       modelId,
@@ -400,7 +424,6 @@ try {
     { modelId: 'x-ai/grok-4.3', displayName: 'Pollinations · Grok 4.3', contextWindow: 256000, maxOutputTokens: 16384 },
     { modelId: 'x-ai/grok-4.20', displayName: 'Pollinations · Grok 4.20', contextWindow: 256000, maxOutputTokens: 16384 },
     { modelId: 'deepseek/deepseek-v4.1-flash-1017', displayName: 'Pollinations · DeepSeek V4.1 Flash', contextWindow: 256000, maxOutputTokens: 16384 },
-    { modelId: 'mistralai/mistral-large-4', displayName: 'Pollinations · Mistral Large 4', contextWindow: 256000, maxOutputTokens: 16384 },
     { modelId: 'mistralai/mistral-large-3', displayName: 'Pollinations · Mistral Large 3', contextWindow: 256000, maxOutputTokens: 16384 },
     { modelId: 'moonshotai/kimi-k3.1-pro', displayName: 'Pollinations · Kimi K3.1 Pro', contextWindow: 256000, maxOutputTokens: 16384 },
     { modelId: 'moonshotai/kimi-k3', displayName: 'Pollinations · Kimi K3', contextWindow: 256000, maxOutputTokens: 16384 },
@@ -422,6 +445,19 @@ try {
       capabilities: { streaming: true, textGeneration: true },
     })
   }
+  await upsertModel(pollinationsChatId, {
+    modelId: 'mistralai/mistral-large-4',
+    displayName: 'Pollinations · Mistral Large 4',
+    contextWindow: 256000,
+    maxOutputTokens: 16384,
+    status: 'DEGRADED',
+    capabilities: {
+      streaming: true,
+      textGeneration: true,
+      flagged: true,
+      flagReason: 'Pollinations mistralai/mistral-large-4 returned empty content chunks (HTTP 200 EMPTY_STREAM)',
+    },
+  })
 
   // 4. Configured providers currently awaiting credit/plan/account activation (stored encrypted, non-operational until activated)
   const sambanovaId = await upsertProvider({
@@ -532,15 +568,15 @@ try {
   ]) {
     await upsertModel(cloudflareId, {
       ...m,
-      status: cloudflareActive ? 'OPERATIONAL' : 'CONFIGURED_UNVERIFIED',
-      capabilities: cloudflareActive
-        ? { streaming: true, textGeneration: true }
-        : {
-            streaming: true,
-            textGeneration: true,
-            flagged: true,
-            flagReason: 'Cloudflare global key requires CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL in .env.local',
-          },
+      status: 'DEGRADED',
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        flagged: true,
+        flagReason: cloudflareActive
+          ? 'Cloudflare Workers AI daily free 10,000 Neuron quota exhausted (HTTP 429); resets daily at 00:00 UTC'
+          : 'Cloudflare global key requires CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL in .env.local',
+      },
     })
   }
   for (const m of [
@@ -569,7 +605,7 @@ try {
   const ovhId = await upsertProvider({
     key: 'ovhcloud',
     name: 'OVHcloud AI',
-    status: 'OPERATIONAL',
+    status: 'DEGRADED',
   })
   for (const m of [
     { modelId: 'DeepSeek-V4.1-Flash-1017', displayName: 'OVH · DeepSeek V4.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
@@ -592,8 +628,13 @@ try {
   ]) {
     await upsertModel(ovhId, {
       ...m,
-      status: 'OPERATIONAL',
-      capabilities: { streaming: true, textGeneration: true },
+      status: 'DEGRADED',
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        flagged: true,
+        flagReason: 'Keyless anonymous OVHcloud endpoint enforces strict IP 429 rate limits; requires an OVHcloud AI token',
+      },
     })
   }
 

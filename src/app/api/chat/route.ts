@@ -316,8 +316,12 @@ export async function POST(request: Request) {
     systemContextMessages.push({ role: 'system', content: apifyContext })
   }
 
+  const mergedSystemPrompt = systemContextMessages
+    .map((item) => item.content.trim())
+    .filter(Boolean)
+    .join('\n\n')
   const messages = [
-    ...systemContextMessages,
+    ...(mergedSystemPrompt ? [{ role: 'system' as const, content: mergedSystemPrompt }] : []),
     ...reserved.history,
     { role: 'user' as const, content: reserved.prompt, ...(reserved.images.length ? { images: reserved.images } : {}), ...(reserved.videos.length ? { videos: reserved.videos } : {}) },
   ]
