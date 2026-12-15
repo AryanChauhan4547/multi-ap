@@ -23,11 +23,11 @@ export interface StudioImageModel {
 type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>
 
 export function hasImageAccess(user: CurrentUser): boolean {
-  return (
-    isOwnerAccount(user) ||
-    (hasPlatformAccess(user) &&
-      hasFeatureEntitlement(user.subscriptions[0]?.plan.featureEntitlements, 'image'))
-  )
+  const sub = user.subscriptions[0]
+  if (sub) {
+    return hasPlatformAccess(user) && hasFeatureEntitlement(sub.plan.featureEntitlements, 'image')
+  }
+  return isOwnerAccount(user)
 }
 
 export async function loadConfiguredImageModels(
@@ -48,12 +48,13 @@ export async function loadConfiguredImageModels(
     )
   })
 
-  const owner = isOwnerAccount(user)
-  const entitlements = user.subscriptions[0]?.plan.featureEntitlements
+  const sub = user.subscriptions[0]
+  const enforcePlanEntitlements = Boolean(sub)
+  const entitlements = sub?.plan.featureEntitlements
 
   const available = candidates.filter((model) => {
     if (!configuredProviders.has(model.provider.key)) return false
-    if (!owner && !isModelEntitled(entitlements, `${model.provider.key}:${model.providerModelId}`)) {
+    if (enforcePlanEntitlements && !isModelEntitled(entitlements, `${model.provider.key}:${model.providerModelId}`)) {
       return false
     }
     return true

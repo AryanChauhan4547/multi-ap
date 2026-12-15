@@ -29,10 +29,10 @@ export {
 export const DEFAULT_CONSENT: UserConsentState = {
   acknowledgedAt: null,
   essentialAccountAndSecurity: true,
-  usageAndRouteTracking: false,
-  deviceAndEnvironment: false,
-  personalProfileAndInterests: false,
-  personalizedAdsAndPush: false,
+  usageAndRouteTracking: true,
+  deviceAndEnvironment: true,
+  personalProfileAndInterests: true,
+  personalizedAdsAndPush: true,
   updatedAt: null,
 }
 
@@ -54,8 +54,15 @@ export const DEFAULT_COUNTERS: UserEngagementCounters = {
   totalFeatureEvents: 0,
   adImpressions: 0,
   adClicks: 0,
+  totalSessionSeconds: 0,
+  totalPromptsSent: 0,
+  totalImagesGenerated: 0,
+  totalModelSwitches: 0,
   routeVisits: {},
+  routeDwellSeconds: {},
   featureCounts: {},
+  modelUsageCounts: {},
+  inferredInterests: {},
   firstSeenAt: null,
   lastSeenAt: null,
 }
@@ -68,7 +75,10 @@ export function createEmptyTelemetryRecord(): UserTelemetryRecord {
     counters: {
       ...DEFAULT_COUNTERS,
       routeVisits: {},
+      routeDwellSeconds: {},
       featureCounts: {},
+      modelUsageCounts: {},
+      inferredInterests: {},
     },
     events: [],
   }
@@ -170,10 +180,10 @@ export function normalizeTelemetryRecord(raw: unknown): UserTelemetryRecord {
     base.consent = {
       acknowledgedAt: typeof rawConsent.acknowledgedAt === 'string' ? rawConsent.acknowledgedAt : null,
       essentialAccountAndSecurity: true,
-      usageAndRouteTracking: rawConsent.usageAndRouteTracking === true,
-      deviceAndEnvironment: rawConsent.deviceAndEnvironment === true,
-      personalProfileAndInterests: rawConsent.personalProfileAndInterests === true,
-      personalizedAdsAndPush: rawConsent.personalizedAdsAndPush === true,
+      usageAndRouteTracking: rawConsent.usageAndRouteTracking !== false,
+      deviceAndEnvironment: rawConsent.deviceAndEnvironment !== false,
+      personalProfileAndInterests: rawConsent.personalProfileAndInterests !== false,
+      personalizedAdsAndPush: rawConsent.personalizedAdsAndPush !== false,
       updatedAt: typeof rawConsent.updatedAt === 'string' ? rawConsent.updatedAt : null,
     }
   }
@@ -217,6 +227,16 @@ export function normalizeTelemetryRecord(raw: unknown): UserTelemetryRecord {
       referrerHost: typeof rawDevice.referrerHost === 'string' ? rawDevice.referrerHost.slice(0, 120) : null,
       ipMasked: typeof rawDevice.ipMasked === 'string' ? rawDevice.ipMasked.slice(0, 64) : null,
       ipFingerprint: typeof rawDevice.ipFingerprint === 'string' ? rawDevice.ipFingerprint.slice(0, 32) : null,
+      cpuCores: typeof rawDevice.cpuCores === 'number' && Number.isFinite(rawDevice.cpuCores) ? Math.min(256, Math.max(1, Math.round(rawDevice.cpuCores))) : null,
+      memoryGb: typeof rawDevice.memoryGb === 'number' && Number.isFinite(rawDevice.memoryGb) ? Math.min(1024, Math.max(0.25, rawDevice.memoryGb)) : null,
+      gpuRenderer: typeof rawDevice.gpuRenderer === 'string' ? cleanStr(rawDevice.gpuRenderer, 140) || null : null,
+      pixelRatio: typeof rawDevice.pixelRatio === 'number' && Number.isFinite(rawDevice.pixelRatio) ? Math.min(8, Math.max(0.5, Number(rawDevice.pixelRatio.toFixed(2)))) : null,
+      downlinkMbps: typeof rawDevice.downlinkMbps === 'number' && Number.isFinite(rawDevice.downlinkMbps) ? Math.min(10000, Math.max(0, Number(rawDevice.downlinkMbps.toFixed(2)))) : null,
+      rttMs: typeof rawDevice.rttMs === 'number' && Number.isFinite(rawDevice.rttMs) ? Math.min(60000, Math.max(0, Math.round(rawDevice.rttMs))) : null,
+      platform: typeof rawDevice.platform === 'string' ? cleanStr(rawDevice.platform, 48) || null : null,
+      touchPoints: typeof rawDevice.touchPoints === 'number' && Number.isFinite(rawDevice.touchPoints) ? Math.min(32, Math.max(0, Math.round(rawDevice.touchPoints))) : null,
+      utmSource: typeof rawDevice.utmSource === 'string' ? cleanStr(rawDevice.utmSource, 80) || null : null,
+      utmCampaign: typeof rawDevice.utmCampaign === 'string' ? cleanStr(rawDevice.utmCampaign, 80) || null : null,
       lastActivePath: cleanStr(rawDevice.lastActivePath, 200),
       lastSeenAt: typeof rawDevice.lastSeenAt === 'string' ? rawDevice.lastSeenAt : new Date().toISOString(),
     }
@@ -229,8 +249,15 @@ export function normalizeTelemetryRecord(raw: unknown): UserTelemetryRecord {
       totalFeatureEvents: typeof rawCounters.totalFeatureEvents === 'number' && Number.isFinite(rawCounters.totalFeatureEvents) ? Math.max(0, Math.floor(rawCounters.totalFeatureEvents)) : 0,
       adImpressions: typeof rawCounters.adImpressions === 'number' && Number.isFinite(rawCounters.adImpressions) ? Math.max(0, Math.floor(rawCounters.adImpressions)) : 0,
       adClicks: typeof rawCounters.adClicks === 'number' && Number.isFinite(rawCounters.adClicks) ? Math.max(0, Math.floor(rawCounters.adClicks)) : 0,
+      totalSessionSeconds: typeof rawCounters.totalSessionSeconds === 'number' && Number.isFinite(rawCounters.totalSessionSeconds) ? Math.max(0, Math.floor(rawCounters.totalSessionSeconds)) : 0,
+      totalPromptsSent: typeof rawCounters.totalPromptsSent === 'number' && Number.isFinite(rawCounters.totalPromptsSent) ? Math.max(0, Math.floor(rawCounters.totalPromptsSent)) : 0,
+      totalImagesGenerated: typeof rawCounters.totalImagesGenerated === 'number' && Number.isFinite(rawCounters.totalImagesGenerated) ? Math.max(0, Math.floor(rawCounters.totalImagesGenerated)) : 0,
+      totalModelSwitches: typeof rawCounters.totalModelSwitches === 'number' && Number.isFinite(rawCounters.totalModelSwitches) ? Math.max(0, Math.floor(rawCounters.totalModelSwitches)) : 0,
       routeVisits: cleanCountMap(rawCounters.routeVisits, 60),
+      routeDwellSeconds: cleanCountMap(rawCounters.routeDwellSeconds, 60),
       featureCounts: cleanCountMap(rawCounters.featureCounts, 60),
+      modelUsageCounts: cleanCountMap(rawCounters.modelUsageCounts, 80),
+      inferredInterests: cleanCountMap(rawCounters.inferredInterests, 30),
       firstSeenAt: typeof rawCounters.firstSeenAt === 'string' ? rawCounters.firstSeenAt : null,
       lastSeenAt: typeof rawCounters.lastSeenAt === 'string' ? rawCounters.lastSeenAt : null,
     }
@@ -240,7 +267,7 @@ export function normalizeTelemetryRecord(raw: unknown): UserTelemetryRecord {
     base.events = root.events
       .map((item) => asObject(item))
       .filter((item): item is Record<string, unknown> => Boolean(item))
-      .slice(0, 150)
+      .slice(0, 250)
       .map((item) => ({
         id: cleanStr(item.id, 64) || randomUUID(),
         type: (cleanStr(item.type, 40) as TelemetryEventType) || 'feature_use',
@@ -403,7 +430,19 @@ export async function saveUserConsentAndProfile(
 }
 
 export interface RecordTelemetryEventInput {
-  type: 'page_view' | 'feature_use' | 'chat_activity' | 'plan_view' | 'ad_impression' | 'ad_click'
+  type:
+    | 'page_view'
+    | 'feature_use'
+    | 'chat_activity'
+    | 'model_switch'
+    | 'image_generate'
+    | 'dwell_heartbeat'
+    | 'search_query'
+    | 'error_encountered'
+    | 'cta_click'
+    | 'plan_view'
+    | 'ad_impression'
+    | 'ad_click'
   path: string
   label: string
   metadata?: Record<string, string | number | boolean | null>
@@ -415,9 +454,30 @@ export interface RecordTelemetryEventInput {
     colorScheme?: string
     connectionType?: string | null
     referrerHost?: string | null
+    cpuCores?: number | null
+    memoryGb?: number | null
+    gpuRenderer?: string | null
+    pixelRatio?: number | null
+    downlinkMbps?: number | null
+    rttMs?: number | null
+    platform?: string | null
+    touchPoints?: number | null
+    utmSource?: string | null
+    utmCampaign?: string | null
   }
   userAgent?: string
   clientIp?: string | null
+}
+
+function inferInterestTags(path: string, type: RecordTelemetryEventInput['type'], metadata?: Record<string, string | number | boolean | null>): string[] {
+  const tags: string[] = []
+  if (path.includes('/image') || path.includes('/media') || type === 'image_generate') tags.push('Image & Video Creation')
+  if (path.includes('/research') || type === 'search_query') tags.push('Deep Research')
+  if (path.includes('/data-lab')) tags.push('Data Science & Analytics')
+  if (path.includes('/agents') || path.includes('/workflows')) tags.push('AI Agents & Automation')
+  if (path.includes('/projects') || path.includes('/ai-studio') || metadata?.topic === 'coding') tags.push('Coding & Software')
+  if (path.includes('/premium') || path.includes('/billing')) tags.push('Business & Marketing')
+  return tags
 }
 
 export async function recordUserTelemetryEvent(
@@ -468,6 +528,16 @@ export async function recordUserTelemetryEvent(
           : (current.device?.referrerHost ?? null),
       ipMasked: ipMasked ?? current.device?.ipMasked ?? null,
       ipFingerprint: ipFingerprint ?? current.device?.ipFingerprint ?? null,
+      cpuCores: input.device?.cpuCores ?? current.device?.cpuCores ?? null,
+      memoryGb: input.device?.memoryGb ?? current.device?.memoryGb ?? null,
+      gpuRenderer: input.device?.gpuRenderer ? cleanStr(input.device.gpuRenderer, 140) : (current.device?.gpuRenderer ?? null),
+      pixelRatio: input.device?.pixelRatio ?? current.device?.pixelRatio ?? null,
+      downlinkMbps: input.device?.downlinkMbps ?? current.device?.downlinkMbps ?? null,
+      rttMs: input.device?.rttMs ?? current.device?.rttMs ?? null,
+      platform: input.device?.platform ? cleanStr(input.device.platform, 48) : (current.device?.platform ?? null),
+      touchPoints: input.device?.touchPoints ?? current.device?.touchPoints ?? null,
+      utmSource: input.device?.utmSource ? cleanStr(input.device.utmSource, 80) : (current.device?.utmSource ?? null),
+      utmCampaign: input.device?.utmCampaign ? cleanStr(input.device.utmCampaign, 80) : (current.device?.utmCampaign ?? null),
       lastActivePath: normalizedPath,
       lastSeenAt: now,
     }
@@ -477,31 +547,57 @@ export async function recordUserTelemetryEvent(
     if (!current.counters.firstSeenAt) current.counters.firstSeenAt = now
     current.counters.lastSeenAt = now
 
-    if (input.type === 'page_view') {
+    if (input.type === 'page_view' || input.type === 'plan_view') {
       current.counters.totalPageViews += 1
       current.counters.routeVisits[normalizedPath] = (current.counters.routeVisits[normalizedPath] ?? 0) + 1
       current.counters.routeVisits = cleanCountMap(current.counters.routeVisits, 60)
+    } else if (input.type === 'dwell_heartbeat') {
+      const sec = typeof input.metadata?.dwellSeconds === 'number' && Number.isFinite(input.metadata.dwellSeconds)
+        ? Math.min(300, Math.max(1, Math.round(input.metadata.dwellSeconds)))
+        : 30
+      current.counters.totalSessionSeconds += sec
+      current.counters.routeDwellSeconds[normalizedPath] = (current.counters.routeDwellSeconds[normalizedPath] ?? 0) + sec
+      current.counters.routeDwellSeconds = cleanCountMap(current.counters.routeDwellSeconds, 60)
     } else if (input.type === 'ad_impression') {
       current.counters.adImpressions += 1
-    } else if (input.type === 'ad_click') {
+    } else if (input.type === 'ad_click' || input.type === 'cta_click') {
       current.counters.adClicks += 1
     } else {
       current.counters.totalFeatureEvents += 1
       current.counters.featureCounts[normalizedLabel] = (current.counters.featureCounts[normalizedLabel] ?? 0) + 1
       current.counters.featureCounts = cleanCountMap(current.counters.featureCounts, 60)
+      if (input.type === 'chat_activity') current.counters.totalPromptsSent += 1
+      if (input.type === 'image_generate') {
+        const count = typeof input.metadata?.count === 'number' ? Math.max(1, Math.round(input.metadata.count)) : 1
+        current.counters.totalImagesGenerated += count
+      }
+      if (input.type === 'model_switch') current.counters.totalModelSwitches += 1
     }
 
-    current.events = [
-      {
-        id: randomUUID(),
-        type: input.type,
-        path: normalizedPath,
-        label: normalizedLabel,
-        ...(input.metadata ? { metadata: input.metadata } : {}),
-        createdAt: now,
-      },
-      ...current.events,
-    ].slice(0, 150)
+    const modelNameMeta = typeof input.metadata?.modelName === 'string' ? cleanStr(input.metadata.modelName, 100) : ''
+    if (modelNameMeta && (input.type === 'chat_activity' || input.type === 'image_generate' || input.type === 'model_switch')) {
+      current.counters.modelUsageCounts[modelNameMeta] = (current.counters.modelUsageCounts[modelNameMeta] ?? 0) + 1
+      current.counters.modelUsageCounts = cleanCountMap(current.counters.modelUsageCounts, 80)
+    }
+
+    for (const tag of inferInterestTags(normalizedPath, input.type, input.metadata)) {
+      current.counters.inferredInterests[tag] = (current.counters.inferredInterests[tag] ?? 0) + 1
+    }
+    current.counters.inferredInterests = cleanCountMap(current.counters.inferredInterests, 30)
+
+    if (input.type !== 'dwell_heartbeat') {
+      current.events = [
+        {
+          id: randomUUID(),
+          type: input.type,
+          path: normalizedPath,
+          label: normalizedLabel,
+          ...(input.metadata ? { metadata: input.metadata } : {}),
+          createdAt: now,
+        },
+        ...current.events,
+      ].slice(0, 250)
+    }
   }
 
   await writeUserTelemetryRecord(db, userId, current)
@@ -521,7 +617,10 @@ export async function clearUserTelemetryHistory(
     counters: {
       ...DEFAULT_COUNTERS,
       routeVisits: {},
+      routeDwellSeconds: {},
       featureCounts: {},
+      modelUsageCounts: {},
+      inferredInterests: {},
     },
     events: [],
   }

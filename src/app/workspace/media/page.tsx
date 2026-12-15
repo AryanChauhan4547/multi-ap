@@ -1,6 +1,6 @@
 import type { AdultSearchParams } from '@/lib/media-providers/adult-search-options'
 import { redirect } from 'next/navigation'
-import { isOwnerAccount } from '@/lib/access-control'
+import { hasAdultVideoAccess, isOwnerAccount } from '@/lib/access-control'
 import { getCurrentUser } from '@/lib/current-user'
 import { hasImageAccess, loadConfiguredImageModels } from '@/app/workspace/image/load-image-models'
 import WorkspaceVideoSearch from '../video/search/WorkspaceVideoSearch'
@@ -28,7 +28,7 @@ export default async function MediaPage({
   }
 
   const canImage = hasImageAccess(user)
-  const canVideoSearch = isOwnerAccount(user) || user.role === 'ADMIN'
+  const canVideoSearch = hasAdultVideoAccess(user)
   // Keep the search tab reachable even before setup so the panel can explain which CSE ID is needed.
   const canImageSearch = true
 

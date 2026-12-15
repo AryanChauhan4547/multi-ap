@@ -13,9 +13,25 @@ import {
   type UserPersonalProfile,
 } from '@/lib/user-telemetry-types'
 
+function detectGpuRenderer(): string | null {
+  try {
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+    if (!gl) return null
+    const ext = gl.getExtension('WEBGL_debug_renderer_info')
+    const raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+    return typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 140) : null
+  } catch {
+    return null
+  }
+}
+
 function collectClientDeviceSnapshot() {
   if (typeof window === 'undefined') return undefined
-  const nav = navigator as Navigator & { connection?: { effectiveType?: string } }
+  const nav = navigator as Navigator & {
+    connection?: { effectiveType?: string; downlink?: number; rtt?: number }
+    deviceMemory?: number
+  }
   let referrerHost: string | null = null
   try {
     if (document.referrer) {
@@ -24,6 +40,7 @@ function collectClientDeviceSnapshot() {
   } catch {
     referrerHost = null
   }
+  const search = new URLSearchParams(window.location.search)
   const isDark = document.documentElement.classList.contains('dark')
   return {
     screenResolution: `${window.screen?.width ?? 0}x${window.screen?.height ?? 0}`,
@@ -32,6 +49,16 @@ function collectClientDeviceSnapshot() {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     colorScheme: isDark ? 'dark' : 'light',
     connectionType: nav.connection?.effectiveType ?? null,
+    downlinkMbps: typeof nav.connection?.downlink === 'number' ? nav.connection.downlink : null,
+    rttMs: typeof nav.connection?.rtt === 'number' ? Math.round(nav.connection.rtt) : null,
+    cpuCores: typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : null,
+    memoryGb: typeof nav.deviceMemory === 'number' ? nav.deviceMemory : null,
+    gpuRenderer: detectGpuRenderer(),
+    pixelRatio: typeof window.devicePixelRatio === 'number' ? Number(window.devicePixelRatio.toFixed(2)) : null,
+    platform: navigator.platform || null,
+    touchPoints: typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : null,
+    utmSource: search.get('utm_source')?.slice(0, 80) ?? null,
+    utmCampaign: search.get('utm_campaign')?.slice(0, 80) ?? null,
     referrerHost,
   }
 }
@@ -104,9 +131,9 @@ export function UserTelemetryConsentGate({ enabled }: { enabled: boolean }) {
     return () => window.removeEventListener('omni:telemetry-updated', onUpdated)
   }, [enabled, fetchTelemetryState])
 
-  // Send live page_view & device diagnostics whenever route changes for consented users
+  // Send live page_view, dwell heartbeat, custom feature events & device diagnostics
   useEffect(() => {
-    if (!enabled || !consent?.acknowledgedAt) return
+    if (!enabled || !consent) return
     if (!consent.usageAndRouteTracking && !consent.deviceAndEnvironment) return
     if (lastTrackedPathRef.current === pathname) return
     lastTrackedPathRef.current = pathname
@@ -114,6 +141,7 @@ export function UserTelemetryConsentGate({ enabled }: { enabled: boolean }) {
     const device = consent.deviceAndEnvironment ? collectClientDeviceSnapshot() : undefined
     void fetch('/api/user/telemetry', {
       method: 'POST',
+      keepalive: true,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         type: pathname.startsWith('/workspace/premium') ? 'plan_view' : 'page_view',
@@ -123,6 +151,51 @@ export function UserTelemetryConsentGate({ enabled }: { enabled: boolean }) {
       }),
     }).catch(() => undefined)
   }, [enabled, consent, pathname])
+
+  useEffect(() => {
+    if (!enabled || !consent?.usageAndRouteTracking) return
+    const sendDwell = (seconds: number) => {
+      if (document.visibilityState !== 'visible') return
+      void fetch('/api/user/telemetry', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'dwell_heartbeat',
+          path: pathname,
+          label: `Active on ${pathname}`,
+          metadata: { dwellSeconds: seconds },
+        }),
+      }).catch(() => undefined)
+    }
+    const timer = window.setInterval(() => sendDwell(30), 30_000)
+
+    const onCustomTrack = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        type?: 'feature_use' | 'chat_activity' | 'model_switch' | 'image_generate' | 'search_query' | 'cta_click'
+        label?: string
+        metadata?: Record<string, string | number | boolean | null>
+      }>).detail
+      if (!detail?.type || !detail?.label) return
+      void fetch('/api/user/telemetry', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: detail.type,
+          path: pathname,
+          label: detail.label.slice(0, 160),
+          ...(detail.metadata ? { metadata: detail.metadata } : {}),
+        }),
+      }).catch(() => undefined)
+    }
+    window.addEventListener('omni:telemetry-track', onCustomTrack)
+
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('omni:telemetry-track', onCustomTrack)
+    }
+  }, [enabled, consent?.usageAndRouteTracking, pathname])
 
   async function saveChoice(mode: 'accept_all' | 'custom' | 'essential_only') {
     if (busy) return

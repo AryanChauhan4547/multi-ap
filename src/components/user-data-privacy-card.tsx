@@ -239,10 +239,10 @@ export function UserDataPrivacyCard() {
           <div className="rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/60 p-3">
             <p className="text-[11px] text-[var(--omni-text-muted)]">Tracked Activity</p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--omni-text)]">
-              {data?.counters.totalPageViews ?? 0} page views
+              {data?.counters.totalPageViews ?? 0} views · {Math.round((data?.counters.totalSessionSeconds ?? 0) / 60)}m dwell
             </p>
             <p className="mt-0.5 text-[11px] text-[var(--omni-text-subtle)]">
-              {data?.events.length ?? 0} recent events recorded
+              {data?.counters.totalPromptsSent ?? 0} prompts · {data?.counters.totalImagesGenerated ?? 0} images · {data?.counters.totalModelSwitches ?? 0} switches
             </p>
           </div>
           <div className="rounded-xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)]/60 p-3">
@@ -483,6 +483,7 @@ export function UserDataPrivacyCard() {
                 <div><dt className="text-[var(--omni-text-muted)]">Screen / Viewport</dt><dd className="font-mono text-[var(--omni-text)]">{data.device.screenResolution || '—'} / {data.device.viewport || '—'}</dd></div>
                 <div><dt className="text-[var(--omni-text-muted)]">Timezone / Lang</dt><dd className="font-mono text-[var(--omni-text)]">{data.device.timezone || '—'} ({data.device.language || '—'})</dd></div>
                 <div><dt className="text-[var(--omni-text-muted)]">Masked IP</dt><dd className="font-mono text-[var(--omni-text)]">{data.device.ipMasked ?? '—'}</dd></div>
+                <div><dt className="text-[var(--omni-text-muted)]">Hardware / GPU</dt><dd className="truncate font-mono text-[var(--omni-text)]">{data.device.cpuCores ? `${data.device.cpuCores}c` : '—'}{data.device.memoryGb ? `/${data.device.memoryGb}GB` : ''}{data.device.gpuRenderer ? ` · ${data.device.gpuRenderer}` : ''}</dd></div>
                 <div><dt className="text-[var(--omni-text-muted)]">Last Active Route</dt><dd className="truncate font-mono text-[var(--omni-text)]">{data.device.lastActivePath || '—'}</dd></div>
               </dl>
             ) : (

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/current-user'
 import { getPrisma } from '@/lib/prisma'
+import { getCachedActivePlans, getCachedOperationalModels } from '@/lib/server-cache'
 import {
   hasFeatureEntitlement,
   isChatModelEntitled,
@@ -18,22 +19,7 @@ export default async function PremiumSubscriptionPage() {
 
   const db = getPrisma()
   const [plans, activeSub, models] = await Promise.all([
-    db.subscriptionPlan.findMany({
-      where: { isActive: true },
-      orderBy: { monthlyPriceMinor: 'asc' },
-      select: {
-        id: true,
-        key: true,
-        name: true,
-        description: true,
-        currency: true,
-        monthlyPriceMinor: true,
-        yearlyPriceMinor: true,
-        trialDays: true,
-        monthlyTokenAllowance: true,
-        featureEntitlements: true,
-      },
-    }),
+    getCachedActivePlans(),
     db.subscription.findFirst({
       where: { userId: user.id },
       orderBy: { createdAt: 'desc' },
@@ -47,22 +33,11 @@ export default async function PremiumSubscriptionPage() {
         plan: { select: { id: true, key: true, name: true } },
       },
     }),
-    db.aIModel.findMany({
-      where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' } },
-      orderBy: [{ provider: { name: 'asc' } }, { displayName: 'asc' }],
-      select: {
-        id: true,
-        displayName: true,
-        providerModelId: true,
-        contextWindow: true,
-        inputPricePerMTok: true,
-        outputPricePerMTok: true,
-        provider: { select: { key: true, name: true, costCurrency: true } },
-      },
-    }),
+    getCachedOperationalModels(),
   ])
 
   const owner = isOwnerAccount(user)
+  const hasSub = Boolean(user.subscriptions[0])
   const entitlements = user.subscriptions[0]?.plan.featureEntitlements
 
   const serializedModels = models.map((m) => ({
@@ -76,13 +51,13 @@ export default async function PremiumSubscriptionPage() {
     outputPricePerMTok: m.outputPricePerMTok?.toString() ?? null,
     currency: m.provider.costCurrency,
     entitled:
-      owner ||
+      (!hasSub && owner) ||
       isChatModelEntitled(entitlements, `${m.provider.key}:${m.providerModelId}`) ||
       (hasFeatureEntitlement(entitlements, 'image') &&
         isModelEntitled(entitlements, `${m.provider.key}:${m.providerModelId}`)),
   }))
 
-  const tierOrder: Record<string, number> = { free: 0, plus: 1, pro: 2, ultra: 3 }
+  const tierOrder: Record<string, number> = { free: 0, pro: 1, ultra: 2 }
   const customerPlans = plans.filter((p) => !isTestFixturePlan(p))
   const orderedPlans = [...customerPlans].sort((a, b) => {
     const rankA = tierOrder[a.key] ?? 99

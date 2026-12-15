@@ -67,6 +67,16 @@ export interface UserDeviceSnapshot {
   referrerHost: string | null
   ipMasked: string | null
   ipFingerprint: string | null
+  cpuCores?: number | null
+  memoryGb?: number | null
+  gpuRenderer?: string | null
+  pixelRatio?: number | null
+  downlinkMbps?: number | null
+  rttMs?: number | null
+  platform?: string | null
+  touchPoints?: number | null
+  utmSource?: string | null
+  utmCampaign?: string | null
   lastActivePath: string
   lastSeenAt: string
 }
@@ -75,6 +85,12 @@ export type TelemetryEventType =
   | 'page_view'
   | 'feature_use'
   | 'chat_activity'
+  | 'model_switch'
+  | 'image_generate'
+  | 'dwell_heartbeat'
+  | 'search_query'
+  | 'error_encountered'
+  | 'cta_click'
   | 'plan_view'
   | 'ad_impression'
   | 'ad_click'
@@ -95,8 +111,15 @@ export interface UserEngagementCounters {
   totalFeatureEvents: number
   adImpressions: number
   adClicks: number
+  totalSessionSeconds: number
+  totalPromptsSent: number
+  totalImagesGenerated: number
+  totalModelSwitches: number
   routeVisits: Record<string, number>
+  routeDwellSeconds: Record<string, number>
   featureCounts: Record<string, number>
+  modelUsageCounts: Record<string, number>
+  inferredInterests: Record<string, number>
   firstSeenAt: string | null
   lastSeenAt: string | null
 }

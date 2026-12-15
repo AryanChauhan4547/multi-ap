@@ -41,7 +41,20 @@ const preferencesSchema = z.object({
 }).strict()
 
 const eventSchema = z.object({
-  type: z.enum(['page_view', 'feature_use', 'chat_activity', 'plan_view', 'ad_impression', 'ad_click']),
+  type: z.enum([
+    'page_view',
+    'feature_use',
+    'chat_activity',
+    'model_switch',
+    'image_generate',
+    'dwell_heartbeat',
+    'search_query',
+    'error_encountered',
+    'cta_click',
+    'plan_view',
+    'ad_impression',
+    'ad_click',
+  ]),
   path: z.string().trim().min(1).max(200),
   label: z.string().trim().min(1).max(160),
   metadata: z.record(z.string().max(64), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
@@ -53,6 +66,16 @@ const eventSchema = z.object({
     colorScheme: z.string().max(24).optional(),
     connectionType: z.string().max(32).nullable().optional(),
     referrerHost: z.string().max(120).nullable().optional(),
+    cpuCores: z.number().int().min(1).max(256).nullable().optional(),
+    memoryGb: z.number().min(0.25).max(1024).nullable().optional(),
+    gpuRenderer: z.string().max(140).nullable().optional(),
+    pixelRatio: z.number().min(0.5).max(8).nullable().optional(),
+    downlinkMbps: z.number().min(0).max(10000).nullable().optional(),
+    rttMs: z.number().int().min(0).max(60000).nullable().optional(),
+    platform: z.string().max(48).nullable().optional(),
+    touchPoints: z.number().int().min(0).max(32).nullable().optional(),
+    utmSource: z.string().max(80).nullable().optional(),
+    utmCampaign: z.string().max(80).nullable().optional(),
   }).strict().optional(),
 }).strict()
 
@@ -149,7 +172,7 @@ export async function POST(request: Request) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
 
-  const rate = isRateLimitAllowed(await consumeRateLimit('user-telemetry-events', user.id, 300, 3600))
+  const rate = isRateLimitAllowed(await consumeRateLimit('user-telemetry-events', user.id, 900, 3600))
   if (rate === 'limited') return NextResponse.json({ ok: false, tracked: false }, { status: 429 })
   if (rate === 'unavailable') return NextResponse.json({ ok: false, tracked: false }, { status: 503 })
 

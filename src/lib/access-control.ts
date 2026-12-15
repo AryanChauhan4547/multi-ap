@@ -101,6 +101,18 @@ export function hasAgeConsent(user: AccessPrincipal & { ageConsentGiven?: boolea
   return Boolean(user.ageConsentGiven)
 }
 
+export function hasAdultVideoAccess(
+  user: AccessPrincipal & {
+    subscriptions?: Array<{ plan?: { featureEntitlements?: unknown } } & SubscriptionAccess>
+  },
+  now = new Date(),
+): boolean {
+  if (!hasPlatformAccess(user, now)) return false
+  if (isOwnerAccount(user) || user.role === 'ADMIN') return true
+  const entitlements = user.subscriptions?.[0]?.plan?.featureEntitlements
+  return hasFeatureEntitlement(entitlements, 'adult-video')
+}
+
 export function hasAudioEntitlement(featureEntitlements: unknown): boolean {
   return hasFeatureEntitlement(featureEntitlements, 'audio')
 }

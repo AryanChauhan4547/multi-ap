@@ -7,7 +7,7 @@ import { isTrustedSameOriginRead } from '@/lib/http-security'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const DEFAULT_MONTHLY_ALLOWANCE = BigInt(1_000_000)
+const DEFAULT_MONTHLY_ALLOWANCE = BigInt(150_000)
 
 function pct(used: bigint, limit: bigint): number {
   if (limit <= BigInt(0)) return 0
@@ -118,7 +118,10 @@ export async function GET(request: Request) {
   fold(weekGroups, 'weekly')
   fold(monthGroups, 'monthly')
 
-  const planAllowance = user.subscriptions[0]?.plan.monthlyTokenAllowance ?? null
+  const activeSub = user.subscriptions[0]
+  const planKey = activeSub?.plan.key ?? 'free'
+  const planName = planKey === 'ultra' ? 'Ultra' : planKey === 'pro' ? 'Pro' : 'Free'
+  const planAllowance = activeSub?.plan.monthlyTokenAllowance ?? null
   const base = planAllowance ?? DEFAULT_MONTHLY_ALLOWANCE
   const monthlyLimit =
     base + (adj._sum.deltaUnits ?? BigInt(0)) > BigInt(0) ? base + (adj._sum.deltaUnits ?? BigInt(0)) : BigInt(0)
@@ -133,6 +136,8 @@ export async function GET(request: Request) {
 
   return NextResponse.json(
     {
+      planKey,
+      planName,
       daily: { used: dayUsed.toString(), limit: dailyLimit.toString(), percent: pct(dayUsed, dailyLimit), requests: dayReqs, resetsAt: resetsAt.daily },
       weekly: { used: weekUsed.toString(), limit: weeklyLimit.toString(), percent: pct(weekUsed, weeklyLimit), requests: weekReqs, resetsAt: resetsAt.weekly },
       monthly: { used: monthUsed.toString(), limit: monthlyLimit.toString(), percent: pct(monthUsed, monthlyLimit), requests: monthReqs, resetsAt: resetsAt.monthly },

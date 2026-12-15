@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { hasPlatformAccess, isOwnerAccount } from '@/lib/access-control'
+import { hasAdultVideoAccess } from '@/lib/access-control'
 import { getCurrentUser } from '@/lib/current-user'
 import { epornerOrigin } from '@/lib/media-providers/eporner-player'
 import { fetchEpornerCatalog } from '@/lib/media-providers/eporner-fetch'
@@ -30,7 +30,7 @@ const catalog = z.object({
 
 export async function GET(request: Request) {
   const user = await getCurrentUser()
-  if (!user || !hasPlatformAccess(user) || !(isOwnerAccount(user) || user.role === 'ADMIN') || !user.ageConsentGiven) {
+  if (!user || !hasAdultVideoAccess(user) || !user.ageConsentGiven) {
     return NextResponse.json({ error: 'Restricted video source.' }, { status: 403, headers })
   }
 

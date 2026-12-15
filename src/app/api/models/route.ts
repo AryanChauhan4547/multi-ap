@@ -79,10 +79,11 @@ export async function GET(request: Request) {
     })
   }
 
-  if (isOwnerAccount(user)) return NextResponse.json({ models: configuredModels })
-
   const subscription = user.subscriptions[0]
-  if (!subscription) return NextResponse.json({ error: 'An active subscription or trial is required.' }, { status: 402 })
+  if (!subscription) {
+    if (isOwnerAccount(user)) return NextResponse.json({ models: configuredModels })
+    return NextResponse.json({ error: 'An active subscription or trial is required.' }, { status: 402 })
+  }
 
   if (mediaCapability && entitlementFeature) {
     return NextResponse.json({

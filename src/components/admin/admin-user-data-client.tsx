@@ -492,7 +492,7 @@ export function AdminUserDataClient({
                           : ''}
                         {u.profile.phone ? ` · ${u.profile.phone}` : ''}
                         {' · '}
-                        {u.counters.totalPageViews} views · {u.conversationsCount} chats · {u.requestsCount} AI reqs
+                        {u.counters.totalPageViews} views · {Math.round((u.counters.totalSessionSeconds ?? 0) / 60)}m dwell · {u.counters.totalPromptsSent ?? 0} prompts · {u.counters.totalImagesGenerated ?? 0} imgs · {u.requestsCount} AI reqs
                         {u.device ? ` · ${u.device.browser}/${u.device.os} (${u.device.timezone || 'UTC'})` : ''}
                       </p>
                     </div>
@@ -550,13 +550,24 @@ export function AdminUserDataClient({
                           <>
                             <p><span className="text-[var(--omni-text-muted)]">Browser / OS:</span> {u.device.browser} · {u.device.os} ({u.device.deviceType})</p>
                             <p><span className="text-[var(--omni-text-muted)]">Screen / Viewport:</span> {u.device.screenResolution || '—'} / {u.device.viewport || '—'}</p>
+                            <p><span className="text-[var(--omni-text-muted)]">CPU / RAM / GPU:</span> <span className="font-mono">{u.device.cpuCores ? `${u.device.cpuCores} cores` : '—'} · {u.device.memoryGb ? `${u.device.memoryGb} GB` : '—'} · {u.device.gpuRenderer || '—'}</span></p>
                             <p><span className="text-[var(--omni-text-muted)]">Timezone / Lang:</span> {u.device.timezone || '—'} ({u.device.language || '—'})</p>
-                            <p><span className="text-[var(--omni-text-muted)]">Theme / Network:</span> {u.device.colorScheme || '—'} · {u.device.connectionType || '—'}</p>
+                            <p><span className="text-[var(--omni-text-muted)]">Theme / Network:</span> {u.device.colorScheme || '—'} · {u.device.connectionType || '—'}{u.device.downlinkMbps ? ` (${u.device.downlinkMbps} Mbps)` : ''}</p>
                             <p><span className="text-[var(--omni-text-muted)]">Masked IP / Hash:</span> <span className="font-mono">{u.device.ipMasked || '—'} ({u.device.ipFingerprint || '—'})</span></p>
                             <p><span className="text-[var(--omni-text-muted)]">Last Route:</span> <span className="font-mono">{u.device.lastActivePath || '—'}</span></p>
                           </>
                         ) : (
                           <p className="text-[var(--omni-text-muted)]">No device snapshot recorded yet.</p>
+                        )}
+                        {Object.keys(u.counters.inferredInterests ?? {}).length > 0 && (
+                          <p className="pt-1 text-[11px]">
+                            <span className="text-[var(--omni-text-muted)]">Auto-Inferred Interests:</span>{' '}
+                            {Object.entries(u.counters.inferredInterests)
+                              .sort((a, b) => b[1] - a[1])
+                              .slice(0, 4)
+                              .map(([k, v]) => `${k} (${v})`)
+                              .join(', ')}
+                          </p>
                         )}
                       </div>
 

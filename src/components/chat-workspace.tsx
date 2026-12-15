@@ -388,6 +388,20 @@ export default function ChatWorkspace({
           detail: { modelId: chosenModel.id, providerKey: chosenModel.provider.key, requests: 1 },
         }),
       )
+      window.dispatchEvent(
+        new CustomEvent('omni:telemetry-track', {
+          detail: {
+            type: 'chat_activity',
+            label: `Chat prompt -> ${chosenModel.displayName}`,
+            metadata: {
+              modelName: chosenModel.displayName,
+              provider: chosenModel.provider.key,
+              promptChars: text.length,
+              searchMode,
+            },
+          },
+        }),
+      )
     }
 
     const abort = new AbortController()
@@ -1141,7 +1155,21 @@ export default function ChatWorkspace({
               <ModelSelector
                 models={models}
                 modelId={modelId}
-                setModelId={setModelId}
+                setModelId={(nextId) => {
+                  setModelId(nextId)
+                  const picked = models.find((m) => m.id === nextId)
+                  if (typeof window !== 'undefined' && picked) {
+                    window.dispatchEvent(
+                      new CustomEvent('omni:telemetry-track', {
+                        detail: {
+                          type: 'model_switch',
+                          label: `Switched chat model to ${picked.displayName}`,
+                          metadata: { modelName: picked.displayName, provider: picked.provider.key },
+                        },
+                      }),
+                    )
+                  }
+                }}
                 autoMode={autoMode}
                 setAutoMode={(val) => { setAutoMode(val); setRecommendation(null); setNotice('') }}
                 selectedNeedsConsent={selectedNeedsConsent}

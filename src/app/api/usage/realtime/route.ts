@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 
   const subscription = user.subscriptions[0]
   const plan = subscription?.plan
-  const allowance = isPlatformBillingExempt(user) ? null : (plan?.monthlyTokenAllowance ?? null)
+  const allowance = plan?.monthlyTokenAllowance ?? (isPlatformBillingExempt(user) ? null : null)
 
   const [usageAgg, reservationsAgg] = await Promise.all([
     db.usageRecord.aggregate({

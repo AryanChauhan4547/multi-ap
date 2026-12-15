@@ -33,6 +33,23 @@ interface CacheEntry<T> {
 let operationalModelsCache: CacheEntry<CachedOperationalModel[]> | null = null
 let operationalModelsInFlight: Promise<CachedOperationalModel[]> | null = null
 
+export interface CachedActivePlan {
+  id: string
+  key: string
+  name: string
+  description: string | null
+  currency: string
+  monthlyPriceMinor: number | null
+  yearlyPriceMinor: number | null
+  trialDays: number
+  monthlyTokenAllowance: bigint | null
+  featureEntitlements: unknown
+  isActive: boolean
+}
+
+let activePlansCache: CacheEntry<CachedActivePlan[]> | null = null
+let activePlansInFlight: Promise<CachedActivePlan[]> | null = null
+
 let providerCredentialSetCache: CacheEntry<Set<string>> | null = null
 let providerCredentialSetInFlight: Promise<Set<string>> | null = null
 
@@ -41,6 +58,46 @@ const lastRecoveryCheckByUser = new Map<string, number>()
 export function invalidateModelCatalogCache(): void {
   operationalModelsCache = null
   providerCredentialSetCache = null
+}
+
+export function invalidatePlanCatalogCache(): void {
+  activePlansCache = null
+}
+
+export async function getCachedActivePlans(ttlMs = DEFAULT_TTL_MS): Promise<CachedActivePlan[]> {
+  const now = Date.now()
+  if (activePlansCache && activePlansCache.expiresAt > now) {
+    return activePlansCache.value
+  }
+  if (activePlansInFlight) return activePlansInFlight
+
+  activePlansInFlight = (async () => {
+    try {
+      const rows = await getPrisma().subscriptionPlan.findMany({
+        where: { isActive: true },
+        orderBy: [{ monthlyPriceMinor: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          key: true,
+          name: true,
+          description: true,
+          currency: true,
+          monthlyPriceMinor: true,
+          yearlyPriceMinor: true,
+          trialDays: true,
+          monthlyTokenAllowance: true,
+          featureEntitlements: true,
+          isActive: true,
+        },
+      })
+      activePlansCache = { value: rows, expiresAt: Date.now() + ttlMs }
+      return rows
+    } finally {
+      activePlansInFlight = null
+    }
+  })()
+
+  return activePlansInFlight
 }
 
 /**

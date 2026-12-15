@@ -12,6 +12,8 @@ type BucketCounter = { requests: number; units: string }
 type WindowBuckets = { daily: BucketCounter; weekly: BucketCounter; monthly: BucketCounter }
 
 type RingsPayload = {
+  planKey?: string
+  planName?: string
   daily: RingSummary
   weekly?: RingSummary
   monthly: RingSummary
@@ -183,33 +185,24 @@ export function UsageRings({
   const computed = useMemo(() => {
     if (!data) return null
 
+    const planKey = data.planKey ?? 'ultra'
+    const planName = data.planName ?? 'Ultra'
     const usePool = isAuto || !selectedModel
     const spec = usePool
-      ? resolveCombinedPoolQuota(allModels, mode)
-      : resolveModelQuotaSpec(selectedModel, mode)
+      ? resolveCombinedPoolQuota(allModels, mode, planKey)
+      : resolveModelQuotaSpec(selectedModel, mode, planKey)
 
     let dayUsed = 0
     let weekUsed = 0
     let monthUsed = 0
 
     if (usePool) {
-      if (mode === 'image' && allModels.length > 0) {
-        const seenProviders = new Set<string>()
+      if (allModels.length > 0) {
         for (const m of allModels) {
-          const mSpec = resolveModelQuotaSpec(m, 'image')
-          if (mSpec.scope === 'provider') {
-            if (seenProviders.has(mSpec.bucketKey)) continue
-            seenProviders.add(mSpec.bucketKey)
-            const pb = data.byProvider?.[mSpec.bucketKey]
-            dayUsed += pb?.daily.requests ?? 0
-            weekUsed += pb?.weekly.requests ?? 0
-            monthUsed += pb?.monthly.requests ?? 0
-          } else {
-            const mb = data.byModel?.[m.id]
-            dayUsed += mb?.daily.requests ?? 0
-            weekUsed += mb?.weekly.requests ?? 0
-            monthUsed += mb?.monthly.requests ?? 0
-          }
+          const mb = data.byModel?.[m.id]
+          dayUsed += mb?.daily.requests ?? 0
+          weekUsed += mb?.weekly.requests ?? 0
+          monthUsed += mb?.monthly.requests ?? 0
         }
       } else {
         dayUsed = data.daily.requests
@@ -220,12 +213,6 @@ export function UsageRings({
       dayUsed += opt
       weekUsed += opt
       monthUsed += opt
-    } else if (spec.scope === 'provider') {
-      const pb = data.byProvider?.[spec.bucketKey]
-      const opt = optimistic[`p:${spec.bucketKey}`] ?? 0
-      dayUsed = (pb?.daily.requests ?? 0) + opt
-      weekUsed = (pb?.weekly.requests ?? 0) + opt
-      monthUsed = (pb?.monthly.requests ?? 0) + opt
     } else {
       const mb = data.byModel?.[selectedModel.id]
       const opt = optimistic[`m:${selectedModel.id}`] ?? 0
@@ -234,8 +221,22 @@ export function UsageRings({
       monthUsed = (mb?.monthly.requests ?? 0) + opt
     }
 
+    const sharedDailyUsed = spec.sharedProviderKey
+      ? (data.byProvider?.[spec.sharedProviderKey]?.daily.requests ?? 0) + (optimistic[`p:${spec.sharedProviderKey}`] ?? 0)
+      : null
+    const sharedMonthlyUsed = spec.sharedProviderKey
+      ? (data.byProvider?.[spec.sharedProviderKey]?.monthly.requests ?? 0) + (optimistic[`p:${spec.sharedProviderKey}`] ?? 0)
+      : null
+
     return {
       spec,
+      planKey,
+      planName,
+      sharedDailyUsed,
+      sharedMonthlyUsed,
+      planTokensUsed: Number(data.monthly.used || '0'),
+      planTokensLimit: Number(data.monthly.limit || '0'),
+      planTokensPercent: data.monthly.percent,
       modelBadge: shortModelLabel(selectedModel?.displayName, isAuto, mode),
       fullModelName: isAuto ? 'Auto Route (Combined Pool)' : selectedModel?.displayName ?? (mode === 'image' ? 'Image Models' : 'All Models'),
       daily: { used: dayUsed, limit: spec.dailyLimit, resetsAt: data.resetsAt?.daily ?? data.daily.resetsAt },
@@ -257,8 +258,8 @@ export function UsageRings({
       >
         <span
           data-testid="usage-rings-model"
-          className="hidden max-w-[116px] truncate rounded bg-[var(--ds-panel-2,var(--omni-surface-2))] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ds-text-2,var(--omni-text-muted))] lg:inline-block"
-          title={computed.fullModelName}
+          className="inline-block max-w-[116px] truncate rounded bg-[var(--ds-panel-2,var(--omni-surface-2))] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ds-text-2,var(--omni-text-muted))]"
+          title={`${computed.fullModelName} (${computed.planName} Plan)`}
         >
           {computed.modelBadge}
         </span>
@@ -276,7 +277,7 @@ export function UsageRings({
           unitLabel={computed.spec.unitLabel}
           resetsAt={computed.weekly.resetsAt}
         />
-        <span className="hidden xl:flex">
+        <span className="hidden lg:flex">
           <CircleGauge
             label="Monthly"
             used={computed.monthly.used}
@@ -291,7 +292,7 @@ export function UsageRings({
         <div
           role="dialog"
           aria-label="Model quota breakdown"
-          className="absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border border-[var(--ds-line,var(--omni-border))] bg-[var(--ds-panel,var(--omni-surface))] p-3.5 shadow-xl"
+          className="absolute right-0 top-full z-40 mt-2 w-80 rounded-xl border border-[var(--ds-line,var(--omni-border))] bg-[var(--ds-panel,var(--omni-surface))] p-3.5 shadow-xl"
         >
           <div className="flex items-start justify-between gap-2 border-b border-[var(--ds-line,var(--omni-border))] pb-2">
             <div className="min-w-0">
@@ -302,8 +303,8 @@ export function UsageRings({
                 {computed.spec.scopeLabel}
               </p>
             </div>
-            <span className="shrink-0 rounded-full bg-[var(--ds-panel-2,var(--omni-surface-2))] px-2 py-0.5 font-mono text-[10px] text-[var(--ds-text-2,var(--omni-text-muted))]">
-              {computed.spec.unit}
+            <span className="shrink-0 rounded-full bg-[var(--ds-accent-soft,var(--omni-accent-soft))] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--ds-accent,var(--omni-accent))]">
+              {computed.planName}
             </span>
           </div>
           <div className="mt-2.5 space-y-2 text-xs">
@@ -334,6 +335,32 @@ export function UsageRings({
                 </div>
               )
             })}
+
+            {computed.spec.sharedProviderKey && (
+              <p className="rounded-md bg-[var(--ds-panel-2,var(--omni-surface-2))] px-2 py-1 text-[10px] text-[var(--ds-text-2,var(--omni-text-muted))]">
+                Shared upstream pool ({computed.spec.sharedProviderKey}):{' '}
+                {computed.spec.sharedMonthlyLimit
+                  ? `${computed.sharedMonthlyUsed?.toLocaleString() ?? 0} / ${computed.spec.sharedMonthlyLimit.toLocaleString()} monthly`
+                  : `${computed.sharedDailyUsed?.toLocaleString() ?? 0} / ${(computed.spec.sharedDailyLimit ?? 50).toLocaleString()} daily`}
+              </p>
+            )}
+
+            <div className="border-t border-[var(--ds-line,var(--omni-border))] pt-2">
+              <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                <span className="font-sans font-medium text-[var(--ds-text-2,var(--omni-text-muted))]">Plan Token Pool</span>
+                <span className="text-[var(--ds-text,var(--omni-text))]">
+                  {computed.planTokensPercent}% · {compactNumber(computed.planTokensUsed)} / {compactNumber(computed.planTokensLimit)} toks
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-line,var(--omni-border))]">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                  style={{
+                    width: `${Math.min(100, Math.max(computed.planTokensPercent, computed.planTokensUsed > 0 ? 2 : 0))}%`,
+                  }}
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}

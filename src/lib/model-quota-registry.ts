@@ -1,9 +1,12 @@
-export type QuotaScope = 'model' | 'provider' | 'pool'
+export type QuotaScope = 'model' | 'pool'
 export type QuotaUnit = 'requests' | 'images' | 'tokens'
 
 export interface ModelQuotaSpec {
   scope: QuotaScope
   bucketKey: string
+  sharedProviderKey?: string
+  sharedDailyLimit?: number
+  sharedMonthlyLimit?: number
   unit: QuotaUnit
   unitLabel: 'reqs' | 'imgs' | 'toks'
   dailyLimit: number
@@ -39,22 +42,51 @@ function isImageModel(model: QuotaModelInput, mode?: 'chat' | 'image'): boolean 
   return false
 }
 
+function scaleForPlan(baseDaily: number, planKey?: string): number {
+  switch ((planKey || '').toLowerCase()) {
+    case 'free':
+      return Math.max(5, Math.min(25, Math.round(baseDaily * 0.1)))
+    case 'pro':
+      return Math.max(15, Math.min(200, Math.round(baseDaily * 0.45)))
+    case 'ultra':
+    default:
+      return baseDaily
+  }
+}
+
 /**
- * Resolves the real upstream daily / weekly / monthly quota for any specific
- * chat or image model. Shared-quota providers (OpenRouter 50/day, Cohere 1,000/mo,
- * HF ZeroGPU 25/day) share a provider bucket; per-model providers track per model.
+ * Resolves the real per-model daily / weekly / monthly quota for EVERY individual
+ * chat or image model, scaled truthfully by the user's active subscription plan
+ * (`free`, `pro`, `ultra`). Every model tracks its own independent usage counter
+ * (`scope: 'model'`, `bucketKey: model.id`), while exposing any upstream shared
+ * provider ceiling for transparency in the details popover.
  */
 export function resolveModelQuotaSpec(
   model: QuotaModelInput,
   mode?: 'chat' | 'image',
+  planKey?: string,
 ): ModelQuotaSpec {
   const providerKey = model.provider.key
   const pmId = model.providerModelId.toLowerCase()
+  const tier = (planKey || 'ultra').toLowerCase()
+  const tierTag = tier === 'free' ? 'Free' : tier === 'pro' ? 'Pro' : 'Ultra'
 
   if (isImageModel(model, mode)) {
     const capDaily = readDailyLimitFromCaps(model.capabilities)
+    if (tier === 'free') {
+      return {
+        scope: 'model',
+        bucketKey: model.id,
+        unit: 'images',
+        unitLabel: 'imgs',
+        dailyLimit: 0,
+        weeklyLimit: 0,
+        monthlyLimit: 0,
+        scopeLabel: 'Upgrade to Pro/Ultra for Image Studio',
+      }
+    }
     if (providerKey === 'pollinations-image') {
-      const daily = capDaily ?? 120
+      const daily = tier === 'pro' ? 25 : (capDaily ?? 120)
       return {
         scope: 'model',
         bucketKey: model.id,
@@ -63,11 +95,11 @@ export function resolveModelQuotaSpec(
         dailyLimit: daily,
         weeklyLimit: daily * 7,
         monthlyLimit: daily * 30,
-        scopeLabel: 'Per-model image limit',
+        scopeLabel: `${tierTag} · Per-model SANA quota`,
       }
     }
     if (providerKey === 'gemini-vector-image') {
-      const daily = capDaily ?? 250
+      const daily = tier === 'pro' ? 50 : Math.min(200, capDaily ?? 200)
       return {
         scope: 'model',
         bucketKey: model.id,
@@ -76,11 +108,11 @@ export function resolveModelQuotaSpec(
         dailyLimit: daily,
         weeklyLimit: daily * 7,
         monthlyLimit: daily * 30,
-        scopeLabel: 'Per-model Gemini limit',
+        scopeLabel: `${tierTag} · Per-model Gemini Vector quota`,
       }
     }
     if (providerKey === 'subnp-image') {
-      const daily = capDaily ?? 40
+      const daily = tier === 'pro' ? 15 : (capDaily ?? 40)
       return {
         scope: 'model',
         bucketKey: model.id,
@@ -89,23 +121,25 @@ export function resolveModelQuotaSpec(
         dailyLimit: daily,
         weeklyLimit: daily * 7,
         monthlyLimit: daily * 30,
-        scopeLabel: 'Per-model relay limit',
+        scopeLabel: `${tierTag} · Per-model FLUX Relay quota`,
       }
     }
     if (providerKey === 'hf-zerogpu' || providerKey === 'tongyi-image') {
-      const daily = capDaily ?? 25
+      const daily = tier === 'pro' ? 10 : (capDaily ?? 25)
       return {
-        scope: 'provider',
-        bucketKey: 'hf-zerogpu',
+        scope: 'model',
+        bucketKey: model.id,
+        sharedProviderKey: 'hf-zerogpu',
+        sharedDailyLimit: 25,
         unit: 'images',
         unitLabel: 'imgs',
         dailyLimit: daily,
         weeklyLimit: daily * 7,
         monthlyLimit: daily * 30,
-        scopeLabel: 'Shared ZeroGPU pool',
+        scopeLabel: `${tierTag} · Per-model ZeroGPU quota`,
       }
     }
-    const daily = capDaily ?? 25
+    const daily = tier === 'pro' ? 15 : (capDaily ?? 25)
     return {
       scope: 'model',
       bucketKey: model.id,
@@ -114,25 +148,15 @@ export function resolveModelQuotaSpec(
       dailyLimit: daily,
       weeklyLimit: daily * 7,
       monthlyLimit: daily * 30,
-      scopeLabel: 'Per-model image limit',
+      scopeLabel: `${tierTag} · Per-model image limit`,
     }
   }
 
+  // Individual per-model daily quota calibrated to real upstream size/tier + plan
   switch (providerKey) {
-    case 'groq':
-      return {
-        scope: 'model',
-        bucketKey: model.id,
-        unit: 'requests',
-        unitLabel: 'reqs',
-        dailyLimit: 100,
-        weeklyLimit: 700,
-        monthlyLimit: 3_000,
-        scopeLabel: 'Per-model Groq limit',
-      }
-    case 'gemini': {
-      const isLiteOrGemma = pmId.includes('flash-lite') || pmId.includes('gemma')
-      const daily = isLiteOrGemma ? 1_000 : 250
+    case 'groq': {
+      const baseDaily = pmId.includes('120b') ? 80 : pmId.includes('qwen') ? 100 : 150
+      const daily = scaleForPlan(baseDaily, tier)
       return {
         scope: 'model',
         bucketKey: model.id,
@@ -141,115 +165,137 @@ export function resolveModelQuotaSpec(
         dailyLimit: daily,
         weeklyLimit: daily * 7,
         monthlyLimit: daily * 30,
-        scopeLabel: isLiteOrGemma ? 'Per-model Gemini Lite limit' : 'Per-model Gemini Flash limit',
+        scopeLabel: `${tierTag} · Per-model Groq limit`,
       }
     }
-    case 'openrouter':
-      return {
-        scope: 'provider',
-        bucketKey: 'openrouter',
-        unit: 'requests',
-        unitLabel: 'reqs',
-        dailyLimit: 50,
-        weeklyLimit: 350,
-        monthlyLimit: 1_500,
-        scopeLabel: 'Shared OpenRouter pool (50/day)',
-      }
-    case 'nvidia':
+    case 'gemini': {
+      const baseDaily = pmId.includes('gemma')
+        ? 600
+        : pmId.includes('flash-lite')
+          ? 500
+          : pmId.includes('preview')
+            ? 150
+            : 200
+      const daily = scaleForPlan(baseDaily, tier)
       return {
         scope: 'model',
         bucketKey: model.id,
         unit: 'requests',
         unitLabel: 'reqs',
-        dailyLimit: 1_000,
-        weeklyLimit: 7_000,
-        monthlyLimit: 30_000,
-        scopeLabel: 'Per-model NVIDIA NIM limit',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
+        scopeLabel: `${tierTag} · Per-model Gemini limit`,
       }
-    case 'cohere':
+    }
+    case 'openrouter': {
+      const baseDaily = pmId.includes('550b') ? 30 : pmId.includes('1.7b') ? 50 : 40
+      const daily = scaleForPlan(baseDaily, tier)
       return {
-        scope: 'provider',
-        bucketKey: 'cohere',
+        scope: 'model',
+        bucketKey: model.id,
+        sharedProviderKey: 'openrouter',
+        sharedDailyLimit: 50,
         unit: 'requests',
         unitLabel: 'reqs',
-        dailyLimit: 35,
-        weeklyLimit: 250,
-        monthlyLimit: 1_000,
-        scopeLabel: 'Shared Cohere Trial pool (1,000/mo)',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
+        scopeLabel: `${tierTag} · Per-model OpenRouter limit`,
       }
-    case 'sambanova':
+    }
+    case 'nvidia': {
+      const baseDaily =
+        pmId.includes('550b') || pmId.includes('120b')
+          ? 120
+          : pmId.includes('step-5') || pmId.includes('nano-omni') || pmId.includes('laguna')
+            ? 200
+            : 300
+      const daily = scaleForPlan(baseDaily, tier)
       return {
         scope: 'model',
         bucketKey: model.id,
         unit: 'requests',
         unitLabel: 'reqs',
-        dailyLimit: 20,
-        weeklyLimit: 140,
-        monthlyLimit: 600,
-        scopeLabel: 'Per-model SambaNova limit',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
+        scopeLabel: `${tierTag} · Per-model NVIDIA NIM limit`,
       }
-    case 'cloudflare':
+    }
+    case 'cohere': {
+      const baseDaily =
+        pmId.includes('tiny-aya') || pmId.includes('north-') || pmId.includes('r7b')
+          ? 50
+          : pmId.includes('reasoning') || pmId.includes('plus')
+            ? 25
+            : 35
+      const daily = scaleForPlan(baseDaily, tier)
+      const monthly = tier === 'free' ? daily * 30 : tier === 'pro' ? Math.min(450, daily * 25) : Math.min(1_000, daily * 28)
       return {
-        scope: 'provider',
-        bucketKey: 'cloudflare',
+        scope: 'model',
+        bucketKey: model.id,
+        sharedProviderKey: 'cohere',
+        sharedMonthlyLimit: 1_000,
         unit: 'requests',
         unitLabel: 'reqs',
-        dailyLimit: 1_500,
-        weeklyLimit: 10_500,
-        monthlyLimit: 45_000,
-        scopeLabel: 'Shared Cloudflare Workers AI pool',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: monthly,
+        scopeLabel: `${tierTag} · Per-model Cohere limit`,
       }
-    case 'ollama':
+    }
+    case 'ollama': {
+      const daily = 10_000
       return {
         scope: 'model',
         bucketKey: model.id,
         unit: 'requests',
         unitLabel: 'reqs',
-        dailyLimit: 10_000,
-        weeklyLimit: 70_000,
-        monthlyLimit: 300_000,
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
         scopeLabel: 'Local Ollama (unlimited)',
       }
-    default:
+    }
+    default: {
+      const daily = scaleForPlan(120, tier)
       return {
         scope: 'model',
         bucketKey: model.id,
         unit: 'requests',
         unitLabel: 'reqs',
-        dailyLimit: 250,
-        weeklyLimit: 1_750,
-        monthlyLimit: 7_500,
-        scopeLabel: 'Per-model limit',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
+        scopeLabel: `${tierTag} · Per-model limit`,
       }
+    }
   }
 }
 
 /**
- * Computes deduplicated combined pool limits across all operational models
- * (used when Auto Route is selected in Chat, or when no model is selected).
+ * Computes combined pool limits across the user's entitled models
+ * (used when Auto Route is active in Chat, or when no single model is selected).
  */
 export function resolveCombinedPoolQuota(
   models: QuotaModelInput[],
   mode: 'chat' | 'image',
+  planKey?: string,
 ): ModelQuotaSpec {
-  const seenSharedBuckets = new Set<string>()
   let daily = 0
   let weekly = 0
   let monthly = 0
 
   for (const model of models) {
-    const spec = resolveModelQuotaSpec(model, mode)
-    if (spec.scope === 'provider') {
-      if (seenSharedBuckets.has(spec.bucketKey)) continue
-      seenSharedBuckets.add(spec.bucketKey)
-    }
+    const spec = resolveModelQuotaSpec(model, mode, planKey)
     daily += spec.dailyLimit
     weekly += spec.weeklyLimit
     monthly += spec.monthlyLimit
   }
 
   if (daily <= 0) {
-    daily = mode === 'image' ? 250 : 1_000
+    daily = scaleForPlan(mode === 'image' ? 200 : 500, planKey)
     weekly = daily * 7
     monthly = daily * 30
   }

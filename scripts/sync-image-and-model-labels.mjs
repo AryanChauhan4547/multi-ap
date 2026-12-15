@@ -245,7 +245,6 @@ try {
   for (const m of [
     { modelId: 'nvidia/nemotron-3-ultra-550b-a55b', displayName: 'NVIDIA · Nemotron 3 Ultra 550B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b', displayName: 'NVIDIA · Nemotron 3.5 Lightning 30B', contextWindow: 131072, maxOutputTokens: 8192 },
-    { modelId: 'qwen/qwen4-35b-a3b', displayName: 'NVIDIA · Qwen 4 35B', contextWindow: 131072, maxOutputTokens: 8192 },
   ]) {
     await upsertModel(nvidiaId, {
       ...m,
@@ -278,13 +277,10 @@ try {
     [geminiProviderId, 'gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash Lite Preview'],
     [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash'],
     [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash'],
-    [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
     [openrouterId, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter · Nemotron 3.5 Super VL'],
     [openrouterId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'OpenRouter · Nemotron 3 Nano Omni'],
     [openrouterId, 'liquid/lfm-3-1.7b:free', 'OpenRouter · Liquid LFM 3 1.7B'],
     [nvidiaId, 'minimaxai/minimax-m3.1-flash', 'NVIDIA · MiniMax M3.1 Flash'],
-    [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4'],
-    [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro'],
     [nvidiaId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'NVIDIA · Nemotron 3 Nano Omni'],
     [nvidiaId, 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'NVIDIA · Nemotron 3.5 Super VL 120B'],
     [nvidiaId, 'poolside/laguna-xs-2.1', 'NVIDIA · Laguna XS 2.1'],
@@ -295,9 +291,45 @@ try {
     [cohereId, 'command-a-reasoning-08-2025', 'Cohere · Command A Reasoning'],
     [cohereId, 'command-r-08-2024', 'Cohere · Command R'],
     [cohereId, 'command-r7b-12-2024', 'Cohere · Command R7B'],
+    // Additional live-verified models (one-by-one 10-provider sweep 2026-12-15)
+    [nvidiaId, 'nvidia/riva-translate-4b-instruct-v2', 'NVIDIA · Riva Translate 4B V2'],
+    [openrouterId, '~recursive/flint-latest:free', 'OpenRouter · Recursive Flint Latest'],
+    [openrouterId, 'openrouter/free', 'OpenRouter · Smart Router'],
+    [cohereId, 'c4ai-aya-vision-32b', 'Cohere · Aya Vision 32B'],
+    [cohereId, 'command-a-vision-07-2025', 'Cohere · Command A Vision'],
+    [cohereId, 'command-a-translate-08-2025', 'Cohere · Command A Translate'],
+    [cohereId, 'command-r7b-arabic-02-2025', 'Cohere · Command R7B Arabic'],
+    [cohereId, 'north-mini-code-1.0', 'Cohere · North Mini Code 1.0'],
+    [cohereId, 'north-small-translate-1.0', 'Cohere · North Small Translate 1.0'],
+    [cohereId, 'tiny-aya-global', 'Cohere · Tiny Aya Global'],
+    [cohereId, 'tiny-aya-earth', 'Cohere · Tiny Aya Earth'],
+    [cohereId, 'tiny-aya-fire', 'Cohere · Tiny Aya Fire'],
+    [cohereId, 'tiny-aya-water', 'Cohere · Tiny Aya Water'],
   ]
   for (const [pid, modelId, displayName] of extraChat) {
     await upsertModel(pid, { modelId, displayName, status: 'OPERATIONAL', contextWindow: 131072, maxOutputTokens: 4096, capabilities: { streaming: true, textGeneration: true } })
+  }
+
+  for (const [pid, modelId, displayName, flagReason] of [
+    [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4', 'NVIDIA NIM returned HTTP 410 Gone (model retired upstream on integrate.api.nvidia.com)'],
+    [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro', 'NVIDIA NIM router queue timeout (HTTP 503 Overload) across repeated checks'],
+    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B', 'NVIDIA NIM upstream timed out (>25s) across repeated checks'],
+    [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Google Gemini upstream returned HTTP 503 High Demand across repeated checks'],
+    [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
+  ]) {
+    await upsertModel(pid, {
+      modelId,
+      displayName,
+      status: 'DEGRADED',
+      contextWindow: 131072,
+      maxOutputTokens: 4096,
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        flagged: true,
+        flagReason,
+      },
+    })
   }
 
   // 4. Configured providers currently awaiting credit/plan/account activation (stored encrypted, non-operational until activated)
@@ -308,10 +340,21 @@ try {
     envVar: 'SAMBANOVA_API_KEY',
   })
   for (const m of [
+    { modelId: 'GLM-5.3', displayName: 'SambaNova · GLM 5.3', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'MiniMax-M3.1-Flash', displayName: 'SambaNova · MiniMax M3.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'gemma-4-31B-it', displayName: 'SambaNova · Gemma 4 31B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'gpt-oss-120b', displayName: 'SambaNova · GPT-OSS 120B', contextWindow: 131072, maxOutputTokens: 8192 },
   ]) {
-    await upsertModel(sambanovaId, { ...m, status: 'DEGRADED', capabilities: { streaming: true, textGeneration: true } })
+    await upsertModel(sambanovaId, {
+      ...m,
+      status: 'DEGRADED',
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        flagged: true,
+        flagReason: 'SambaNova returned HTTP 402 (balance_units: 0, PAYMENT_METHOD_REQUIRED at cloud.sambanova.ai/plans/billing)',
+      },
+    })
   }
 
   const mistralId = await upsertProvider({
@@ -321,10 +364,24 @@ try {
     envVar: 'MISTRAL_API_KEY',
   })
   for (const m of [
-    { modelId: 'mistral-medium-latest', displayName: 'Mistral · Medium 3.5', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'codestral-2508', displayName: 'Mistral · Codestral 2508', contextWindow: 256000, maxOutputTokens: 8192 },
     { modelId: 'codestral-latest', displayName: 'Mistral · Codestral', contextWindow: 256000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-medium-latest', displayName: 'Mistral · Medium 3.5', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-small-latest', displayName: 'Mistral · Small Latest', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'ministral-8b-latest', displayName: 'Mistral · Ministral 8B', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'magistral-medium-latest', displayName: 'Mistral · Magistral Medium', contextWindow: 128000, maxOutputTokens: 8192 },
   ]) {
-    await upsertModel(mistralId, { ...m, status: 'DEGRADED', capabilities: { streaming: true, textGeneration: true, coding: true } })
+    await upsertModel(mistralId, {
+      ...m,
+      status: 'DEGRADED',
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        coding: true,
+        flagged: true,
+        flagReason: 'Mistral returned HTTP 402 (billing_no_api_budget_configured; activate Experiment plan at console.mistral.ai)',
+      },
+    })
   }
 
   const ollamaCloudId = await upsertProvider({
@@ -336,8 +393,25 @@ try {
   for (const m of [
     { modelId: 'deepseek-v4.1-flash', displayName: 'Ollama Cloud · DeepSeek V4.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'kimi-k3.1-pro', displayName: 'Ollama Cloud · Kimi K3.1 Pro', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'kimi-k2.7-code', displayName: 'Ollama Cloud · Kimi K2.7 Code', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'gpt-oss:120b', displayName: 'Ollama Cloud · GPT-OSS 120B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'gpt-oss:20b', displayName: 'Ollama Cloud · GPT-OSS 20B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'gemma4:31b', displayName: 'Ollama Cloud · Gemma 4 31B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nemotron-3-ultra', displayName: 'Ollama Cloud · Nemotron 3 Ultra', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'glm-5.4', displayName: 'Ollama Cloud · GLM 5.4', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'minimax-m3.1-flash', displayName: 'Ollama Cloud · MiniMax M3.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'mimo-v2.6-pro', displayName: 'Ollama Cloud · MiMo V2.6 Pro', contextWindow: 131072, maxOutputTokens: 8192 },
   ]) {
-    await upsertModel(ollamaCloudId, { ...m, status: 'DEGRADED', capabilities: { streaming: true, textGeneration: true } })
+    await upsertModel(ollamaCloudId, {
+      ...m,
+      status: 'DEGRADED',
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        flagged: true,
+        flagReason: 'Ollama Cloud returned HTTP 402 (Add usage credits or subscribe at https://ollama.com/plans)',
+      },
+    })
   }
 
   const cloudflareId = await upsertProvider({
@@ -352,31 +426,13 @@ try {
     status: 'CONFIGURED_UNVERIFIED',
     contextWindow: 131072,
     maxOutputTokens: 4096,
-    capabilities: { streaming: true, textGeneration: true },
+    capabilities: {
+      streaming: true,
+      textGeneration: true,
+      flagged: true,
+      flagReason: 'Cloudflare global key requires CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL in .env.local (or a Workers AI Bearer API Token)',
+    },
   })
-
-  // 5. Ensure all active subscription plans include every OPERATIONAL model in their feature_entitlements
-  const opRows = await client.query(
-    `SELECT p.key AS provider_key, m.provider_model_id
-       FROM ai_models m
-       JOIN providers p ON p.id = m.provider_id
-      WHERE m.status = 'OPERATIONAL' AND p.status = 'OPERATIONAL'`,
-  )
-  const opModelKeys = opRows.rows.map((r) => `${r.provider_key}:${r.provider_model_id}`)
-  const plansRes = await client.query(`SELECT id, feature_entitlements FROM subscription_plans WHERE is_active = true`)
-  for (const plan of plansRes.rows) {
-    const fe = (plan.feature_entitlements && typeof plan.feature_entitlements === 'object' && !Array.isArray(plan.feature_entitlements))
-      ? { ...plan.feature_entitlements }
-      : {}
-    const existingModels = Array.isArray(fe.models) ? fe.models : []
-    const mergedModels = [...new Set([...existingModels, ...opModelKeys])]
-    const existingFeatures = Array.isArray(fe.features) ? fe.features : ['chat', 'image']
-    const mergedFeatures = [...new Set([...existingFeatures, 'chat', 'image'])]
-    await client.query(
-      `UPDATE subscription_plans SET feature_entitlements = $1::jsonb, updated_at = NOW() WHERE id = $2`,
-      [JSON.stringify({ ...fe, features: mergedFeatures, models: mergedModels }), plan.id],
-    )
-  }
 
   await client.query('COMMIT')
 

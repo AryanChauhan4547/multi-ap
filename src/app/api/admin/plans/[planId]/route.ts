@@ -7,6 +7,7 @@ import { isOwnerAccount } from '@/lib/access-control'
 import { isRateLimitAllowed } from '@/lib/admin-auth'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
+import { invalidatePlanCatalogCache } from '@/lib/server-cache'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -83,5 +84,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ planI
     return jsonError('Could not update the subscription plan.', 503)
   }
 
+  invalidatePlanCatalogCache()
   return NextResponse.json({ id: existing.id, key: existing.key, updated: true }, { headers: { 'cache-control': 'no-store' } })
 }

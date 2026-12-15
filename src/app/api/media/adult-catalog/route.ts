@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
-import { hasPlatformAccess, isOwnerAccount } from '@/lib/access-control'
+import { hasAdultVideoAccess } from '@/lib/access-control'
 import { getCurrentUser } from '@/lib/current-user'
 import { searchAdultCatalog } from '@/lib/media-providers/adult-search'
 
 export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'private, no-store' }
   const user = await getCurrentUser()
-  if (!user || !hasPlatformAccess(user) || !(isOwnerAccount(user) || user.role === 'ADMIN') || !user.ageConsentGiven) {
+  if (!user || !hasAdultVideoAccess(user) || !user.ageConsentGiven) {
     return NextResponse.json({ error: 'Restricted video catalog.' }, { status: 403, headers })
   }
 

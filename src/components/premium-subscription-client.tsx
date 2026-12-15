@@ -37,34 +37,26 @@ interface PlanItem {
 const TIER_HIGHLIGHTS: Record<string, { bullets: string[] }> = {
   free: {
     bullets: [
-      'Overview & Core Multi-Model Chat',
-      'AI Studio automatic prompt optimization',
-      'Media Studio & Image Search',
-      '1,000,000 tokens / month',
-    ],
-  },
-  plus: {
-    bullets: [
-      '2× higher monthly token allowance',
-      'Chat, AI Studio & Visual Workflows',
-      'Deep Research & Online Search',
-      'Media Studio & Prompt Evaluation',
+      '10 starter chat models (Gemini Lite, Groq 20B, Cohere R7B)',
+      '150,000 monthly token limit (~5K / day)',
+      'Strict per-model daily quota caps',
+      'No Image Studio generation or 18+ Video access',
     ],
   },
   pro: {
     bullets: [
-      '4× higher monthly token allowance',
-      'Priority multi-provider inference',
-      'Projects, Knowledge Base & Data Lab',
-      'Workflow approval gates & Paperclip read sync',
+      '1,500,000 monthly token limit (10× Free)',
+      '30+ flagship & reasoning chat models',
+      '1 Image Studio generation model (NVIDIA SANA 1.6B)',
+      'Deep Research, Projects, Knowledge Base & Workflows',
     ],
   },
   ultra: {
     bullets: [
-      'Highest monthly token allowance',
-      'Maximum reasoning effort & priority routing',
-      'Full Agents, Data Lab & Paperclip Orchestration',
-      'All configured flagship & local models',
+      '5,000,000 monthly token limit + maximum daily caps',
+      'All 50+ chat models & all 4 Image Studio generators',
+      'Agents, Data Lab & Priority Auto-Failover Routing',
+      'Full 18+ Video Search & Unrestricted Media Studio',
     ],
   },
 }
@@ -482,9 +474,9 @@ export function PremiumSubscriptionClient({
               </span>
             </div>
             {currentSubscription?.currentPeriodEndsAt && (
-              <p className="text-xs text-[var(--omni-text-muted)]">
+              <p suppressHydrationWarning className="text-xs text-[var(--omni-text-muted)]">
                 {currentSubscription.cancelAtPeriodEnd ? 'Ends on ' : 'Renews on '}
-                {new Date(currentSubscription.currentPeriodEndsAt).toLocaleDateString()}
+                {new Date(currentSubscription.currentPeriodEndsAt).toLocaleDateString('en-IN')}
               </p>
             )}
           </div>
@@ -538,7 +530,7 @@ export function PremiumSubscriptionClient({
                 return (
                   <div ref={plansGridRef}>
                     {displayPlans.length > 0 ? (
-                      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 [perspective:1100px]">
+                      <section className="grid gap-5 md:grid-cols-3 [perspective:1100px]">
                         {displayPlans.map((plan) => {
                           const amountMinor = interval === 'MONTHLY' ? plan.monthlyPriceMinor : plan.yearlyPriceMinor
                           const isPaid = typeof amountMinor === 'number' && amountMinor > 0
@@ -607,7 +599,7 @@ export function PremiumSubscriptionClient({
 
                           <div className="mt-3 flex flex-wrap items-center gap-2">
                             <span className="omni-badge font-mono text-[11px]">
-                              {Number(plan.monthlyTokenAllowance).toLocaleString()} tokens / mo
+                              {Number(plan.monthlyTokenAllowance).toLocaleString('en-IN')} tokens / mo
                             </span>
                             {entitledModelCount > 0 && (
                               <span className="omni-badge font-mono text-[11px]">
@@ -741,7 +733,7 @@ export function PremiumSubscriptionClient({
                         <td className="px-4 py-3">
                           <p className="font-semibold text-[var(--omni-text)]">{m.displayName}</p>
                           <p className="font-mono text-[11px] text-[var(--omni-text-subtle)]">
-                            {m.providerModelId.replace(/:free$/i, '')}
+                            {m.providerModelId.replace(/:free$/i, '').replace(/^openrouter\/free$/i, 'openrouter/smart-router')}
                           </p>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[var(--omni-text-muted)]">

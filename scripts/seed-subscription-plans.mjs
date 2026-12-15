@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { Pool } from 'pg'
 
 function loadEnvIfNeeded() {
-  if (process.env.DATABASE_URL) return
+  if (process.env.DATABASE_URL && process.env.OWNER_EMAIL) return
   for (const file of ['.env.local', '.env']) {
     const fullPath = resolve(process.cwd(), file)
     if (!existsSync(fullPath)) continue
@@ -21,7 +21,6 @@ function loadEnvIfNeeded() {
       }
       if (!(key in process.env)) process.env[key] = val
     }
-    if (process.env.DATABASE_URL) return
   }
 }
 
@@ -29,6 +28,54 @@ loadEnvIfNeeded()
 
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is required.')
+
+const FREE_MODEL_ALLOWLIST = new Set([
+  'gemini:gemini-3.5-flash-lite',
+  'gemini:gemini-3.1-flash-lite',
+  'gemini:gemini-flash-lite-latest',
+  'gemini:gemma-4-26b-a4b-it',
+  'groq:openai/gpt-oss-20b',
+  'groq:openai/gpt-oss-safeguard-20b',
+  'openrouter:liquid/lfm-3-1.7b:free',
+  'openrouter:openrouter/free',
+  'cohere:command-r7b-12-2024',
+  'cohere:tiny-aya-global',
+])
+
+const PRO_MODEL_ALLOWLIST = new Set([
+  ...FREE_MODEL_ALLOWLIST,
+  // 1 Image Studio model on Pro
+  'pollinations-image:sana',
+  // Upgraded mid/pro chat models
+  'gemini:gemini-3-flash-preview',
+  'gemini:gemini-3.1-flash-lite-preview',
+  'gemini:gemini-3.5-flash',
+  'gemini:gemini-3.6-flash',
+  'groq:openai/gpt-oss-120b',
+  'groq:qwen/qwen3.8-27b',
+  'openrouter:nvidia/nemotron-3.5-lightning:free',
+  'openrouter:meta/muse-ember-1.1:free',
+  'openrouter:recursive/flint-v1.1:free',
+  'openrouter:~recursive/flint-latest:free',
+  'openrouter:google/gemma-4-31b-it:free',
+  'nvidia:nvidia/nemotron-3.5-lightning-30b-a3b',
+  'nvidia:qwen/qwen4-35b-a3b',
+  'nvidia:minimaxai/minimax-m3.1-flash',
+  'nvidia:poolside/laguna-xs-2.1',
+  'nvidia:stepfun-ai/step-5-preview',
+  'nvidia:thinkingmachines/inkling-2-mini',
+  'nvidia:nvidia/riva-translate-4b-instruct-v2',
+  'cohere:command-a-03-2025',
+  'cohere:command-r-plus-08-2024',
+  'cohere:command-r-08-2024',
+  'cohere:c4ai-aya-expanse-32b',
+  'cohere:command-a-translate-08-2025',
+  'cohere:north-mini-code-1.0',
+  'cohere:north-small-translate-1.0',
+  'cohere:tiny-aya-earth',
+  'cohere:tiny-aya-fire',
+  'cohere:tiny-aya-water',
+])
 
 const pool = new Pool({ connectionString: databaseUrl, max: 1 })
 const client = await pool.connect()
@@ -45,60 +92,67 @@ try {
   )
   const operationalModelIds = available.rows.map((row) => row.model_key)
 
+  const freeModelIds = operationalModelIds.filter((k) => FREE_MODEL_ALLOWLIST.has(k))
+  const proModelIds = operationalModelIds.filter((k) => PRO_MODEL_ALLOWLIST.has(k))
+  const ultraModelIds = operationalModelIds
+
+  // Realistic real-world monthly token budgets + strict feature & model tiering
   const plans = [
     {
       key: 'free',
       name: 'Free',
-      description: 'Core Chat, Auto model selection, Deep Research & Image Search with 1,000,000 monthly tokens.',
+      description: '10 starter chat models and strict daily limits with 150,000 tokens / month. No Image Generation or 18+ Video.',
       currency: 'INR',
       monthlyPriceMinor: 0,
       yearlyPriceMinor: 0,
-      monthlyTokenAllowance: '1000000',
-      features: ['chat', 'image'],
-      modelIds: operationalModelIds,
-    },
-    {
-      key: 'plus',
-      name: 'Plus',
-      description: '2x higher usage: Chat, Compare Models, Deep Research, Image Studio & Workflows.',
-      currency: 'INR',
-      monthlyPriceMinor: 39900, // ₹399 / mo
-      yearlyPriceMinor: 383000, // ~₹319 / mo billed yearly (20% off)
-      monthlyTokenAllowance: '10000000',
-      features: ['chat', 'compare', 'research', 'image', 'workflows'],
-      modelIds: operationalModelIds,
+      monthlyTokenAllowance: '150000',
+      features: ['chat'],
+      modelIds: freeModelIds,
     },
     {
       key: 'pro',
       name: 'Pro',
-      description: '4x higher usage: Priority inference, Coding IDE, Projects, Knowledge Base & Media Studio.',
+      description: 'Pro creators & builders: 30+ chat models, 1 Image Studio model (NVIDIA SANA 1.6B), Research, Coding, Projects & Knowledge Base.',
       currency: 'INR',
-      monthlyPriceMinor: 195000, // ₹1,950 / mo
-      yearlyPriceMinor: 1872000, // ~₹1,560 / mo billed yearly (20% off)
-      monthlyTokenAllowance: '35000000',
+      monthlyPriceMinor: 240000, // ₹2,400 / mo
+      yearlyPriceMinor: 2304000, // ₹23,040 / yr (₹1,920 / mo · 20% off)
+      monthlyTokenAllowance: '1500000',
       features: ['chat', 'compare', 'research', 'image', 'workflows', 'coding', 'projects', 'knowledge'],
-      modelIds: operationalModelIds,
+      modelIds: proModelIds,
     },
     {
       key: 'ultra',
       name: 'Ultra',
-      description: 'Highest usage limits: Maximum reasoning effort, Data Lab, Agents & all flagship/local models.',
+      description: 'Everything unlocked: all 55+ chat & image generation models, Data Lab, Agents & full 18+ Video Search with 5,000,000 tokens / month.',
       currency: 'INR',
       monthlyPriceMinor: 650000, // ₹6,500 / mo
-      yearlyPriceMinor: 6240000, // ~₹5,200 / mo billed yearly (20% off)
-      monthlyTokenAllowance: '150000000',
-      features: ['chat', 'compare', 'research', 'image', 'workflows', 'coding', 'projects', 'knowledge', 'data-lab', 'agents'],
-      modelIds: operationalModelIds,
+      yearlyPriceMinor: 6240000, // ₹62,400 / yr (₹5,200 / mo · 20% off)
+      monthlyTokenAllowance: '5000000',
+      features: [
+        'chat',
+        'compare',
+        'research',
+        'image',
+        'workflows',
+        'coding',
+        'projects',
+        'knowledge',
+        'data-lab',
+        'agents',
+        'adult-video',
+      ],
+      modelIds: ultraModelIds,
     },
   ]
 
+  let ultraPlanId = ''
   for (const plan of plans) {
     const entitlements = JSON.stringify({
       features: plan.features,
       modelIds: plan.modelIds,
     })
 
-    await client.query(
+    const res = await client.query(
       `INSERT INTO subscription_plans
          (id, key, name, description, currency, monthly_price_minor, yearly_price_minor, trial_days, monthly_token_allowance, feature_entitlements, is_active, created_at, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $9::jsonb, TRUE, NOW(), NOW())
@@ -112,7 +166,8 @@ try {
          monthly_token_allowance = EXCLUDED.monthly_token_allowance,
          feature_entitlements = EXCLUDED.feature_entitlements,
          is_active = TRUE,
-         updated_at = NOW()`,
+         updated_at = NOW()
+       RETURNING id`,
       [
         randomUUID(),
         plan.key,
@@ -125,15 +180,62 @@ try {
         entitlements,
       ],
     )
+    if (plan.key === 'ultra') ultraPlanId = res.rows[0].id
   }
 
-  // Archive duplicate free-trial plan so only one Free plan is active
+  // Remove Plus and duplicate Free-Trial from active plans
   await client.query(
-    `UPDATE subscription_plans SET is_active = FALSE, updated_at = NOW() WHERE key = 'free-trial'`
+    `UPDATE subscription_plans SET is_active = FALSE, updated_at = NOW() WHERE key IN ('plus', 'free-trial')`,
   )
 
+  // Shift Owner account onto Active Ultra Subscription
+  const ownerEmail = (process.env.OWNER_EMAIL || 'ask@gmail.com').trim()
+  const ownerUserRes = await client.query(
+    `SELECT id, email FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+    [ownerEmail],
+  )
+  let ownerStatus = 'not_found'
+  if (ownerUserRes.rows[0] && ultraPlanId) {
+    const ownerUserId = ownerUserRes.rows[0].id
+    await client.query(
+      `UPDATE users SET age_verified = TRUE, updated_at = NOW() WHERE id = $1`,
+      [ownerUserId],
+    )
+    await client.query(
+      `UPDATE subscriptions SET status = 'CANCELED', updated_at = NOW()
+        WHERE user_id = $1 AND plan_id <> $2 AND status IN ('ACTIVE', 'TRIALING')`,
+      [ownerUserId, ultraPlanId],
+    )
+    const existingUltraSub = await client.query(
+      `SELECT id FROM subscriptions WHERE user_id = $1 AND plan_id = $2 ORDER BY created_at DESC LIMIT 1`,
+      [ownerUserId, ultraPlanId],
+    )
+    if (existingUltraSub.rows[0]) {
+      await client.query(
+        `UPDATE subscriptions
+            SET status = 'ACTIVE',
+                billing_interval = 'MONTHLY',
+                current_period_ends_at = NOW() + INTERVAL '365 days',
+                cancel_at_period_end = FALSE,
+                updated_at = NOW()
+          WHERE id = $1`,
+        [existingUltraSub.rows[0].id],
+      )
+    } else {
+      await client.query(
+        `INSERT INTO subscriptions
+           (id, user_id, plan_id, status, billing_interval, current_period_ends_at, cancel_at_period_end, created_at, updated_at)
+         VALUES ($1, $2, $3, 'ACTIVE', 'MONTHLY', NOW() + INTERVAL '365 days', FALSE, NOW(), NOW())`,
+        [randomUUID(), ownerUserId, ultraPlanId],
+      )
+    }
+    ownerStatus = `${ownerUserRes.rows[0].email} -> Ultra (ACTIVE)`
+  }
+
   await client.query('COMMIT')
-  console.log(`Upserted ${plans.length} subscription plans (free, plus, pro, ultra) with ${operationalModelIds.length} operational model(s).`)
+  console.log(
+    `Upserted 3 tiered plans (Free: ${freeModelIds.length} models / 150K toks, Pro ₹2,400: ${proModelIds.length} models / 1.5M toks, Ultra ₹6,500: ${ultraModelIds.length} models / 5M toks). Deactivated plus & free-trial. Owner: ${ownerStatus}.`,
+  )
 } catch (error) {
   await client.query('ROLLBACK')
   throw error

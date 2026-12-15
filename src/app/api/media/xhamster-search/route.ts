@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { hasPlatformAccess, isOwnerAccount } from '@/lib/access-control'
+import { hasAdultVideoAccess } from '@/lib/access-control'
 import { getCurrentUser } from '@/lib/current-user'
 
 const origin = 'https://xhamster.com'
@@ -7,7 +7,7 @@ const headers = { 'Cache-Control': 'private, no-store' }
 
 export async function GET(request: Request) {
   const user = await getCurrentUser()
-  if (!user || !hasPlatformAccess(user) || !(isOwnerAccount(user) || user.role === 'ADMIN') || !user.ageConsentGiven) {
+  if (!user || !hasAdultVideoAccess(user) || !user.ageConsentGiven) {
     return NextResponse.json({ error: 'Restricted video source.' }, { status: 403, headers })
   }
 

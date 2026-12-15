@@ -7,6 +7,7 @@ import { getPrisma } from '@/lib/prisma'
 import { modelPricingSchema } from '@/lib/model-pricing-policy'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { consumeRateLimit } from '@/lib/rate-limit'
+import { invalidateModelCatalogCache } from '@/lib/server-cache'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -19,7 +20,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ model
   const rl = (await consumeRateLimit('admin-model-pricing', user.id, 60, 3600)) as { status: string } | boolean
   if ((typeof rl === 'boolean' ? !rl : rl.status !== 'ok')) {
     const limited = (typeof rl === 'boolean' ? !rl : rl.status === 'limited')
-    return NextResponse.json({ error: limited ? 'Model pricing update limit reached.' : 'Rate limiting unavailable.' }, { status: limited ? 429 : 503 })
+    invalidateModelCatalogCache()
+  return NextResponse.json({ error: limited ? 'Model pricing update limit reached.' : 'Rate limiting unavailable.' }, { status: limited ? 429 : 503 })
   }
 
   const { modelId } = await context.params
@@ -58,8 +60,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ model
       })
     })
   } catch {
-    return NextResponse.json({ error: 'Could not save model pricing.' }, { status: 503 })
+    invalidateModelCatalogCache()
+  return NextResponse.json({ error: 'Could not save model pricing.' }, { status: 503 })
   }
+  invalidateModelCatalogCache()
   return NextResponse.json({
     modelId: model.id,
     inputPricePerMTok: parsed.data.inputPricePerMTok,

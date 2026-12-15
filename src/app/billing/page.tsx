@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { isOwnerAccount } from '@/lib/access-control'
 import { isTestFixturePlan } from '@/lib/plan-catalog'
 import { getCurrentUser } from '@/lib/current-user'
-import { getPrisma } from '@/lib/prisma'
+import { getCachedActivePlans } from '@/lib/server-cache'
 import CheckoutButton from '@/components/checkout-button'
 import { OmniBrand } from '@/components/omni-logo'
 import { ArrowLeft, CreditCard, Settings } from 'lucide-react'
@@ -13,15 +13,10 @@ export const dynamic = 'force-dynamic'
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string | string[] }> }) {
   const user = await getCurrentUser()
   if (!user) redirect('/auth/signin?callbackUrl=/billing')
-  if (isOwnerAccount(user)) redirect('/workspace')
   const query = await searchParams
   const checkoutState = typeof query.checkout === 'string' ? query.checkout : ''
 
-  const rawPlans = await getPrisma().subscriptionPlan.findMany({
-    where: { isActive: true },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, key: true, name: true, description: true, monthlyPriceMinor: true, yearlyPriceMinor: true, currency: true },
-  })
+  const rawPlans = await getCachedActivePlans()
   const plans = rawPlans.filter((p) => !isTestFixturePlan(p))
 
   return (

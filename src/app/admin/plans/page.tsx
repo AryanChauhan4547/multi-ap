@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getAdminViewerContext } from '@/lib/admin-auth'
 import { hasAdminPermission } from '@/lib/admin-permissions'
 import { getPrisma } from '@/lib/prisma'
+import { getCachedActivePlans, getCachedOperationalModels } from '@/lib/server-cache'
 import { isTestFixturePlan } from '@/lib/plan-catalog'
 import { AdminPlansClient } from '@/components/admin/admin-plans-client'
 
@@ -18,12 +19,8 @@ export default async function AdminPlansPage() {
 
   const db = getPrisma()
   const [plans, operationalModels, coupons] = await Promise.all([
-    db.subscriptionPlan.findMany({ orderBy: { createdAt: 'asc' } }),
-    db.aIModel.findMany({
-      where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' } },
-      orderBy: [{ provider: { name: 'asc' } }, { displayName: 'asc' }],
-      select: { providerModelId: true, displayName: true, provider: { select: { key: true, name: true } } },
-    }),
+    getCachedActivePlans(),
+    getCachedOperationalModels(),
     db.coupon.findMany({
       orderBy: [{ createdAt: 'desc' }],
       take: 100,

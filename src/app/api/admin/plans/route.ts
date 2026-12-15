@@ -8,6 +8,7 @@ import type { PlanInput } from '@/lib/plan-input'
 import { isRateLimitAllowed } from '@/lib/admin-auth'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
+import { invalidatePlanCatalogCache } from '@/lib/server-cache'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -88,6 +89,7 @@ export async function POST(request: Request) {
       })
       return plan
     })
+    invalidatePlanCatalogCache()
     return NextResponse.json({ id: created.id, key: created.key }, { status: 201, headers: { 'cache-control': 'no-store' } })
   } catch {
     return jsonError('Could not create the subscription plan.', 503)

@@ -533,6 +533,22 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
           },
         }),
       )
+      window.dispatchEvent(
+        new CustomEvent('omni:telemetry-track', {
+          detail: {
+            type: 'image_generate',
+            label: `Generated image via ${selectedModel.displayName}`,
+            metadata: {
+              modelName: selectedModel.displayName,
+              provider: selectedModel.provider.key,
+              aspectRatio,
+              size,
+              style,
+              count: isLocalModel ? 1 : n,
+            },
+          },
+        }),
+      )
     }
 
     try {
