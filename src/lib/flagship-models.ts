@@ -24,6 +24,7 @@ export const FREE_TIER_MODELS = [
   { key: 'openrouter', label: 'OpenRouter · Recursive Flint 1.1', modelId: 'recursive/flint-v1.1:free' },
   { key: 'nvidia', label: 'NVIDIA · Nemotron 3 Ultra 550B', modelId: 'nvidia/nemotron-3-ultra-550b-a55b' },
   { key: 'nvidia', label: 'NVIDIA · Nemotron 3.5 Lightning 30B', modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
+  { key: 'nvidia', label: 'NVIDIA · Qwen 4 35B', modelId: 'qwen/qwen4-35b-a3b' },
   { key: 'cohere', label: 'Cohere · Command A', modelId: 'command-a-03-2025' },
   { key: 'cohere', label: 'Cohere · Command R+', modelId: 'command-r-plus-08-2024' },
   { key: 'cohere', label: 'Cohere · Aya Expanse 32B', modelId: 'c4ai-aya-expanse-32b' },
@@ -36,6 +37,8 @@ export const FREE_TIER_MODELS = [
   { key: 'cloudflare', label: 'Cloudflare · Llama 3.3 70B', modelId: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
   { key: 'gemini', label: 'Gemma 4 26B', modelId: 'gemma-4-26b-a4b-it' },
   { key: 'gemini', label: 'Gemini 3.1 Flash Lite Preview', modelId: 'gemini-3.1-flash-lite-preview' },
+  { key: 'gemini', label: 'Gemini 3.5 Flash', modelId: 'gemini-3.5-flash' },
+  { key: 'gemini', label: 'Gemini 3.6 Flash', modelId: 'gemini-3.6-flash' },
   { key: 'openrouter', label: 'OpenRouter · Nemotron 3.5 Super VL', modelId: 'nvidia/nemotron-3.5-super-vl:free' },
   { key: 'openrouter', label: 'OpenRouter · Nemotron 3 Nano Omni', modelId: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free' },
   { key: 'openrouter', label: 'OpenRouter · Liquid LFM 3 1.7B', modelId: 'liquid/lfm-3-1.7b:free' },
@@ -93,6 +96,9 @@ export const FREE_TIER_MODELS = [
   { key: 'pollinations', label: 'Pollinations · Hy4 Flash', modelId: 'tencent/hy4-flash' },
   { key: 'pollinations', label: 'Pollinations · Muse Spark Open', modelId: 'meta/muse-spark-open' },
   { key: 'pollinations', label: 'Pollinations · MiniMax M3', modelId: 'minimax/minimax-m3' },
+  { key: 'pollinations', label: 'Pollinations · Grok 4.7', modelId: 'x-ai/grok-4.7' },
+  { key: 'pollinations', label: 'Pollinations · Nemotron 3.5 Lightning', modelId: 'nvidia/nemotron-3.5-lightning' },
+  { key: 'pollinations', label: 'Pollinations · Nemotron 3 Ultra', modelId: 'nvidia/nemotron-3-ultra' },
 ] as const
 
 export const MODEL_LINEUP = [

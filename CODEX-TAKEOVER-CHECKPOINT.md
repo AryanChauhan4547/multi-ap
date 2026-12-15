@@ -2,6 +2,12 @@
 
 Updated: 2026-12-15
 
+## Full 10-API Completeness Re-Audit & Recovery Promotion (`87` -> `93` Operational) (2026-12-15)
+
+- **Promoted 6 Live-Verified Models (`HTTP 200`, `542ms–7238ms`)**: Re-audited every model catalog across all 10 configured API keys plus HF ZeroGPU & Subnp. Promoted 3 recovered degraded models (`gemini:gemini-3.5-flash` `1222ms`, `gemini:gemini-3.6-flash` `1724ms`, `nvidia:qwen/qwen4-35b-a3b` `542ms`) and added the final 3 official Pollinations chat models (`pollinations:x-ai/grok-4.7` `2167ms`, `pollinations:nvidia/nemotron-3.5-lightning` `7238ms`, `pollinations:nvidia/nemotron-3-ultra` `6923ms`) across [flagship-models.ts](src/lib/flagship-models.ts), [sync-image-and-model-labels.mjs](scripts/sync-image-and-model-labels.mjs), [seed-subscription-plans.mjs](scripts/seed-subscription-plans.mjs), [omni-models.test.mjs](tests/omni-models.test.mjs), and [multi-provider-failover.test.mjs](tests/multi-provider-failover.test.mjs).
+- **93 Operational Models (`82` Chat + `11` Image, `129` Total DB Models, `0` `"Free"` Labels)**: `Pollinations AI` (`33` chat + `10` image), `Cohere` (`17` chat, `0` missing), `NVIDIA NIM` (`11` chat), `OpenRouter` (`9` chat), `Google Gemini` (`8` chat + `1` vector image), `Groq` (`4` chat, `0` missing). All remaining blocked keys (`SambaNova 402`, `Mistral 402`, `Ollama Cloud 402`, `Cloudflare 403 missing X-Auth-Email`, `HF ZeroGPU` needing `HF_TOKEN`, `Subnp` deprecated) remain truthfully flagged `DEGRADED`/`CONFIGURED_UNVERIFIED`.
+- **Verification**: `node scripts/sync-image-and-model-labels.mjs && node scripts/seed-subscription-plans.mjs` (`Free: 10`, `Pro ₹2,400: 47`, `Ultra ₹6,500: 93`, owner `ask@gmail.com -> Ultra`); `npx tsc --noEmit` (`0` errors); `18/18` unit tests passed; `.next/standalone` rebuilt cleanly (`14.8s`) and running live on `http://127.0.0.1:3000`.
+
 ## Pollinations Key Integration, 87 Operational Models (`76` Chat + `11` Image), & Tier Sync (2026-12-15)
 
 - **Integrated `POLLINATIONS_API_KEY` Across Chat & Image Studio**:

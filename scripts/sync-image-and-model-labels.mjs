@@ -317,9 +317,12 @@ try {
     [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B'],
     [geminiProviderId, 'gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
     [geminiProviderId, 'gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash Lite Preview'],
+    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash'],
+    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash'],
     [openrouterId, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter · Nemotron 3.5 Super VL'],
     [openrouterId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'OpenRouter · Nemotron 3 Nano Omni'],
     [openrouterId, 'liquid/lfm-3-1.7b:free', 'OpenRouter · Liquid LFM 3 1.7B'],
+    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B'],
     [nvidiaId, 'minimaxai/minimax-m3.1-flash', 'NVIDIA · MiniMax M3.1 Flash'],
     [nvidiaId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'NVIDIA · Nemotron 3 Nano Omni'],
     [nvidiaId, 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'NVIDIA · Nemotron 3.5 Super VL 120B'],
@@ -353,9 +356,6 @@ try {
   for (const [pid, modelId, displayName, flagReason] of [
     [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4', 'NVIDIA NIM returned HTTP 410 Gone (model retired upstream on integrate.api.nvidia.com)'],
     [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro', 'NVIDIA NIM router queue timeout (HTTP 503 Overload) across repeated checks'],
-    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B', 'NVIDIA NIM upstream timed out (>55s) across repeated live checks'],
-    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini upstream returned HTTP 503 high demand / >45s timeout across repeated checks'],
-    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini upstream timed out (>50s) across 3 consecutive checks'],
     [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Google Gemini upstream returned HTTP 503 High Demand across repeated checks'],
     [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
   ]) {
@@ -411,6 +411,9 @@ try {
     { modelId: 'tencent/hy4-flash', displayName: 'Pollinations · Hy4 Flash', contextWindow: 524288, maxOutputTokens: 16384 },
     { modelId: 'meta/muse-spark-open', displayName: 'Pollinations · Muse Spark Open', contextWindow: 256000, maxOutputTokens: 16384 },
     { modelId: 'minimax/minimax-m3', displayName: 'Pollinations · MiniMax M3', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'x-ai/grok-4.7', displayName: 'Pollinations · Grok 4.7', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'nvidia/nemotron-3.5-lightning', displayName: 'Pollinations · Nemotron 3.5 Lightning', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'nvidia/nemotron-3-ultra', displayName: 'Pollinations · Nemotron 3 Ultra', contextWindow: 256000, maxOutputTokens: 16384 },
   ]) {
     await upsertModel(pollinationsChatId, {
       ...m,
