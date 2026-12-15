@@ -86,9 +86,36 @@ export function resolveModelQuotaSpec(
       }
     }
     if (providerKey === 'pollinations-image') {
-      const defaultUltra = pmId === 'sana' ? 120 : pmId === 'turbo' ? 100 : pmId === 'flux' ? 80 : 60
+      const defaultUltra =
+        pmId === 'sana'
+          ? 120
+          : pmId === 'turbo'
+            ? 100
+            : pmId.includes('z-image') || pmId.includes('moss') || pmId.includes('klein') || pmId === 'flux'
+              ? 60
+              : pmId.includes('flux.1.1-pro')
+                ? 15
+                : 35
       const daily = tier === 'pro' ? Math.min(25, capDaily ?? 25) : (capDaily ?? defaultUltra)
-      const label = pmId === 'sana' ? 'SANA' : pmId === 'flux' ? 'FLUX.1' : pmId === 'turbo' ? 'SDXL Turbo' : 'GPT-Image'
+      const label = pmId === 'sana'
+        ? 'SANA'
+        : pmId.includes('z-image')
+          ? 'Z-Image Turbo'
+          : pmId.includes('moss')
+            ? 'MOSS Image'
+            : pmId.includes('klein')
+              ? 'FLUX.2 Klein'
+              : pmId.includes('kontext')
+                ? 'FLUX.1 Kontext'
+                : pmId.includes('flux.1.1-pro')
+                  ? 'FLUX 1.1 Pro'
+                  : pmId.includes('flux.2-flex')
+                    ? 'FLUX.2 Flex'
+                    : pmId === 'flux'
+                      ? 'FLUX.1'
+                      : pmId === 'turbo'
+                        ? 'SDXL Turbo'
+                        : 'GPT-Image'
       return {
         scope: 'model',
         bucketKey: model.id,
@@ -245,6 +272,20 @@ export function resolveModelQuotaSpec(
         weeklyLimit: daily * 7,
         monthlyLimit: monthly,
         scopeLabel: `${tierTag} · Per-model Cohere limit`,
+      }
+    }
+    case 'pollinations': {
+      const baseDaily = pmId.includes('nano') || pmId.includes('hy4') || pmId.includes('flash') ? 300 : pmId.includes('gpt-6') ? 100 : 180
+      const daily = scaleForPlan(baseDaily, tier)
+      return {
+        scope: 'model',
+        bucketKey: model.id,
+        unit: 'requests',
+        unitLabel: 'reqs',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
+        scopeLabel: `${tierTag} · Per-model Pollinations limit`,
       }
     }
     case 'ollama': {

@@ -32,6 +32,7 @@ const providerNames: Record<TextProviderKey, string> = {
   sambanova: 'SambaNova',
   mistral: 'Mistral AI',
   'ollama-cloud': 'Ollama Cloud',
+  pollinations: 'Pollinations AI',
   cloudflare: 'Cloudflare Workers AI',
 }
 const schema = z.object({

@@ -44,6 +44,7 @@ export async function getTextProvider(providerKey: string, credentialOverride?: 
     case 'sambanova':
     case 'mistral':
     case 'ollama-cloud':
+    case 'pollinations':
     case 'cloudflare':
       return new OpenAICompatibleChatAdapter(providerKey, apiKey)
     default:

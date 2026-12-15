@@ -99,12 +99,23 @@ try {
   }
 
   // 2. Image providers & models (live-verified operational engines + flagged degraded ones)
-  const pollinationsId = await upsertProvider({ key: 'pollinations-image', name: 'Pollinations AI', status: 'OPERATIONAL' })
+  const pollinationsId = await upsertProvider({
+    key: 'pollinations-image',
+    name: 'Pollinations AI',
+    status: 'OPERATIONAL',
+    envVar: 'POLLINATIONS_API_KEY',
+  })
   for (const m of [
     { modelId: 'sana', displayName: 'NVIDIA SANA 1.6B', dailyLimit: 120 },
     { modelId: 'flux', displayName: 'FLUX.1 Schnell · Pollinations', dailyLimit: 80 },
     { modelId: 'turbo', displayName: 'SDXL Turbo · Pollinations', dailyLimit: 100 },
     { modelId: 'gptimage', displayName: 'GPT-Image · Pollinations', dailyLimit: 60 },
+    { modelId: 'tongyi-mai/z-image-turbo', displayName: 'Z-Image Turbo · Pollinations', dailyLimit: 60 },
+    { modelId: 'openmoss/moss-image', displayName: 'MOSS Image · Pollinations', dailyLimit: 60 },
+    { modelId: 'black-forest-labs/flux.2-klein-4b', displayName: 'FLUX.2 Klein 4B · Pollinations', dailyLimit: 60 },
+    { modelId: 'black-forest-labs/flux.1-kontext-pro', displayName: 'FLUX.1 Kontext Pro · Pollinations', dailyLimit: 35 },
+    { modelId: 'black-forest-labs/flux.1.1-pro', displayName: 'FLUX 1.1 Pro · Pollinations', dailyLimit: 15 },
+    { modelId: 'black-forest-labs/flux.2-flex', displayName: 'FLUX.2 Flex · Pollinations', dailyLimit: 35 },
   ]) {
     await upsertModel(pollinationsId, {
       modelId: m.modelId,
@@ -360,6 +371,51 @@ try {
         flagged: true,
         flagReason,
       },
+    })
+  }
+
+  const pollinationsChatId = await upsertProvider({
+    key: 'pollinations',
+    name: 'Pollinations AI',
+    status: 'OPERATIONAL',
+    envVar: 'POLLINATIONS_API_KEY',
+  })
+  for (const m of [
+    { modelId: 'openai/gpt-5.4-nano', displayName: 'Pollinations · GPT-5.4 Nano', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-5.4-mini', displayName: 'Pollinations · GPT-5.4 Mini', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-5.4', displayName: 'Pollinations · GPT-5.4', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-5.5', displayName: 'Pollinations · GPT-5.5', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-5.3-codex', displayName: 'Pollinations · GPT-5.3 Codex', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-5-nano', displayName: 'Pollinations · GPT-5 Nano', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-5.6-luna', displayName: 'Pollinations · GPT-5.6 Luna', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-5.6-sol', displayName: 'Pollinations · GPT-5.6 Sol', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-5.6-terra', displayName: 'Pollinations · GPT-5.6 Terra', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-6-luna', displayName: 'Pollinations · GPT-6 Luna', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-6-sol', displayName: 'Pollinations · GPT-6 Sol', contextWindow: 400000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-6.1-sol', displayName: 'Pollinations · GPT-6.1 Sol', contextWindow: 524288, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-6.1-terra', displayName: 'Pollinations · GPT-6.1 Terra', contextWindow: 1050000, maxOutputTokens: 16384 },
+    { modelId: 'openai/gpt-6.2-sol', displayName: 'Pollinations · GPT-6.2 Sol', contextWindow: 1050000, maxOutputTokens: 16384 },
+    { modelId: 'x-ai/grok-4.6', displayName: 'Pollinations · Grok 4.6', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'x-ai/grok-4.3', displayName: 'Pollinations · Grok 4.3', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'x-ai/grok-4.20', displayName: 'Pollinations · Grok 4.20', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'deepseek/deepseek-v4.1-flash-1017', displayName: 'Pollinations · DeepSeek V4.1 Flash', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'mistralai/mistral-large-4', displayName: 'Pollinations · Mistral Large 4', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'mistralai/mistral-large-3', displayName: 'Pollinations · Mistral Large 3', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'moonshotai/kimi-k3.1-pro', displayName: 'Pollinations · Kimi K3.1 Pro', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'moonshotai/kimi-k3', displayName: 'Pollinations · Kimi K3', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'moonshotai/kimi-k2.6', displayName: 'Pollinations · Kimi K2.6', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'z-ai/glm-5.3-flash', displayName: 'Pollinations · GLM 5.3 Flash', contextWindow: 200000, maxOutputTokens: 16384 },
+    { modelId: 'z-ai/glm-5.3', displayName: 'Pollinations · GLM 5.3', contextWindow: 200000, maxOutputTokens: 16384 },
+    { modelId: 'meta/llama-4-maverick', displayName: 'Pollinations · Llama 4 Maverick', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'meta/llama-3.3-70b-instruct', displayName: 'Pollinations · Llama 3.3 70B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'tencent/hy4-flash', displayName: 'Pollinations · Hy4 Flash', contextWindow: 524288, maxOutputTokens: 16384 },
+    { modelId: 'meta/muse-spark-open', displayName: 'Pollinations · Muse Spark Open', contextWindow: 256000, maxOutputTokens: 16384 },
+    { modelId: 'minimax/minimax-m3', displayName: 'Pollinations · MiniMax M3', contextWindow: 256000, maxOutputTokens: 16384 },
+  ]) {
+    await upsertModel(pollinationsChatId, {
+      ...m,
+      status: 'OPERATIONAL',
+      capabilities: { streaming: true, textGeneration: true },
     })
   }
 

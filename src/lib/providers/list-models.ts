@@ -31,6 +31,7 @@ const endpoints: Record<TextProviderKey, string> = {
   sambanova: 'https://api.sambanova.ai/v1/models',
   mistral: 'https://api.mistral.ai/v1/models',
   'ollama-cloud': 'https://ollama.com/v1/models',
+  pollinations: 'https://gen.pollinations.ai/v1/models',
   cloudflare: '',
 }
 
@@ -107,6 +108,7 @@ export async function listProviderModels(provider: TextProviderKey, signal?: Abo
     sambanova: 'SAMBANOVA_API_KEY',
     mistral: 'MISTRAL_API_KEY',
     'ollama-cloud': 'OLLAMA_CLOUD_API_KEY',
+    pollinations: 'POLLINATIONS_API_KEY',
   }[provider as string]
   const apiKey = credential ?? (keyName ? process.env[keyName]?.trim() : undefined)
   if (!apiKey) throw new Error('PROVIDER_NOT_CONFIGURED')
@@ -125,7 +127,8 @@ export async function listProviderModels(provider: TextProviderKey, signal?: Abo
       provider === 'cohere' ||
       provider === 'sambanova' ||
       provider === 'mistral' ||
-      provider === 'ollama-cloud'
+      provider === 'ollama-cloud' ||
+      provider === 'pollinations'
     ) {
       headers.authorization = `Bearer ${apiKey}`
     }

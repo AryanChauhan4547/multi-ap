@@ -10,6 +10,7 @@ export const TEXT_PROVIDER_KEYS = [
   'sambanova',
   'mistral',
   'ollama-cloud',
+  'pollinations',
   'cloudflare',
   'ollama',
 ] as const

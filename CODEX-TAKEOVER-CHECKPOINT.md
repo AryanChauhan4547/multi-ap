@@ -2,6 +2,18 @@
 
 Updated: 2026-12-15
 
+## Pollinations Key Integration, 87 Operational Models (`76` Chat + `11` Image), & Tier Sync (2026-12-15)
+
+- **Integrated `POLLINATIONS_API_KEY` Across Chat & Image Studio**:
+  - Wired `pollinations` as a full `TextProviderKey` in [types.ts](src/lib/providers/types.ts), [provider-config.ts](src/lib/providers/provider-config.ts), [openai-compatible-chat.ts](src/lib/providers/openai-compatible-chat.ts) (`https://gen.pollinations.ai/v1/chat/completions`), [index.ts](src/lib/providers/index.ts), [sse.ts](src/lib/providers/sse.ts), [list-models.ts](src/lib/providers/list-models.ts), [verify-model.ts](src/lib/providers/verify-model.ts), [credential/route.ts](src/app/api/admin/providers/%5Bprovider%5D/credential/route.ts), [admin/providers/page.tsx](src/app/admin/providers/page.tsx), [model-selector.tsx](src/components/model-selector.tsx), [model-quota-registry.ts](src/lib/model-quota-registry.ts), and [verify-all-models-live.mjs](scripts/verify-all-models-live.mjs).
+  - Upgraded [pollinations-image.ts](src/lib/providers/pollinations-image.ts) and [image-providers.ts](src/lib/image-providers.ts) to authenticate `https://gen.pollinations.ai/image/{prompt}` (`Bearer POLLINATIONS_API_KEY`, 60 RPM, zero 45s IP lock) alongside `hf-zerogpu` / `tongyi-image` (`HF_TOKEN` env + DB fallback).
+- **87 Live-Verified `OPERATIONAL` Models (`126` Total DB Models, `0` `"Free"` Labels)**:
+  - **76 Chat Models (`+30` via Pollinations)**: `GPT-5.4` / `5.4 Mini` / `5.4 Nano` / `5.5` / `5.3 Codex` / `5.6` / `6.x`, `Grok 4.20` / `4.3` / `4.6`, `DeepSeek V4.1 Flash`, `Mistral Large 3` & `Large 4`, `Kimi K2.6` / `K3` / `K3.1 Pro`, `GLM 5.3` / `5.3 Flash`, `Llama 4 Maverick` & `3.3 70B`, `Hy4 Flash`, `Muse Spark Open`, `MiniMax M3` (`HTTP 200` individually verified) added alongside `Cohere (17)`, `NVIDIA (10)`, `OpenRouter (9)`, `Gemini (6)`, `Groq (4)`.
+  - **11 Image Models (`+6` via Pollinations)**: `Z-Image Turbo · Pollinations`, `MOSS Image · Pollinations`, `FLUX 1.1 Pro · Pollinations`, `FLUX.2 Flex · Pollinations`, `FLUX.2 Klein 4B · Pollinations`, `FLUX.1 Kontext Pro · Pollinations` (`HTTP 200`, `6.6s–11.6s`) added alongside `NVIDIA SANA 1.6B`, `FLUX.1 Schnell`, `SDXL Turbo`, `GPT-Image`, and `Gemini · Studio Vector Illustrator`.
+  - **Tiered Plans Re-Synced**: `Free` (`10` models, `150K toks`), `Pro ₹2,400` (`43` models incl. `NVIDIA SANA 1.6B`, `1.5M toks`), `Ultra ₹6,500` (`87` models + `adult-video`, `5M toks`). Owner `ask@gmail.com` on `ACTIVE` `Ultra`.
+  - **Unactivated External Keys Confirmed**: Updated `OLLAMA_CLOUD_API_KEY` (`32d2df...`) still returns `HTTP 402` (`ollama.com/plans` credits required); Hugging Face `router.huggingface.co/v1/models` lists `0/106` `is_free: true` models.
+- **Checks**: `npx tsc --noEmit` (`0` errors); `18/18` unit tests passed ([omni-models.test.mjs](tests/omni-models.test.mjs), [plan-input.test.mjs](tests/plan-input.test.mjs), [chat-reservation-auth.test.mjs](tests/chat-reservation-auth.test.mjs), [multi-provider-failover.test.mjs](tests/multi-provider-failover.test.mjs)); standalone build passed (`npx next build --webpack`) and running on `http://127.0.0.1:3000`. Automated browser subagent hit `429 RESOURCE_EXHAUSTED` before re-checking `/workspace/chat` & `/workspace/image`.
+
 ## Full Key & Image Engine Re-Audit + Individual One-by-One Verification (2026-12-15)
 
 - **Complete 10-Provider Inventory & Individual Live Verification**: Re-checked every environment key and upstream catalog end-to-end (`9` external API keys in `.env`/`.env.local` + Local Ollama not installed):

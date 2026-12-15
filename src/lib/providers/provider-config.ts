@@ -13,6 +13,7 @@ export const PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<TextProviderKey, strin
   sambanova: 'SAMBANOVA_API_KEY',
   mistral: 'MISTRAL_API_KEY',
   'ollama-cloud': 'OLLAMA_CLOUD_API_KEY',
+  pollinations: 'POLLINATIONS_API_KEY',
   cloudflare: 'CLOUDFLARE_API_KEY',
 }
 

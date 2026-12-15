@@ -56,7 +56,12 @@ export async function isImageProviderConfigured(providerKey: string): Promise<bo
 export async function getImageProvider(providerKey: string, credentialOverride?: string): Promise<ImageProviderAdapter> {
   if (providerKey === 'local-z-image') return new (await import('./providers/local-z-image')).LocalZImageAdapter()
   if (providerKey === 'pollinations-image') {
-    return new (await import('./providers/pollinations-image')).PollinationsImageAdapter()
+    const apiKey =
+      credentialOverride?.trim() ||
+      process.env.POLLINATIONS_API_KEY?.trim() ||
+      (await getProviderApiKey('pollinations' as any).catch(() => null)) ||
+      undefined
+    return new (await import('./providers/pollinations-image')).PollinationsImageAdapter(apiKey)
   }
   if (providerKey === 'subnp-image') {
     return new (await import('./providers/subnp-image')).SubnpImageAdapter()

@@ -54,6 +54,7 @@ async function testChatModel(providerKey, modelId) {
       groq: ['https://api.groq.com/openai/v1/chat/completions', process.env.GROQ_API_KEY],
       openrouter: ['https://openrouter.ai/api/v1/chat/completions', process.env.OPENROUTER_API_KEY],
       nvidia: ['https://integrate.api.nvidia.com/v1/chat/completions', process.env.NVIDIA_API_KEY],
+      pollinations: ['https://gen.pollinations.ai/v1/chat/completions', process.env.POLLINATIONS_API_KEY],
     }
     const entry = endpointMap[providerKey]
     if (!entry) return { ok: false, status: 0, ms: 0, err: `Unsupported test provider ${providerKey}` }
@@ -61,7 +62,7 @@ async function testChatModel(providerKey, modelId) {
     const r = await fetch(url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: modelId, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: 64 }),
+      body: JSON.stringify({ model: modelId, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: providerKey === 'pollinations' ? 512 : 64 }),
       signal: AbortSignal.timeout(55_000),
     })
     const txt = await r.text()

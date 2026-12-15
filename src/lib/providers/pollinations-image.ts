@@ -41,12 +41,51 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+const GEN_POLLINATIONS_IMAGE_MODELS = new Set([
+  'tongyi-mai/z-image-turbo',
+  'zimage',
+  'openmoss/moss-image',
+  'black-forest-labs/flux.1.1-pro',
+  'black-forest-labs/flux.2-flex',
+  'black-forest-labs/flux.2-klein-4b',
+  'klein',
+  'black-forest-labs/flux.1-kontext-pro',
+  'kontext',
+  'black-forest-labs/flux.1-schnell',
+  'flux',
+  'microsoft/mai-image-2.7-flash',
+  'microsoft/mai-image-2.6',
+  'microsoft/mai-image-2.6-flash',
+])
+
 function displayEngineName(modelId: string): string {
   switch (modelId) {
     case 'sana':
       return 'NVIDIA SANA 1.6B'
     case 'flux':
+    case 'black-forest-labs/flux.1-schnell':
       return 'FLUX.1 Schnell'
+    case 'tongyi-mai/z-image-turbo':
+    case 'zimage':
+      return 'Z-Image Turbo'
+    case 'openmoss/moss-image':
+      return 'MOSS Image'
+    case 'black-forest-labs/flux.1.1-pro':
+      return 'FLUX 1.1 Pro'
+    case 'black-forest-labs/flux.2-flex':
+      return 'FLUX.2 Flex'
+    case 'black-forest-labs/flux.2-klein-4b':
+    case 'klein':
+      return 'FLUX.2 Klein 4B'
+    case 'black-forest-labs/flux.1-kontext-pro':
+    case 'kontext':
+      return 'FLUX.1 Kontext Pro'
+    case 'microsoft/mai-image-2.7-flash':
+      return 'MAI Image 2.7 Flash'
+    case 'microsoft/mai-image-2.6':
+      return 'MAI Image 2.6'
+    case 'microsoft/mai-image-2.6-flash':
+      return 'MAI Image 2.6 Flash'
     case 'turbo':
       return 'SDXL Turbo'
     case 'gptimage':
@@ -58,6 +97,12 @@ function displayEngineName(modelId: string): string {
 
 export class PollinationsImageAdapter implements ImageProviderAdapter {
   readonly providerKey = 'pollinations-image' as const
+  private readonly apiKey?: string
+
+  constructor(apiKey?: string) {
+    const resolved = (apiKey ?? process.env.POLLINATIONS_API_KEY ?? '').trim()
+    this.apiKey = resolved || undefined
+  }
 
   private async fetchSingle(
     prompt: string,
@@ -69,11 +114,15 @@ export class PollinationsImageAdapter implements ImageProviderAdapter {
     signal?: AbortSignal,
   ): Promise<string> {
     const engineName = displayEngineName(modelId)
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&model=${encodeURIComponent(modelId)}&nologo=true&seed=${seed}`
+    const useGenEndpoint = Boolean(this.apiKey && GEN_POLLINATIONS_IMAGE_MODELS.has(modelId))
+    const url = useGenEndpoint
+      ? `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?width=${width}&height=${height}&model=${encodeURIComponent(modelId)}&nologo=true&seed=${seed}`
+      : `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&model=${encodeURIComponent(modelId)}&nologo=true&seed=${seed}`
+    const headers = useGenEndpoint && this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : undefined
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       onProgress?.({ progress: attempt === 0 ? 0.25 : 0.45, message: `Rendering image with ${engineName}…` })
-      const res = await fetch(url, { signal: combineSignals(signal) })
+      const res = await fetch(url, { headers, signal: combineSignals(signal) })
       const contentType = (res.headers.get('content-type') || '').split(';')[0].trim()
 
       if (res.ok && contentType.startsWith('image/')) {

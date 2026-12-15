@@ -8,6 +8,7 @@ export type OpenAICompatibleProviderKey =
   | 'sambanova'
   | 'mistral'
   | 'ollama-cloud'
+  | 'pollinations'
   | 'cloudflare'
 
 interface ProviderEndpointConfig {
@@ -46,6 +47,11 @@ const PROVIDER_CONFIGS: Record<Exclude<OpenAICompatibleProviderKey, 'cloudflare'
     url: 'https://ollama.com/v1/chat/completions',
     maxTokensCap: 16384,
     includeStreamUsage: false,
+  },
+  pollinations: {
+    url: 'https://gen.pollinations.ai/v1/chat/completions',
+    maxTokensCap: 16384,
+    includeStreamUsage: true,
   },
 }
 

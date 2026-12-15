@@ -24,6 +24,7 @@ const PROVIDERS: Array<{ key: TextProviderKey; name: string }> = [
   { key: 'sambanova', name: 'SambaNova' },
   { key: 'mistral', name: 'Mistral AI' },
   { key: 'ollama-cloud', name: 'Ollama Cloud' },
+  { key: 'pollinations', name: 'Pollinations AI' },
   { key: 'cloudflare', name: 'Cloudflare Workers AI' },
   { key: 'deepseek', name: 'DeepSeek' },
   { key: 'ollama', name: 'Ollama · Local models' },

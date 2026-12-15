@@ -75,6 +75,14 @@ const PRO_MODEL_ALLOWLIST = new Set([
   'cohere:tiny-aya-earth',
   'cohere:tiny-aya-fire',
   'cohere:tiny-aya-water',
+  'pollinations:openai/gpt-5.4-nano',
+  'pollinations:openai/gpt-5.4-mini',
+  'pollinations:deepseek/deepseek-v4.1-flash-1017',
+  'pollinations:mistralai/mistral-large-4',
+  'pollinations:meta/llama-4-maverick',
+  'pollinations:meta/llama-3.3-70b-instruct',
+  'pollinations:x-ai/grok-4.20',
+  'pollinations:z-ai/glm-5.3-flash',
 ])
 
 const pool = new Pool({ connectionString: databaseUrl, max: 1 })
@@ -123,7 +131,7 @@ try {
     {
       key: 'ultra',
       name: 'Ultra',
-      description: 'Everything unlocked: all 55+ chat & image generation models, Data Lab, Agents & full 18+ Video Search with 5,000,000 tokens / month.',
+      description: 'Everything unlocked: all 85+ chat & image generation models, Data Lab, Agents & full 18+ Video Search with 5,000,000 tokens / month.',
       currency: 'INR',
       monthlyPriceMinor: 650000, // ₹6,500 / mo
       yearlyPriceMinor: 6240000, // ₹62,400 / yr (₹5,200 / mo · 20% off)

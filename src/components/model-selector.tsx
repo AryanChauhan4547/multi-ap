@@ -97,7 +97,9 @@ function ProviderEmblem({ providerKey, animated }: { providerKey: string; animat
                           ? 'text-amber-500'
                           : key.includes('mistral')
                             ? 'text-orange-500'
-                            : 'text-violet-500'
+                            : key.includes('pollinations')
+                              ? 'text-pink-500'
+                              : 'text-violet-500'
 
   return (
     <span
