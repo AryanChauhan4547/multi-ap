@@ -73,6 +73,15 @@ const STATIC_ACTIONS: PaletteItem[] = [
     sectionKey: 'chat',
   },
   {
+    id: 'nav-compare',
+    type: 'Workspace',
+    title: 'Compare Models',
+    subtitle: 'Side-by-side multi-model prompt benchmarks & consensus synthesis',
+    keywords: 'compare models versus arena side by side benchmark consensus',
+    href: '/workspace/compare',
+    sectionKey: 'compare',
+  },
+  {
     id: 'nav-ai-studio',
     type: 'Workspace',
     title: 'AI Studio',

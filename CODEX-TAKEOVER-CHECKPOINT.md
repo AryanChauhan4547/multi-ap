@@ -2,6 +2,12 @@
 
 Updated: 2026-12-15
 
+## Compare Models Workspace & Sidebar Navigation Added (`/workspace/compare`) (2026-12-15)
+
+- **Multi-Model Comparison Suite**: Added [compare/route.ts](src/app/api/compare/route.ts) (`GET` history + `POST` parallel SSE execution across `2–4` operational chat models, `ComparisonRun` + `ComparisonResult` DB persistence, `UsageRecord` accounting, and optional `CONSENSUS_SYNTHESIS_SYSTEM_PROMPT` verdict when `>= 3` models succeed), [compare/page.tsx](src/app/workspace/compare/page.tsx), and [compare-workspace.tsx](src/components/compare-workspace.tsx) (searchable `69`-model picker, `3-Provider Trio` preset, live Markdown side-by-side cards, `Fastest` latency winner badge, token/ms telemetry, `Continue in Chat` action, and saved history loader).
+- **Sidebar & Navigation**: Wired **Compare Models** (`Scale` icon + `ds-accent-compare`) directly beneath `Chat` in [app-sidebar.tsx](src/components/app-sidebar.tsx), [studio-navigation.tsx](src/components/studio-navigation.tsx), and [UniversalCommandPalette.tsx](src/components/UniversalCommandPalette.tsx).
+- **Verification**: `npx tsc --noEmit` (`0` errors); `18/18` core tests passed; standalone build live on `http://127.0.0.1:3000`; Playwright (`2f3f82cb-fa59-427a-8c77-9e0e04e14a9f`) verified sidebar link -> `/workspace/compare`, `0` `"Free"` labels, live parallel 3-model execution (`Groq · GPT-OSS 120B` `1178 ms` Fastest / `Gemini 3 Flash Preview` `3641 ms` / `Cohere · Aya Expanse 32B` `4271 ms` + `Consolidated Comparison Verdict` `8124 ms`), `History (1)` increment, and `0` console/page errors.
+
 ## Individual 112-Model Chat Verification & Zero-Redirect Hardening (2026-12-15)
 
 - **Root Cause Found Across All 112 Chat Models**: Individual streaming & `POST /api/chat` E2E tests showed `43` of `112` chat models were failing/throttling upstream and silently triggering `model_switched` redirects (`17` keyless `ovhcloud` anonymous `HTTP 429` locks, `13` `cloudflare` exhausted daily `10,000 Neuron` quota `HTTP 429`, `7` `openrouter` exhausted `50 req/day` free pool `HTTP 429`, `pollinations:mistralai/mistral-large-4` empty stream `""`, `nvidia/nemotron-3-ultra-550b-a55b` `503`/timeout, `qwen/qwen4-35b-a3b` timeout, and `gemini-3.5-flash`/`3.6-flash`/`gemma-4-26b-a4b-it` timeout/`429`/`503`), plus `nvidia/riva-translate-4b-instruct-v2` rejected `/api/chat`'s multiple consecutive `system` role messages with `HTTP 400 BadRequestError`.

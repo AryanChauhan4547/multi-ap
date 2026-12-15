@@ -26,6 +26,7 @@ import {
   MessageSquare,
   Moon,
   Plus,
+  Scale,
   Search,
   Settings,
   Shield,
@@ -61,6 +62,7 @@ const SHOW_STANDALONE_AI_STUDIO_NAV = true
 const SIDEBAR_ITEMS: readonly SidebarNavItem[] = [
   { label: 'Overview', href: '/workspace', icon: LayoutGrid, section: 'Workspace', accentClass: 'ds-accent-overview' },
   { label: 'Chat', href: '/workspace/chat', icon: MessageSquare, section: 'Workspace', accentClass: 'ds-accent-chat' },
+  { label: 'Compare Models', href: '/workspace/compare', icon: Scale, section: 'Workspace', accentClass: 'ds-accent-compare' },
   { label: 'AI Studio', href: '/workspace/ai-studio', icon: Sparkles, section: 'Workspace', accentClass: 'ds-accent-workflows' },
   { label: 'Deep Research', href: '/workspace/research', icon: Search, section: 'Workspace', accentClass: 'ds-accent-research' },
   { label: 'Media Studio', href: '/workspace/media', icon: Film, section: 'Workspace', accentClass: 'ds-accent-media' },

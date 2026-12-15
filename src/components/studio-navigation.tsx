@@ -18,6 +18,7 @@ const SIDEBAR_STORAGE_KEY = 'omni:sidebar-collapsed'
 function resolveSectionKey(pathname: string): string {
   if (pathname === '/workspace') return 'overview'
   if (pathname.startsWith('/workspace/chat')) return 'chat'
+  if (pathname.startsWith('/workspace/compare')) return 'compare'
   if (
     pathname.startsWith('/workspace/ai-studio') ||
     pathname.startsWith('/workspace/prompt-studio') ||
