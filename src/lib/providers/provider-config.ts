@@ -15,6 +15,7 @@ export const PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<TextProviderKey, strin
   'ollama-cloud': 'OLLAMA_CLOUD_API_KEY',
   pollinations: 'POLLINATIONS_API_KEY',
   cloudflare: 'CLOUDFLARE_API_KEY',
+  ovhcloud: 'OVHCLOUD_ENABLED',
 }
 
 export const VIDEO_SEARCH_PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<VideoSearchProviderKey, string> = {
@@ -25,7 +26,7 @@ export const VIDEO_SEARCH_PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<VideoSear
 
 export function hasEnvironmentProviderCredential(providerKey: string, environment: NodeJS.ProcessEnv = process.env): boolean {
   const environmentKey = PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS[providerKey as TextProviderKey]
-  if (providerKey === 'ollama') return environment[environmentKey]?.trim() === 'true'
+  if (providerKey === 'ollama' || providerKey === 'ovhcloud') return environment[environmentKey]?.trim() === 'true'
   if (environmentKey) return Boolean(environment[environmentKey]?.trim())
   const videoSearchKey = VIDEO_SEARCH_PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS[providerKey as VideoSearchProviderKey]
   return Boolean(videoSearchKey && environment[videoSearchKey]?.trim())

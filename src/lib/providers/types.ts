@@ -12,6 +12,7 @@ export const TEXT_PROVIDER_KEYS = [
   'ollama-cloud',
   'pollinations',
   'cloudflare',
+  'ovhcloud',
   'ollama',
 ] as const
 export type TextProviderKey = typeof TEXT_PROVIDER_KEYS[number]

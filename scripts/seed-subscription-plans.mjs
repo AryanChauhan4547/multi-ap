@@ -84,6 +84,14 @@ const PRO_MODEL_ALLOWLIST = new Set([
   'pollinations:x-ai/grok-4.20',
   'pollinations:z-ai/glm-5.3-flash',
   'pollinations:nvidia/nemotron-3.5-lightning',
+  'cloudflare:@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  'cloudflare:@cf/zai-org/glm-4.7-flash',
+  'cloudflare:@cf/qwen/qwen3.8-27b',
+  'cloudflare:@cf/google/gemma-4-26b-a4b-it',
+  'cloudflare:@cf/openai/gpt-oss-120b',
+  'ovhcloud:DeepSeek-V4.1-Flash-1017',
+  'ovhcloud:Meta-Llama-3_3-70B-Instruct',
+  'ovhcloud:Mistral-Small-3.2-24B-Instruct-2506',
 ])
 
 const pool = new Pool({ connectionString: databaseUrl, max: 1 })
@@ -132,7 +140,7 @@ try {
     {
       key: 'ultra',
       name: 'Ultra',
-      description: 'Everything unlocked: all 90+ chat & image generation models, Data Lab, Agents & full 18+ Video Search with 5,000,000 tokens / month.',
+      description: 'Everything unlocked: all 130+ chat & image generation models, Data Lab, Agents & full 18+ Video Search with 5,000,000 tokens / month.',
       currency: 'INR',
       monthlyPriceMinor: 650000, // ₹6,500 / mo
       yearlyPriceMinor: 6240000, // ₹62,400 / yr (₹5,200 / mo · 20% off)

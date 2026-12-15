@@ -6,6 +6,7 @@ export const IMAGE_PROVIDER_KEYS = [
   'openai',
   'gemini',
   'gemini-vector-image',
+  'cloudflare',
   'local-z-image',
   'pollinations-image',
   'subnp-image',
@@ -49,6 +50,10 @@ export async function isImageProviderConfigured(providerKey: string): Promise<bo
     providerKey === 'subnp-image'
   ) return true
   if (providerKey === 'gemini-vector-image') return hasProviderApiKey('gemini')
+  if (providerKey === 'cloudflare') {
+    const hasCfKey = await hasProviderApiKey('cloudflare')
+    return hasCfKey && Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || process.env.CLOUDFLARE_EMAIL?.trim())
+  }
   if (!Object.prototype.hasOwnProperty.call(PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS, providerKey)) return false
   return hasProviderApiKey(providerKey as any)
 }
@@ -92,6 +97,10 @@ export async function getImageProvider(providerKey: string, credentialOverride?:
     case 'gemini':
       const { GeminiImageAdapter } = await import('./providers/gemini-image')
       return new GeminiImageAdapter(apiKey)
+    case 'cloudflare': {
+      const { CloudflareImageAdapter } = await import('./providers/cloudflare-image')
+      return new CloudflareImageAdapter(apiKey)
+    }
     default:
       throw new Error('PROVIDER_NOT_SUPPORTED')
   }

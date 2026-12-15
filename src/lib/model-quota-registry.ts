@@ -153,6 +153,21 @@ export function resolveModelQuotaSpec(
         scopeLabel: `${tierTag} · Per-model FLUX Relay quota`,
       }
     }
+    if (providerKey === 'cloudflare') {
+      const daily = tier === 'pro' ? 35 : (capDaily ?? 150)
+      return {
+        scope: 'model',
+        bucketKey: model.id,
+        sharedProviderKey: 'cloudflare',
+        sharedDailyLimit: 150,
+        unit: 'images',
+        unitLabel: 'imgs',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
+        scopeLabel: `${tierTag} · Per-model Workers AI (10K Neurons/d)`,
+      }
+    }
     if (providerKey === 'hf-zerogpu' || providerKey === 'tongyi-image') {
       const daily = tier === 'pro' ? 10 : (capDaily ?? 25)
       return {
@@ -272,6 +287,36 @@ export function resolveModelQuotaSpec(
         weeklyLimit: daily * 7,
         monthlyLimit: monthly,
         scopeLabel: `${tierTag} · Per-model Cohere limit`,
+      }
+    }
+    case 'cloudflare': {
+      const daily = scaleForPlan(600, tier)
+      return {
+        scope: 'model',
+        bucketKey: model.id,
+        sharedProviderKey: 'cloudflare',
+        sharedDailyLimit: 1500,
+        unit: 'requests',
+        unitLabel: 'reqs',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
+        scopeLabel: `${tierTag} · Per-model Cloudflare Workers AI (10K Neurons/d)`,
+      }
+    }
+    case 'ovhcloud': {
+      const daily = scaleForPlan(120, tier)
+      return {
+        scope: 'model',
+        bucketKey: model.id,
+        sharedProviderKey: 'ovhcloud',
+        sharedDailyLimit: 300,
+        unit: 'requests',
+        unitLabel: 'reqs',
+        dailyLimit: daily,
+        weeklyLimit: daily * 7,
+        monthlyLimit: daily * 30,
+        scopeLabel: `${tierTag} · Per-model OVHcloud (2 RPM pool)`,
       }
     }
     case 'pollinations': {

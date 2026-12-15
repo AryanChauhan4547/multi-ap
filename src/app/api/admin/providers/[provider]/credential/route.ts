@@ -29,6 +29,7 @@ const providerNames: Record<TextProviderKey, string> = {
   mistral: 'Mistral AI',
   'ollama-cloud': 'Ollama Cloud',
   pollinations: 'Pollinations AI',
+  ovhcloud: 'OVHcloud AI',
   cloudflare: 'Cloudflare Workers AI',
 }
 const bodySchema = z.object({ credential: z.string().min(8).max(4096) }).strict()

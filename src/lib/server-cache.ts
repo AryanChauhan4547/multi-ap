@@ -183,8 +183,8 @@ export async function getCachedConfiguredProviderKeys(ttlMs = DEFAULT_TTL_MS): P
       ])
 
       for (const [providerKey, envVar] of Object.entries(PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS)) {
-        if (providerKey === 'ollama') {
-          if (process.env.OLLAMA_ENABLED === 'true') configured.add('ollama')
+        if (providerKey === 'ollama' || providerKey === 'ovhcloud') {
+          if (process.env[envVar]?.trim() === 'true') configured.add(providerKey)
           continue
         }
         if (envVar && process.env[envVar]?.trim()) {

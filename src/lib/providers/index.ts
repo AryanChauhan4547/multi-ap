@@ -13,6 +13,7 @@ import { PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS } from './provider-config.ts'
 
 export async function isTextProviderConfigured(providerKey: string): Promise<boolean> {
   if (providerKey === 'ollama') return process.env.OLLAMA_ENABLED === 'true'
+  if (providerKey === 'ovhcloud') return process.env.OVHCLOUD_ENABLED === 'true'
   if (providerKey === 'cloudflare') {
     const hasKey = await hasProviderApiKey('cloudflare')
     return hasKey && Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || process.env.CLOUDFLARE_EMAIL?.trim())
@@ -23,6 +24,12 @@ export async function isTextProviderConfigured(providerKey: string): Promise<boo
 
 export async function getTextProvider(providerKey: string, credentialOverride?: string): Promise<TextProviderAdapter> {
   if (providerKey === 'ollama' && process.env.OLLAMA_ENABLED === 'true') return new OllamaChatAdapter()
+  if (providerKey === 'ovhcloud') {
+    const key = credentialOverride ?? (await getProviderApiKey('ovhcloud').catch(() => null))
+    if (key && key !== 'true') return new OpenAICompatibleChatAdapter('ovhcloud', key)
+    if (process.env.OVHCLOUD_ENABLED === 'true') return new OpenAICompatibleChatAdapter('ovhcloud', 'anonymous')
+    throw new Error('PROVIDER_NOT_CONFIGURED')
+  }
   if (!Object.prototype.hasOwnProperty.call(PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS, providerKey)) throw new Error('PROVIDER_NOT_CONFIGURED')
   const apiKey = credentialOverride ?? await getProviderApiKey(providerKey as TextProviderKey)
   if (!apiKey) throw new Error('PROVIDER_NOT_CONFIGURED')

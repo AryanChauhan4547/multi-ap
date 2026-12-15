@@ -30,6 +30,7 @@ export async function consumeProviderEventStream(
     providerKey === 'mistral' ||
     providerKey === 'ollama-cloud' ||
     providerKey === 'pollinations' ||
+    providerKey === 'ovhcloud' ||
     providerKey === 'cloudflare'
   ) {
     return consumeChatCompletionEventStream(providerKey, response, onEvent, expectedModelId)

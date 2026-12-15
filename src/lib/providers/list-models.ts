@@ -32,6 +32,7 @@ const endpoints: Record<TextProviderKey, string> = {
   mistral: 'https://api.mistral.ai/v1/models',
   'ollama-cloud': 'https://ollama.com/v1/models',
   pollinations: 'https://gen.pollinations.ai/v1/models',
+  ovhcloud: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
   cloudflare: '',
 }
 
@@ -96,6 +97,11 @@ function nextCursor(payload: unknown, provider: TextProviderKey): string | undef
 
 export async function listProviderModels(provider: TextProviderKey, signal?: AbortSignal, credential?: string | null) {
   if (provider === 'ollama' || provider === 'cloudflare') throw new Error('PROVIDER_MODEL_DISCOVERY_UNSUPPORTED')
+  if (provider === 'ovhcloud') {
+    const res = await fetch(endpoints.ovhcloud, { signal: signal ?? AbortSignal.timeout(12_000) })
+    if (!res.ok) throw new Error(`PROVIDER_MODEL_LIST_HTTP_${res.status}`)
+    return modelList(await res.json(), 'ovhcloud')
+  }
   const keyName = {
     openai: 'OPENAI_API_KEY',
     anthropic: 'ANTHROPIC_API_KEY',

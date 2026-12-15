@@ -63,12 +63,13 @@ export async function loadConfiguredImageModels(
   const providerPriority: Record<string, number> = {
     'local-z-image': 0,
     'pollinations-image': 1,
-    'hf-zerogpu': 2,
-    'subnp-image': 3,
-    'gemini-vector-image': 4,
-    'tongyi-image': 5,
-    gemini: 6,
-    openai: 7,
+    cloudflare: 2,
+    'hf-zerogpu': 3,
+    'tongyi-image': 4,
+    'gemini-vector-image': 5,
+    'subnp-image': 6,
+    gemini: 7,
+    openai: 8,
   }
 
   return available.sort((a, b) => {

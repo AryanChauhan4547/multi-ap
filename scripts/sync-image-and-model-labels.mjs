@@ -176,16 +176,12 @@ try {
   await upsertModel(tongyiProviderId, {
     modelId: 'Qwen/Qwen-Image',
     displayName: 'Qwen-Image 20B',
-    status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
+    status: 'DEGRADED',
     capabilities: {
       imageGeneration: true,
       dailyLimit: 20,
-      ...(hasHfToken
-        ? {}
-        : {
-            flagged: true,
-            flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
-          }),
+      flagged: true,
+      flagReason: 'Upstream ZeroGPU Space returned event error (GPU space unavailable even with HF_TOKEN)',
     },
   })
 
@@ -200,35 +196,40 @@ try {
       modelId: 'black-forest-labs/FLUX.1-schnell',
       displayName: 'FLUX.1 Schnell (ZeroGPU)',
       dailyLimit: 25,
+      okWithToken: true,
       flagReason: 'Hugging Face ZeroGPU anonymous IP quota exhausted; add free HF_TOKEN in .env.local to unlock',
     },
     {
       modelId: 'multimodalart/FLUX.1-merged',
       displayName: 'FLUX.1 Merged',
       dailyLimit: 25,
+      okWithToken: true,
       flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
     },
     {
       modelId: 'black-forest-labs/FLUX.2-klein-4B',
       displayName: 'FLUX.2 Klein 4B',
       dailyLimit: 25,
+      okWithToken: true,
       flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
     },
     {
       modelId: 'black-forest-labs/FLUX.1-dev',
       displayName: 'FLUX.1 Dev',
       dailyLimit: 20,
-      flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
+      okWithToken: false,
+      flagReason: 'Upstream ZeroGPU FLUX.1-dev exceeded 45s stream generation window',
     },
   ]) {
+    const isOp = Boolean(hasHfToken && m.okWithToken)
     await upsertModel(bflProviderId, {
       modelId: m.modelId,
       displayName: m.displayName,
-      status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
+      status: isOp ? 'OPERATIONAL' : 'DEGRADED',
       capabilities: {
         imageGeneration: true,
         dailyLimit: m.dailyLimit,
-        ...(hasHfToken ? {} : { flagged: true, flagReason: m.flagReason }),
+        ...(isOp ? {} : { flagged: true, flagReason: m.flagReason }),
       },
     })
   }
@@ -504,25 +505,96 @@ try {
     })
   }
 
+  const cloudflareActive = Boolean(
+    process.env.CLOUDFLARE_API_KEY?.trim() &&
+    (process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || process.env.CLOUDFLARE_EMAIL?.trim()),
+  )
   const cloudflareId = await upsertProvider({
     key: 'cloudflare',
     name: 'Cloudflare Workers AI',
-    status: 'CONFIGURED_UNVERIFIED',
+    status: cloudflareActive ? 'OPERATIONAL' : 'CONFIGURED_UNVERIFIED',
     envVar: 'CLOUDFLARE_API_KEY',
   })
-  await upsertModel(cloudflareId, {
-    modelId: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-    displayName: 'Cloudflare · Llama 3.3 70B',
-    status: 'CONFIGURED_UNVERIFIED',
-    contextWindow: 131072,
-    maxOutputTokens: 4096,
-    capabilities: {
-      streaming: true,
-      textGeneration: true,
-      flagged: true,
-      flagReason: 'Cloudflare global key requires CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL in .env.local (or a Workers AI Bearer API Token)',
-    },
+  for (const m of [
+    { modelId: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', displayName: 'Cloudflare · Llama 3.3 70B', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/openai/gpt-oss-120b', displayName: 'Cloudflare · GPT-OSS 120B', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/openai/gpt-oss-20b', displayName: 'Cloudflare · GPT-OSS 20B', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/meta/llama-4-scout-17b-16e-instruct', displayName: 'Cloudflare · Llama 4 Scout 17B', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/zai-org/glm-4.7-flash', displayName: 'Cloudflare · GLM 4.7 Flash', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/qwen/qwen3.8-27b', displayName: 'Cloudflare · Qwen 3.8 27B', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/qwen/qwen2.5-coder-32b-instruct', displayName: 'Cloudflare · Qwen 2.5 Coder 32B', contextWindow: 32768, maxOutputTokens: 4096 },
+    { modelId: '@cf/google/gemma-4-26b-a4b-it', displayName: 'Cloudflare · Gemma 4 26B', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/mistralai/mistral-small-3.1-24b-instruct', displayName: 'Cloudflare · Mistral Small 3.1 24B', contextWindow: 128000, maxOutputTokens: 4096 },
+    { modelId: '@cf/mistral/mistral-7b-instruct-v0.2-lora', displayName: 'Cloudflare · Mistral 7B', contextWindow: 32768, maxOutputTokens: 4096 },
+    { modelId: '@cf/aisingapore/gemma-sea-lion-v4-27b-it', displayName: 'Cloudflare · Gemma Sea-Lion V4 27B', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/ibm-granite/granite-4.0-h-micro', displayName: 'Cloudflare · Granite 4.0 Micro', contextWindow: 128000, maxOutputTokens: 4096 },
+    { modelId: '@cf/daily-co/phonellm-mini-alpha-2', displayName: 'Cloudflare · PhoneLLM Mini Alpha 2', contextWindow: 32768, maxOutputTokens: 4096 },
+  ]) {
+    await upsertModel(cloudflareId, {
+      ...m,
+      status: cloudflareActive ? 'OPERATIONAL' : 'CONFIGURED_UNVERIFIED',
+      capabilities: cloudflareActive
+        ? { streaming: true, textGeneration: true }
+        : {
+            streaming: true,
+            textGeneration: true,
+            flagged: true,
+            flagReason: 'Cloudflare global key requires CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL in .env.local',
+          },
+    })
+  }
+  for (const m of [
+    { modelId: '@cf/black-forest-labs/flux-1-schnell', displayName: 'Cloudflare · FLUX.1 Schnell', dailyLimit: 150 },
+    { modelId: '@cf/black-forest-labs/flux-2-klein-9b', displayName: 'Cloudflare · FLUX.2 Klein 9B', dailyLimit: 120 },
+    { modelId: '@cf/black-forest-labs/flux-2-klein-4b', displayName: 'Cloudflare · FLUX.2 Klein 4B', dailyLimit: 150 },
+    { modelId: '@cf/black-forest-labs/flux-2-dev', displayName: 'Cloudflare · FLUX.2 Dev', dailyLimit: 80 },
+    { modelId: '@cf/leonardo/phoenix-1.0', displayName: 'Cloudflare · Leonardo Phoenix 1.0', dailyLimit: 100 },
+    { modelId: '@cf/leonardo/lucid-origin', displayName: 'Cloudflare · Leonardo Lucid Origin', dailyLimit: 100 },
+  ]) {
+    await upsertModel(cloudflareId, {
+      modelId: m.modelId,
+      displayName: m.displayName,
+      status: cloudflareActive ? 'OPERATIONAL' : 'CONFIGURED_UNVERIFIED',
+      capabilities: cloudflareActive
+        ? { imageGeneration: true, dailyLimit: m.dailyLimit }
+        : {
+            imageGeneration: true,
+            dailyLimit: m.dailyLimit,
+            flagged: true,
+            flagReason: 'Cloudflare Workers AI requires CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_EMAIL',
+          },
+    })
+  }
+
+  const ovhId = await upsertProvider({
+    key: 'ovhcloud',
+    name: 'OVHcloud AI',
+    status: 'OPERATIONAL',
   })
+  for (const m of [
+    { modelId: 'DeepSeek-V4.1-Flash-1017', displayName: 'OVH · DeepSeek V4.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'Qwen3.5-397B-A17B', displayName: 'OVH · Qwen 3.5 397B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'Meta-Llama-3_3-70B-Instruct', displayName: 'OVH · Llama 3.3 70B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'Mistral-Small-3.2-24B-Instruct-2506', displayName: 'OVH · Mistral Small 3.2 24B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'gemma-4-26b-a4b', displayName: 'OVH · Gemma 4 26B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'gpt-oss-120b', displayName: 'OVH · GPT-OSS 120B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'gpt-oss-20b', displayName: 'OVH · GPT-OSS 20B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'Qwen3.8-27B', displayName: 'OVH · Qwen 3.8 27B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'Qwen3.6-27B', displayName: 'OVH · Qwen 3.6 27B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'Qwen3.5-9B', displayName: 'OVH · Qwen 3.5 9B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'Qwen2.5-VL-72B-Instruct', displayName: 'OVH · Qwen 2.5 VL 72B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'qwen3-vl-30b-a3b', displayName: 'OVH · Qwen 3 VL 30B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nemotron3-nano-30b', displayName: 'OVH · Nemotron 3 Nano 30B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nemotron3-omni-30b', displayName: 'OVH · Nemotron 3 Omni 30B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'laguna-xs-2.1', displayName: 'OVH · Laguna XS 2.1', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'Olala-v1.0-mini-7A1B', displayName: 'OVH · Olala Mini 7B', contextWindow: 131072, maxOutputTokens: 8192 },
+  ]) {
+    await upsertModel(ovhId, {
+      ...m,
+      status: 'OPERATIONAL',
+      capabilities: { streaming: true, textGeneration: true },
+    })
+  }
 
   await client.query('COMMIT')
 

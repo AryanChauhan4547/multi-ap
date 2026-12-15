@@ -10,6 +10,7 @@ export type OpenAICompatibleProviderKey =
   | 'ollama-cloud'
   | 'pollinations'
   | 'cloudflare'
+  | 'ovhcloud'
 
 interface ProviderEndpointConfig {
   url: string
@@ -53,6 +54,11 @@ const PROVIDER_CONFIGS: Record<Exclude<OpenAICompatibleProviderKey, 'cloudflare'
     maxTokensCap: 16384,
     includeStreamUsage: true,
   },
+  ovhcloud: {
+    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+    maxTokensCap: 8192,
+    includeStreamUsage: true,
+  },
 }
 
 const TIMEOUT_MS = 90_000
@@ -76,13 +82,16 @@ export class OpenAICompatibleChatAdapter implements TextProviderAdapter {
   }> {
     if (this.providerKey !== 'cloudflare') {
       const cfg = PROVIDER_CONFIGS[this.providerKey]
+      const headers: Record<string, string> = {
+        'content-type': 'application/json',
+        ...(cfg.extraHeaders ?? {}),
+      }
+      if (!(this.providerKey === 'ovhcloud' && this.apiKey === 'anonymous')) {
+        headers.authorization = `Bearer ${this.apiKey}`
+      }
       return {
         url: cfg.url,
-        headers: {
-          authorization: `Bearer ${this.apiKey}`,
-          'content-type': 'application/json',
-          ...(cfg.extraHeaders ?? {}),
-        },
+        headers,
         maxTokensCap: cfg.maxTokensCap,
         includeStreamUsage: cfg.includeStreamUsage,
       }
