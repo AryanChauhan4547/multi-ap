@@ -99,20 +99,32 @@ try {
   }
 
   // 2. Image providers & models (live-verified operational engines + flagged degraded ones)
-  const pollinationsId = await upsertProvider({ key: 'pollinations-image', name: 'NVIDIA SANA · Pollinations', status: 'OPERATIONAL' })
-  await upsertModel(pollinationsId, {
-    modelId: 'sana',
-    displayName: 'NVIDIA SANA 1.6B',
-    status: 'OPERATIONAL',
-    capabilities: { imageGeneration: true, dailyLimit: 120 },
-  })
+  const pollinationsId = await upsertProvider({ key: 'pollinations-image', name: 'Pollinations AI', status: 'OPERATIONAL' })
+  for (const m of [
+    { modelId: 'sana', displayName: 'NVIDIA SANA 1.6B', dailyLimit: 120 },
+    { modelId: 'flux', displayName: 'FLUX.1 Schnell · Pollinations', dailyLimit: 80 },
+    { modelId: 'turbo', displayName: 'SDXL Turbo · Pollinations', dailyLimit: 100 },
+    { modelId: 'gptimage', displayName: 'GPT-Image · Pollinations', dailyLimit: 60 },
+  ]) {
+    await upsertModel(pollinationsId, {
+      modelId: m.modelId,
+      displayName: m.displayName,
+      status: 'OPERATIONAL',
+      capabilities: { imageGeneration: true, dailyLimit: m.dailyLimit },
+    })
+  }
 
-  const subnpId = await upsertProvider({ key: 'subnp-image', name: 'FLUX Relay', status: 'OPERATIONAL' })
+  const subnpId = await upsertProvider({ key: 'subnp-image', name: 'FLUX Relay', status: 'DEGRADED' })
   await upsertModel(subnpId, {
     modelId: 'subnp/flux',
     displayName: 'FLUX.1 Relay',
-    status: 'OPERATIONAL',
-    capabilities: { imageGeneration: true, dailyLimit: 40 },
+    status: 'DEGRADED',
+    capabilities: {
+      imageGeneration: true,
+      dailyLimit: 40,
+      flagged: true,
+      flagReason: 'Upstream Subnp Free Relay returned generation failure across repeated live checks',
+    },
   })
 
   const geminiVectorId = await upsertProvider({
@@ -152,14 +164,14 @@ try {
     },
   })
 
-  const bflProviderId = await upsertProvider({ key: 'hf-zerogpu', name: 'Black Forest Labs', status: 'OPERATIONAL' })
-  await upsertModel(bflProviderId, {
-    modelId: 'black-forest-labs/FLUX.1-schnell',
-    displayName: 'FLUX.1 Schnell',
-    status: 'OPERATIONAL',
-    capabilities: { imageGeneration: true, dailyLimit: 25 },
-  })
+  const bflProviderId = await upsertProvider({ key: 'hf-zerogpu', name: 'Black Forest Labs', status: 'DEGRADED' })
   for (const m of [
+    {
+      modelId: 'black-forest-labs/FLUX.1-schnell',
+      displayName: 'FLUX.1 Schnell (ZeroGPU)',
+      dailyLimit: 25,
+      flagReason: 'Hugging Face ZeroGPU anonymous IP quota exhausted; add HF_TOKEN in .env.local to unlock',
+    },
     {
       modelId: 'multimodalart/FLUX.1-merged',
       displayName: 'FLUX.1 Merged',
@@ -274,9 +286,8 @@ try {
   // 3b. Additional live-verified chat models (probe 2026-12-15)
   const extraChat = [
     [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B'],
+    [geminiProviderId, 'gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
     [geminiProviderId, 'gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash Lite Preview'],
-    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash'],
-    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash'],
     [openrouterId, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter · Nemotron 3.5 Super VL'],
     [openrouterId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'OpenRouter · Nemotron 3 Nano Omni'],
     [openrouterId, 'liquid/lfm-3-1.7b:free', 'OpenRouter · Liquid LFM 3 1.7B'],
@@ -313,7 +324,9 @@ try {
   for (const [pid, modelId, displayName, flagReason] of [
     [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4', 'NVIDIA NIM returned HTTP 410 Gone (model retired upstream on integrate.api.nvidia.com)'],
     [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro', 'NVIDIA NIM router queue timeout (HTTP 503 Overload) across repeated checks'],
-    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B', 'NVIDIA NIM upstream timed out (>25s) across repeated checks'],
+    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B', 'NVIDIA NIM upstream timed out (>55s) across repeated live checks'],
+    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini upstream returned HTTP 503 high demand / >45s timeout across repeated checks'],
+    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini upstream timed out (>50s) across 3 consecutive checks'],
     [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Google Gemini upstream returned HTTP 503 High Demand across repeated checks'],
     [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
   ]) {

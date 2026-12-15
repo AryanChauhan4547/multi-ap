@@ -28,8 +28,13 @@ async function testChatModel(providerKey, modelId) {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: 'Say OK' }] }], generationConfig: { maxOutputTokens: 16 } }),
-          signal: AbortSignal.timeout(18_000),
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: 'Say OK' }] }],
+            generationConfig: {
+              maxOutputTokens: 64,
+            },
+          }),
+          signal: AbortSignal.timeout(35_000),
         },
       )
       const txt = await r.text()
@@ -39,8 +44,8 @@ async function testChatModel(providerKey, modelId) {
       const r = await fetch('https://api.cohere.com/v2/chat', {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.COHERE_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: modelId, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: 16 }),
-        signal: AbortSignal.timeout(18_000),
+        body: JSON.stringify({ model: modelId, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: 32 }),
+        signal: AbortSignal.timeout(35_000),
       })
       const txt = await r.text()
       return { ok: r.ok && txt.includes('message'), status: r.status, ms: Date.now() - t0, err: r.ok ? '' : txt.slice(0, 100) }
@@ -56,8 +61,8 @@ async function testChatModel(providerKey, modelId) {
     const r = await fetch(url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: modelId, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: 16 }),
-      signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify({ model: modelId, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: 64 }),
+      signal: AbortSignal.timeout(55_000),
     })
     const txt = await r.text()
     return { ok: r.ok && txt.includes('choices'), status: r.status, ms: Date.now() - t0, err: r.ok ? '' : txt.slice(0, 100) }
@@ -110,5 +115,64 @@ await Promise.all(
 )
 
 console.log(`\nChat verification summary: ${pass} PASSED, ${fail} FAILED out of ${chatRows.length}.`)
-console.log(`Operational image models in DB (${imgRows.length}):`, imgRows.map((r) => `${r.provider_key}:${r.provider_model_id} (${r.display_name})`))
+console.log(`\nTesting ${imgRows.length} operational image models one-by-one...`)
+let imgPass = 0
+let imgFail = 0
+for (let i = 0; i < imgRows.length; i += 1) {
+  const item = imgRows[i]
+  const t0 = Date.now()
+  if (item.provider_key === 'gemini-vector-image') {
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: 'Output ONLY a valid <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><circle cx="64" cy="64" r="40" fill="red"/></svg>' }] }],
+          generationConfig: { maxOutputTokens: 256 },
+        }),
+        signal: AbortSignal.timeout(25_000),
+      },
+    )
+    const raw = await r.text()
+    let parsedText = ''
+    try {
+      const json = JSON.parse(raw)
+      parsedText = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || ''
+    } catch {
+      parsedText = raw
+    }
+    const ok = r.ok && (parsedText.includes('<svg') || raw.includes('\\u003csvg'))
+    if (ok) {
+      imgPass += 1
+      console.log(`  [PASS ${Date.now() - t0}ms] ${item.provider_key}:${item.provider_model_id} (${item.display_name})`)
+    } else {
+      imgFail += 1
+      console.log(`  [FAIL HTTP ${r.status}] ${item.provider_key}:${item.provider_model_id} -> ${raw.slice(0, 120)}`)
+    }
+  } else if (item.provider_key === 'pollinations-image') {
+    const url = `https://image.pollinations.ai/prompt/minimalist%20blue%20mountain?width=512&height=512&model=${encodeURIComponent(item.provider_model_id)}&nologo=true&seed=404`
+    let r = await fetch(url, { signal: AbortSignal.timeout(35_000) })
+    if (r.status === 402 || r.status === 429 || r.status === 503) {
+      await new Promise((ok) => setTimeout(ok, 47_000))
+      r = await fetch(url, { signal: AbortSignal.timeout(35_000) })
+    }
+    const ct = r.headers.get('content-type') || ''
+    const buf = Buffer.from(await r.arrayBuffer())
+    if (r.ok && ct.startsWith('image/') && buf.length > 512) {
+      imgPass += 1
+      console.log(`  [PASS ${Date.now() - t0}ms] ${item.provider_key}:${item.provider_model_id} (${item.display_name}, ${buf.length}B ${ct})`)
+    } else {
+      imgFail += 1
+      console.log(`  [FAIL HTTP ${r.status}] ${item.provider_key}:${item.provider_model_id} -> ${buf.toString('utf8').slice(0, 120)}`)
+    }
+    if (i < imgRows.length - 1) {
+      await new Promise((ok) => setTimeout(ok, 47_000))
+    }
+  } else {
+    imgFail += 1
+    console.log(`  [SKIP] Unsupported image provider ${item.provider_key}`)
+  }
+}
+console.log(`\nImage verification summary: ${imgPass} PASSED, ${imgFail} FAILED out of ${imgRows.length}.`)
 await pool.end()

@@ -36,8 +36,6 @@ export const FREE_TIER_MODELS = [
   { key: 'cloudflare', label: 'Cloudflare · Llama 3.3 70B', modelId: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
   { key: 'gemini', label: 'Gemma 4 26B', modelId: 'gemma-4-26b-a4b-it' },
   { key: 'gemini', label: 'Gemini 3.1 Flash Lite Preview', modelId: 'gemini-3.1-flash-lite-preview' },
-  { key: 'gemini', label: 'Gemini 3.5 Flash', modelId: 'gemini-3.5-flash' },
-  { key: 'gemini', label: 'Gemini 3.6 Flash', modelId: 'gemini-3.6-flash' },
   { key: 'openrouter', label: 'OpenRouter · Nemotron 3.5 Super VL', modelId: 'nvidia/nemotron-3.5-super-vl:free' },
   { key: 'openrouter', label: 'OpenRouter · Nemotron 3 Nano Omni', modelId: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free' },
   { key: 'openrouter', label: 'OpenRouter · Liquid LFM 3 1.7B', modelId: 'liquid/lfm-3-1.7b:free' },

@@ -86,7 +86,9 @@ export function resolveModelQuotaSpec(
       }
     }
     if (providerKey === 'pollinations-image') {
-      const daily = tier === 'pro' ? 25 : (capDaily ?? 120)
+      const defaultUltra = pmId === 'sana' ? 120 : pmId === 'turbo' ? 100 : pmId === 'flux' ? 80 : 60
+      const daily = tier === 'pro' ? Math.min(25, capDaily ?? 25) : (capDaily ?? defaultUltra)
+      const label = pmId === 'sana' ? 'SANA' : pmId === 'flux' ? 'FLUX.1' : pmId === 'turbo' ? 'SDXL Turbo' : 'GPT-Image'
       return {
         scope: 'model',
         bucketKey: model.id,
@@ -95,7 +97,7 @@ export function resolveModelQuotaSpec(
         dailyLimit: daily,
         weeklyLimit: daily * 7,
         monthlyLimit: daily * 30,
-        scopeLabel: `${tierTag} · Per-model SANA quota`,
+        scopeLabel: `${tierTag} · Per-model ${label} quota`,
       }
     }
     if (providerKey === 'gemini-vector-image') {

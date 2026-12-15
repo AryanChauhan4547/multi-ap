@@ -1,7 +1,7 @@
 import type { ImageProviderAdapter, ImageGenerationInput, ImageGenerationResult } from '../image-providers'
 
-const REQUEST_TIMEOUT_MS = 45_000
-const MAX_COOLDOWN_WAIT_SECONDS = 18
+const REQUEST_TIMEOUT_MS = 95_000
+const MAX_COOLDOWN_WAIT_SECONDS = 48
 
 function sizeToDimensions(size?: string): { width: number; height: number } {
   switch (size) {
@@ -41,6 +41,21 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+function displayEngineName(modelId: string): string {
+  switch (modelId) {
+    case 'sana':
+      return 'NVIDIA SANA 1.6B'
+    case 'flux':
+      return 'FLUX.1 Schnell'
+    case 'turbo':
+      return 'SDXL Turbo'
+    case 'gptimage':
+      return 'GPT-Image'
+    default:
+      return modelId
+  }
+}
+
 export class PollinationsImageAdapter implements ImageProviderAdapter {
   readonly providerKey = 'pollinations-image' as const
 
@@ -53,10 +68,11 @@ export class PollinationsImageAdapter implements ImageProviderAdapter {
     onProgress?: ImageGenerationInput['onProgress'],
     signal?: AbortSignal,
   ): Promise<string> {
+    const engineName = displayEngineName(modelId)
     const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&model=${encodeURIComponent(modelId)}&nologo=true&seed=${seed}`
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      onProgress?.({ progress: attempt === 0 ? 0.25 : 0.45, message: 'Rendering image with NVIDIA SANA…' })
+      onProgress?.({ progress: attempt === 0 ? 0.25 : 0.45, message: `Rendering image with ${engineName}…` })
       const res = await fetch(url, { signal: combineSignals(signal) })
       const contentType = (res.headers.get('content-type') || '').split(';')[0].trim()
 
@@ -70,15 +86,15 @@ export class PollinationsImageAdapter implements ImageProviderAdapter {
       }
 
       const errText = await res.text().catch(() => '')
-      if (res.status === 402 || res.status === 429) {
+      if (res.status === 402 || res.status === 429 || res.status === 503) {
         const match = /retry after\s+(\d+)\s*s/i.exec(errText)
-        const retryAfter = match ? Number(match[1]) : null
-        if (attempt === 0 && retryAfter !== null && retryAfter > 0 && retryAfter <= MAX_COOLDOWN_WAIT_SECONDS) {
-          onProgress?.({ progress: 0.3, message: `Waiting ${retryAfter}s for SANA slot…` })
+        const retryAfter = match ? Number(match[1]) : 45
+        if (attempt === 0 && retryAfter > 0 && retryAfter <= MAX_COOLDOWN_WAIT_SECONDS) {
+          onProgress?.({ progress: 0.3, message: `Waiting ${retryAfter}s for ${engineName} slot…` })
           await sleep((retryAfter + 1) * 1000, signal)
           continue
         }
-        throw new Error(`POLLINATIONS_COOLDOWN: ${errText.slice(0, 140) || 'Rate limit reached.'}`)
+        throw new Error(`POLLINATIONS_COOLDOWN: Pollinations rate/capacity slot busy (1 image / 45s per IP). Try Gemini · Studio Vector Illustrator for instant generation or retry in 45s.`)
       }
 
       throw new Error(`Pollinations image service returned HTTP ${res.status}.`)
