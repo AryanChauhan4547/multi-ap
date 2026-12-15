@@ -134,7 +134,7 @@ export class PollinationsImageAdapter implements ImageProviderAdapter {
 
       const errText = await res.text().catch(() => '')
       if (res.status === 402 && /more than your balance|enter\.pollinations\.ai|paid balance/i.test(errText)) {
-        throw new Error(`POLLINATIONS_INSUFFICIENT_BALANCE: Pollinations Pollen balance is empty for ${engineName}. Use FLUX.1 Schnell, NVIDIA SANA 1.6B, or Gemini · Studio Vector Illustrator.`)
+        throw new Error(`POLLINATIONS_INSUFFICIENT_BALANCE: Pollinations Pollen balance is empty for ${engineName}. Use NVIDIA SANA 1.6B instead.`)
       }
       if (res.status === 402 || res.status === 429 || res.status === 503) {
         const match = /retry after\s+(\d+)\s*s/i.exec(errText)
@@ -144,7 +144,7 @@ export class PollinationsImageAdapter implements ImageProviderAdapter {
           await sleep((retryAfter + 1) * 1000, signal)
           continue
         }
-        throw new Error(`POLLINATIONS_COOLDOWN: Pollinations rate/capacity slot busy (1 image / 45s per IP). Try Gemini · Studio Vector Illustrator for instant generation or retry in 45s.`)
+        throw new Error(`POLLINATIONS_COOLDOWN: Image service rate/capacity slot busy (1 image / 45s per IP). Please retry in ~45s.`)
       }
 
       throw new Error(`Pollinations image service returned HTTP ${res.status}.`)

@@ -107,7 +107,6 @@ try {
   })
   for (const m of [
     { modelId: 'sana', displayName: 'NVIDIA SANA 1.6B', dailyLimit: 120 },
-    { modelId: 'flux', displayName: 'FLUX.1 Schnell · Pollinations', dailyLimit: 80 },
   ]) {
     await upsertModel(pollinationsId, {
       modelId: m.modelId,
@@ -117,6 +116,7 @@ try {
     })
   }
   for (const [modelId, displayName, dailyLimit, flagReason] of [
+    ['flux', 'FLUX.1 Schnell · Pollinations', 80, 'Classic endpoint aliases sana / hits HTTP 503 limit; real FLUX on gen.pollinations.ai requires $0.0020 balance ($0.0000 remaining)'],
     ['black-forest-labs/flux.2-klein-4b', 'FLUX.2 Klein 4B · Pollinations', 60, 'Pollinations HTTP 402: Needs $0.0050 balance ($0.0000 remaining)'],
     ['black-forest-labs/flux.1.1-pro', 'FLUX 1.1 Pro · Pollinations', 15, 'Pollinations HTTP 402: Needs $0.0300 balance ($0.0000 remaining)'],
     ['turbo', 'SDXL Turbo · Pollinations', 100, 'Pollinations turbo slot hit FREE_LIMIT / removed alias on gen.pollinations.ai'],
@@ -155,14 +155,19 @@ try {
   const geminiVectorId = await upsertProvider({
     key: 'gemini-vector-image',
     name: 'Google Gemini',
-    status: 'OPERATIONAL',
+    status: 'DEGRADED',
     envVar: 'GEMINI_API_KEY',
   })
   await upsertModel(geminiVectorId, {
     modelId: 'gemini-3.5-flash-svg',
     displayName: 'Gemini · Studio Vector Illustrator',
-    status: 'OPERATIONAL',
-    capabilities: { imageGeneration: true, dailyLimit: 250 },
+    status: 'DEGRADED',
+    capabilities: {
+      imageGeneration: true,
+      dailyLimit: 250,
+      flagged: true,
+      flagReason: 'LLM SVG generator only; produces simplistic cartoon/geometric SVGs instead of prompt-accurate raster images',
+    },
   })
 
   const tongyiProviderId = await upsertProvider({

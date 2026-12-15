@@ -2,6 +2,18 @@
 
 Updated: 2026-12-15
 
+## Full 27-Model Image Studio Audit & Cartoon SVG Removal (2026-12-15)
+
+- **Root Cause Found (Cartoon/Wrong Images & Broken Engines Across All 27 Image Models)**:
+  - Audited all **27 image generation models** one by one with unique prompts and visually inspected outputs:
+    1. **`Gemini · Studio Vector Illustrator` (`gemini-vector-image:gemini-3.5-flash-svg`)**: Text LLM generating raw hand-coded `<svg>` vector shapes instead of raster diffusion photos — turned realistic portraits and animal scenes into crude geometric cartoon blobs. Demoted to `DEGRADED`.
+    2. **`FLUX.1 Schnell · Pollinations` (`pollinations-image:flux`)**: Pollinations Classic endpoint (`image.pollinations.ai`) ignores `model=flux` and silently runs `x-model-used: sana` (duplicate alias of `NVIDIA SANA 1.6B`) or hits `HTTP 503 SERVICE_UNAVAILABLE` (`"The Classic API is at its limit right now"`), while real `flux` on `gen.pollinations.ai` requires `$0.0020` Pollen balance (`$0.0000` remaining). Demoted to `DEGRADED`.
+    3. **`NVIDIA SANA 1.6B` (`pollinations-image:sana`)**: Only currently live photorealistic raster diffusion model (`HTTP 200`, `x-model-used: sana`, `85549 B` JPEG verified visually across sports car, golden retriever, alpine lake, Indian woman portrait, and French bakery bike — `1 image / 45s` per IP rate limit).
+    4. **Remaining 24 `DEGRADED` Image Models Confirmed Broken/Exhausted**: `6` Cloudflare Workers AI (`HTTP 429` daily `10,000 Neurons` exhausted until `00:00 UTC`), `3` Gemini Nano Banana (`HTTP 429` unbilled Tier 1 limit `0`), `6` HF ZeroGPU / Tongyi (`HF_TOKEN` ZeroGPU quota exhausted / SSE `event: error data: null`), `8` Pollinations paid/gen engines (`HTTP 402` balance `$0.0000` / `HTTP 400`), `1` Subnp Relay (`Failed to generate image` / `Unsupported model`).
+- **Fixes Applied**:
+  - Demoted `gemini-vector-image` & `pollinations-image:flux` to `DEGRADED` in [sync-image-and-model-labels.mjs](scripts/sync-image-and-model-labels.mjs); updated `Pro` tier's 1 image slot to `pollinations-image:sana` in [seed-subscription-plans.mjs](scripts/seed-subscription-plans.mjs); cleaned up stale error hint references in [pollinations-image.ts](src/lib/providers/pollinations-image.ts). Synced `38` total operational verified models (`37` Chat + `1` Photorealistic Image `NVIDIA SANA 1.6B`).
+- **Verification**: `npx tsc --noEmit` (`0` errors); `18/18` core tests passed.
+
 ## Zero-Redirect Strict Model Respect, Pollinations Balance & Image Routing Fix (2026-12-15)
 
 - **Root Cause Fixed (Why Selected Chat & Image Models Redirected to Gemini / Alternates)**:
