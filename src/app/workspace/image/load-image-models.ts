@@ -63,5 +63,19 @@ export async function loadConfiguredImageModels(
     }),
   )
 
-  return available.filter((model): model is NonNullable<typeof model> => model !== null)
+  const providerPriority: Record<string, number> = {
+    'local-z-image': 0,
+    'hf-zerogpu': 1,
+    gemini: 2,
+    openai: 3,
+  }
+
+  return available
+    .filter((model): model is NonNullable<typeof model> => model !== null)
+    .sort((a, b) => {
+      const pa = providerPriority[a.provider.key] ?? 99
+      const pb = providerPriority[b.provider.key] ?? 99
+      if (pa !== pb) return pa - pb
+      return a.displayName.localeCompare(b.displayName)
+    })
 }

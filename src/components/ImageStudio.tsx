@@ -337,6 +337,7 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
     () =>
       models.find((model) => model.id === modelId) ??
       models.find((model) => model.provider.key === 'local-z-image') ??
+      models.find((model) => model.provider.key === 'hf-zerogpu') ??
       models[0],
     [models, modelId],
   )
@@ -1027,6 +1028,15 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
                     Runs locally on this machine · Single image per request
                   </p>
                 )}
+                {!isLocalModel &&
+                  typeof selectedModel?.capabilities === 'object' &&
+                  selectedModel.capabilities !== null &&
+                  !Array.isArray(selectedModel.capabilities) &&
+                  typeof (selectedModel.capabilities as Record<string, unknown>).dailyLimit === 'number' && (
+                    <p className="mt-1 text-[11px] text-[var(--omni-text-muted)]">
+                      Daily limit: {String((selectedModel.capabilities as Record<string, unknown>).dailyLimit)} images / day
+                    </p>
+                  )}
                 {!selectedModel && (
                   <p className="mt-1.5 text-xs text-[var(--omni-danger)]" role="status">
                     An administrator must configure an image model before you can generate.

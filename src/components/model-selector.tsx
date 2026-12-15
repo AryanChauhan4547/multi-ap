@@ -9,7 +9,7 @@ import { usePresenceState } from '@/lib/motion/presence'
 import { useMotion } from '@/providers/MotionProvider'
 
 export function chatModelLabel(name: string) {
-  return name.replace(/\s*\((?:latest|local)\)|\s*·\s*local\b/gi, '').trim()
+  return name.replace(/\s*\((?:latest|local|free)\)|\s*·\s*(?:local|free)\b/gi, '').trim()
 }
 
 type Model = {

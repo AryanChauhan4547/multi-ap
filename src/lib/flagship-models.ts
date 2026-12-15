@@ -10,14 +10,14 @@ export function isFlagshipModel(provider: string, modelId: string): boolean {
 }
 
 export const FREE_TIER_MODELS = [
-  { key: 'gemini', label: 'Gemini 3 Flash Preview · Free', modelId: 'gemini-3-flash-preview' },
-  { key: 'gemini', label: 'Gemini 3.5 Flash Lite · Free', modelId: 'gemini-3.5-flash-lite' },
-  { key: 'gemini', label: 'Gemini 3.1 Flash Lite · Free', modelId: 'gemini-3.1-flash-lite' },
-  { key: 'gemini', label: 'Gemini Flash-Lite Latest · Free', modelId: 'gemini-flash-lite-latest' },
-  { key: 'groq', label: 'Groq · GPT-OSS 120B (Free)', modelId: 'openai/gpt-oss-120b' },
-  { key: 'groq', label: 'Groq · GPT-OSS 20B (Free)', modelId: 'openai/gpt-oss-20b' },
-  { key: 'groq', label: 'Groq · Qwen 3.8 27B (Free)', modelId: 'qwen/qwen3.8-27b' },
-  { key: 'groq', label: 'Groq · GPT-OSS Safeguard 20B (Free)', modelId: 'openai/gpt-oss-safeguard-20b' },
+  { key: 'gemini', label: 'Gemini 3 Flash Preview', modelId: 'gemini-3-flash-preview' },
+  { key: 'gemini', label: 'Gemini 3.5 Flash Lite', modelId: 'gemini-3.5-flash-lite' },
+  { key: 'gemini', label: 'Gemini 3.1 Flash Lite', modelId: 'gemini-3.1-flash-lite' },
+  { key: 'gemini', label: 'Gemini Flash-Lite Latest', modelId: 'gemini-flash-lite-latest' },
+  { key: 'groq', label: 'Groq · GPT-OSS 120B', modelId: 'openai/gpt-oss-120b' },
+  { key: 'groq', label: 'Groq · GPT-OSS 20B', modelId: 'openai/gpt-oss-20b' },
+  { key: 'groq', label: 'Groq · Qwen 3.8 27B', modelId: 'qwen/qwen3.8-27b' },
+  { key: 'groq', label: 'Groq · GPT-OSS Safeguard 20B', modelId: 'openai/gpt-oss-safeguard-20b' },
 ] as const
 
 export const MODEL_LINEUP = [

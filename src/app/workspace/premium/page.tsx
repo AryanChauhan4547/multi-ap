@@ -1,7 +1,12 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/current-user'
 import { getPrisma } from '@/lib/prisma'
-import { isChatModelEntitled, isOwnerAccount } from '@/lib/access-control'
+import {
+  hasFeatureEntitlement,
+  isChatModelEntitled,
+  isModelEntitled,
+  isOwnerAccount,
+} from '@/lib/access-control'
 import { isTestFixturePlan } from '@/lib/plan-catalog'
 import { PremiumSubscriptionClient } from '@/components/premium-subscription-client'
 
@@ -70,7 +75,11 @@ export default async function PremiumSubscriptionPage() {
     inputPricePerMTok: m.inputPricePerMTok?.toString() ?? null,
     outputPricePerMTok: m.outputPricePerMTok?.toString() ?? null,
     currency: m.provider.costCurrency,
-    entitled: owner || isChatModelEntitled(entitlements, `${m.provider.key}:${m.providerModelId}`),
+    entitled:
+      owner ||
+      isChatModelEntitled(entitlements, `${m.provider.key}:${m.providerModelId}`) ||
+      (hasFeatureEntitlement(entitlements, 'image') &&
+        isModelEntitled(entitlements, `${m.provider.key}:${m.providerModelId}`)),
   }))
 
   const tierOrder: Record<string, number> = { free: 0, plus: 1, pro: 2, ultra: 3 }

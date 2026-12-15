@@ -80,6 +80,30 @@ export async function POST(request: Request) {
     }
   }
 
+  const modelCaps =
+    model.capabilities && typeof model.capabilities === 'object' && !Array.isArray(model.capabilities)
+      ? (model.capabilities as Record<string, unknown>)
+      : {}
+  if (typeof modelCaps.dailyLimit === 'number' && modelCaps.dailyLimit > 0) {
+    const dailyStatus = isRateLimitAllowed(
+      await consumeRateLimit(
+        `image-daily:${model.provider.key}:${model.providerModelId}`,
+        user.id,
+        modelCaps.dailyLimit,
+        86_400,
+      ),
+    )
+    if (dailyStatus === 'limited') {
+      return jsonError(
+        `Daily generation limit (${modelCaps.dailyLimit}/day) reached for ${model.displayName}. Try again tomorrow or select another model.`,
+        429,
+      )
+    }
+    if (dailyStatus === 'unavailable') {
+      return jsonError('Rate limiting is temporarily unavailable.', 503)
+    }
+  }
+
   const providerKey = model.provider.key as ImageProviderKey
 
   if (providerKey === 'local-z-image') {
