@@ -88,23 +88,31 @@ export async function POST(request: Request) {
   const preferredCandidate = preferred ? ranked.find((item) => item.candidate.id === preferred) : undefined
   const selected = preferredCandidate && ranked.indexOf(preferredCandidate) < 3 ? preferredCandidate : ranked[0]
   const alternatives = ranked.filter((item) => item.candidate.id !== selected.candidate.id).slice(0, 4)
+  const cleanModelDisplayName = (name: string) =>
+    name.replace(/:free\b|\s*\((?:latest|local|free)\)|\s*·\s*(?:local|free)\b/gi, '').trim()
+  const formatBillableCost = (value: number | null) =>
+    value !== null && value > 0 ? value.toFixed(8) : null
+
   return NextResponse.json({
     task: selected.task,
     profile: parsed.data.profile,
     recommendation: {
       modelId: selected.candidate.id,
-      model: selected.candidate.displayName,
+      model: cleanModelDisplayName(selected.candidate.displayName),
       provider: selected.candidate.provider.name,
       currency: selected.candidate.provider.costCurrency,
-      estimatedCost: selected.estimatedCost === null ? null : selected.estimatedCost.toFixed(8),
+      estimatedCost: formatBillableCost(selected.estimatedCost),
       averageLatencyMs: selected.candidate.averageLatencyMs,
       reason: `${selected.reason}${preferred === selected.candidate.id ? '; honors your selected model preference' : ''}`,
     },
     alternatives: alternatives.map((item) => ({
-      modelId: item.candidate.id, model: item.candidate.displayName, provider: item.candidate.provider.name,
+      modelId: item.candidate.id,
+      model: cleanModelDisplayName(item.candidate.displayName),
+      provider: item.candidate.provider.name,
       currency: item.candidate.provider.costCurrency,
-      estimatedCost: item.estimatedCost === null ? null : item.estimatedCost.toFixed(8),
-      averageLatencyMs: item.candidate.averageLatencyMs, reason: item.reason,
+      estimatedCost: formatBillableCost(item.estimatedCost),
+      averageLatencyMs: item.candidate.averageLatencyMs,
+      reason: item.reason,
     })),
     heuristic: true,
   }, { headers: { 'cache-control': 'no-store' } })

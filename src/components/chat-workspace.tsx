@@ -316,12 +316,13 @@ export default function ChatWorkspace({
     }
   }
 
-  async function requestRecommendation() {
+  async function requestRecommendation(silent = false) {
     const text = attachmentPrompt(prompt.trim(), attachments) || 'Describe the attachment.'
     if (!text || recommending) return
     setRecommending(true)
     setNotice('')
     setRecommendation(null)
+    setAlternatives([])
     try {
       const response = await fetch('/api/models/recommend', {
         method: 'POST', headers: { 'content-type': 'application/json' },
@@ -330,8 +331,10 @@ export default function ChatWorkspace({
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(result.error || 'A model recommendation could not be created.')
       if (!models.some((model) => model.id === result.recommendation?.modelId)) throw new Error('The recommended model is no longer available. Reload models and try again.')
-      setRecommendation(result.recommendation)
-      setAlternatives(result.alternatives ?? [])
+      if (!silent) {
+        setRecommendation(result.recommendation)
+        setAlternatives(result.alternatives ?? [])
+      }
       return result.recommendation as Recommendation
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'A model recommendation could not be created.')
@@ -348,10 +351,12 @@ export default function ChatWorkspace({
     if (attachmentPrompt(text, sentAttachments).length > MAX_COMPOSED_PROMPT_CHARS) { setNotice('Message and attached text exceed the combined context limit. Split the files across messages.'); return }
     let chosenModelId = explicitModelId ?? modelId
     if (autoMode && !explicitModelId && !sentAttachments.some((item) => item.kind !== 'text')) {
-      const selected = await requestRecommendation()
+      const selected = await requestRecommendation(true)
       if (!selected) return
       chosenModelId = selected.modelId
     }
+    setRecommendation(null)
+    setAlternatives([])
     if (!chosenModelId) return
     const chosen = models.find((model) => model.id === chosenModelId)
     if (chosen && requiresTrainingConsent(chosen.provider.key, chosen.providerModelId) && !trainingConsent) { setNotice('Select this model manually and acknowledge Kilo free-route data collection/training before sending prompts, files or conversation history.'); return }
@@ -861,32 +866,61 @@ export default function ChatWorkspace({
         </div>
       )}
 
-      {autoMode && recommendation && (
+      {autoMode && recommendation && (() => {
+        const cleanRecModel = chatModelLabel(recommendation.model)
+        const recTitle = cleanRecModel.toLowerCase().startsWith(recommendation.provider.toLowerCase())
+          ? cleanRecModel
+          : `${recommendation.provider} · ${cleanRecModel}`
+        const cleanReason = recommendation.reason
+          .replace(/;?\s*estimated provider cost 0(?:\.0+)? [A-Z]+/gi, '')
+          .replace(/;?\s*provider pricing is unknown/gi, '')
+          .replace(/\s*\(free\)|\s*·\s*free\b|:free\b/gi, '')
+          .replace(/^;\s*/, '')
+          .trim()
+        const showPaidCost =
+          recommendation.estimatedCost !== null &&
+          Number.isFinite(Number(recommendation.estimatedCost)) &&
+          Number(recommendation.estimatedCost) > 0
+        const canSendDraft = Boolean(prompt.trim() || attachments.length)
+        return (
         <section className="px-4 pt-3 sm:px-7">
           <div className="mx-auto max-w-3xl rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] px-4 py-3.5">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex rounded border border-[var(--ds-ai)]/30 bg-[var(--ds-ai-soft)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ds-ai)]">
-                Auto Route · {routingProfile.toLowerCase()}
-              </span>
-              <h2 className="text-sm font-semibold text-[var(--ds-text)]">
-                {recommendation.model.toLowerCase().startsWith(recommendation.provider.toLowerCase())
-                  ? recommendation.model
-                  : `${recommendation.provider} · ${recommendation.model}`}
-              </h2>
-            </div>
-            <p className="mt-1.5 text-xs leading-5 text-[var(--ds-text-2)]">{recommendation.reason}</p>
-            <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--ds-text-3)]">
-              Est. cost: {recommendation.estimatedCost === null ? 'unknown' : `${recommendation.estimatedCost} ${recommendation.currency}`} · Latency: {recommendation.averageLatencyMs === null ? 'n/a' : `${Math.round(recommendation.averageLatencyMs)} ms`}
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex rounded border border-[var(--ds-ai)]/30 bg-[var(--ds-ai-soft)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ds-ai)]">
+                  Auto Route · {routingProfile.toLowerCase()}
+                </span>
+                <h2 className="text-sm font-semibold text-[var(--ds-text)]">
+                  {recTitle}
+                </h2>
+              </div>
               <button
                 type="button"
-                disabled={busy || recommending}
-                onClick={() => void send(undefined, recommendation.modelId)}
-                className="inline-flex h-8 cursor-pointer items-center rounded-md bg-[var(--ds-accent)] px-3 text-xs font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:opacity-50"
+                onClick={() => { setRecommendation(null); setAlternatives([]) }}
+                className="cursor-pointer rounded px-1.5 py-0.5 text-xs text-[var(--ds-text-3)] transition-colors hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)]"
+                aria-label="Dismiss auto route preview"
               >
-                Use this model and send
+                ×
               </button>
+            </div>
+            {cleanReason && (
+              <p className="mt-1.5 text-xs leading-5 text-[var(--ds-text-2)]">{cleanReason}</p>
+            )}
+            <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--ds-text-3)]">
+              {showPaidCost ? `Est. cost: ${recommendation.estimatedCost} ${recommendation.currency} · ` : ''}
+              {recommendation.averageLatencyMs !== null ? `Latency: ${Math.round(recommendation.averageLatencyMs)} ms` : 'Adaptive routing active'}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {canSendDraft && (
+                <button
+                  type="button"
+                  disabled={busy || recommending}
+                  onClick={() => void send(undefined, recommendation.modelId)}
+                  className="inline-flex h-8 cursor-pointer items-center rounded-md bg-[var(--ds-accent)] px-3 text-xs font-medium text-white transition-colors hover:bg-[var(--ds-accent-hover)] disabled:opacity-50"
+                >
+                  Use this model and send
+                </button>
+              )}
               {alternatives.map((item) => (
                 <button
                   key={item.modelId}
@@ -894,13 +928,14 @@ export default function ChatWorkspace({
                   onClick={() => { setRecommendation(item); setNotice('') }}
                   className="ds-btn-secondary h-8 cursor-pointer px-3 text-xs"
                 >
-                  Choose {item.model}
+                  Choose {chatModelLabel(item.model)}
                 </button>
               ))}
             </div>
           </div>
         </section>
-      )}
+        )
+      })()}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
       <main

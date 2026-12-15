@@ -65,9 +65,10 @@ export async function loadConfiguredImageModels(
 
   const providerPriority: Record<string, number> = {
     'local-z-image': 0,
-    'hf-zerogpu': 1,
-    gemini: 2,
-    openai: 3,
+    'tongyi-image': 1,
+    'hf-zerogpu': 2,
+    gemini: 3,
+    openai: 4,
   }
 
   return available

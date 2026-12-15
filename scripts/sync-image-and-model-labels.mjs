@@ -98,7 +98,26 @@ try {
     )
   }
 
-  // 2. Image providers & models
+  // 2. Image providers & models (Alibaba Tongyi, Black Forest Labs, Google Gemini Nano Banana)
+  const tongyiProviderId = await upsertProvider({ key: 'tongyi-image', name: 'Alibaba Tongyi', status: 'OPERATIONAL' })
+  await upsertModel(tongyiProviderId, {
+    modelId: 'Tongyi-MAI/Z-Image-Turbo',
+    displayName: 'Z-Image Turbo',
+    status: 'OPERATIONAL',
+    capabilities: { imageGeneration: true, dailyLimit: 25 },
+  })
+  await upsertModel(tongyiProviderId, {
+    modelId: 'Qwen/Qwen-Image',
+    displayName: 'Qwen-Image 20B',
+    status: 'DEGRADED',
+    capabilities: {
+      imageGeneration: true,
+      dailyLimit: 20,
+      flagged: true,
+      flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
+    },
+  })
+
   const bflProviderId = await upsertProvider({ key: 'hf-zerogpu', name: 'Black Forest Labs', status: 'OPERATIONAL' })
   await upsertModel(bflProviderId, {
     modelId: 'black-forest-labs/FLUX.1-schnell',
@@ -106,6 +125,32 @@ try {
     status: 'OPERATIONAL',
     capabilities: { imageGeneration: true, dailyLimit: 25 },
   })
+  for (const m of [
+    {
+      modelId: 'black-forest-labs/FLUX.2-klein-4B',
+      displayName: 'FLUX.2 Klein 4B',
+      dailyLimit: 25,
+      flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
+    },
+    {
+      modelId: 'black-forest-labs/FLUX.1-dev',
+      displayName: 'FLUX.1 Dev',
+      dailyLimit: 20,
+      flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
+    },
+  ]) {
+    await upsertModel(bflProviderId, {
+      modelId: m.modelId,
+      displayName: m.displayName,
+      status: 'DEGRADED',
+      capabilities: {
+        imageGeneration: true,
+        dailyLimit: m.dailyLimit,
+        flagged: true,
+        flagReason: m.flagReason,
+      },
+    })
+  }
 
   const geminiProviderId = await upsertProvider({
     key: 'gemini',
@@ -121,8 +166,13 @@ try {
     await upsertModel(geminiProviderId, {
       modelId: m.modelId,
       displayName: m.displayName,
-      status: 'OPERATIONAL',
-      capabilities: { imageGeneration: true, dailyLimit: m.dailyLimit },
+      status: 'DEGRADED',
+      capabilities: {
+        imageGeneration: true,
+        dailyLimit: m.dailyLimit,
+        flagged: true,
+        flagReason: 'Google Gemini API sets Free Tier Nano Banana quota to limit: 0; enable Billing Tier 1 in Google AI Studio',
+      },
     })
   }
 

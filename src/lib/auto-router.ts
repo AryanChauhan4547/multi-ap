@@ -112,8 +112,7 @@ export function rankAutoCandidates(
     if (taskFit) reasonParts.push(taskFit === 2 ? 'model metadata/name matches this task' : 'general task fit')
     if (candidate.contextWindow !== null) reasonParts.push(`context window ${candidate.contextWindow.toLocaleString()} tokens fits the estimate`)
     if (latency !== null) reasonParts.push(`recent average latency ${Math.round(latency).toLocaleString()} ms`)
-    if (cost !== null) reasonParts.push(`estimated provider cost ${cost.toFixed(6)} ${candidate.provider.costCurrency}`)
-    else reasonParts.push('provider pricing is unknown')
+    if (cost !== null && cost > 0) reasonParts.push(`estimated provider cost ${cost.toFixed(6)} ${candidate.provider.costCurrency}`)
     if (knowledgeRecency > 0) reasonParts.push(`knowledge cutoff ${candidate.knowledgeCutoff?.toISOString().split('T')[0]} (${Math.round(knowledgeRecency)} recency bonus)`)
     return [{ candidate, task, score, estimatedCost: cost, reason: reasonParts.join('; ') }]
   })

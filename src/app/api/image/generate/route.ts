@@ -140,27 +140,100 @@ export async function POST(request: Request) {
     async start(controller) {
       let dispatchedAt: number | undefined
       let success = false
+      let activeModel = model
       try {
         eventData(controller, { type: 'phase', message: 'Initializing image generation...', progress: 0 })
 
-        const provider = await getImageProvider(providerKey)
-        eventData(controller, { type: 'phase', message: 'Waiting for provider progress…', progress: 0 })
+        // Build ordered failover list so if the selected model hits quota/Tier-1/gated errors,
+        // Image Studio automatically switches to the next healthy operational image model.
+        const allOperational = await db.aIModel.findMany({
+          where: {
+            id: { not: model.id },
+            capabilities: { path: ['imageGeneration'], equals: true },
+            status: 'OPERATIONAL',
+            provider: { key: { in: IMAGE_PROVIDER_KEYS.filter((k) => k !== 'local-z-image') }, status: 'OPERATIONAL' },
+          },
+          include: { provider: { select: { key: true, name: true, costCurrency: true } } },
+        })
+        const owner = isOwnerAccount(user)
+        const entitlements = user.subscriptions[0]?.plan.featureEntitlements
+        const fallbackPriority: Record<string, number> = {
+          'Tongyi-MAI/Z-Image-Turbo': 0,
+          'black-forest-labs/FLUX.1-schnell': 1,
+          'black-forest-labs/FLUX.2-klein-4B': 2,
+          'black-forest-labs/FLUX.1-dev': 3,
+          'Qwen/Qwen-Image': 4,
+          'gemini-2.5-flash-image': 5,
+        }
+        const fallbacks = (
+          await Promise.all(
+            allOperational.map(async (candidate) => {
+              if (!(await isImageProviderConfigured(candidate.provider.key))) return null
+              if (!owner && !isModelEntitled(entitlements, `${candidate.provider.key}:${candidate.providerModelId}`)) return null
+              return candidate
+            }),
+          )
+        )
+          .filter((c): c is NonNullable<typeof c> => c !== null)
+          .sort((a, b) => (fallbackPriority[a.providerModelId] ?? 50) - (fallbackPriority[b.providerModelId] ?? 50))
+
+        const candidates = [model, ...fallbacks]
+        let result: Awaited<ReturnType<Awaited<ReturnType<typeof getImageProvider>>['generateImage']>> | null = null
+        let lastError: Error | null = null
+        let zeroGpuExhausted = false
 
         dispatchedAt = Date.now()
-        const result = await provider.generateImage({
-          onProgress: ({ progress, message }) => {
-            if (!request.signal.aborted) eventData(controller, { type: 'phase', progress, message })
-          },
-          prompt: parsed.data.prompt,
-          modelId: model.providerModelId,
-          size: parsed.data.size,
-          quality: parsed.data.quality,
-          style: parsed.data.style,
-          n: parsed.data.n,
-          seed: parsed.data.seed,
-        }, request.signal)
 
-        if (!result.urls.length) throw new Error('Provider returned no media. Try again or select another model.')
+        for (let idx = 0; idx < candidates.length; idx += 1) {
+          const candidate = candidates[idx]
+          const isZeroGpuCandidate = candidate.provider.key === 'hf-zerogpu' || candidate.provider.key === 'tongyi-image'
+          if (zeroGpuExhausted && isZeroGpuCandidate) continue
+
+          if (idx > 0 && !request.signal.aborted) {
+            eventData(controller, {
+              type: 'phase',
+              progress: 0.18,
+              message: `Switching automatically to ${candidate.displayName}…`,
+            })
+          } else {
+            eventData(controller, { type: 'phase', message: 'Waiting for provider progress…', progress: 0.1 })
+          }
+
+          try {
+            const provider = await getImageProvider(candidate.provider.key)
+            const attemptResult = await provider.generateImage(
+              {
+                onProgress: ({ progress, message }) => {
+                  if (!request.signal.aborted) eventData(controller, { type: 'phase', progress, message })
+                },
+                prompt: parsed.data.prompt,
+                modelId: candidate.providerModelId,
+                size: parsed.data.size,
+                quality: parsed.data.quality,
+                style: parsed.data.style,
+                n: parsed.data.n,
+                seed: parsed.data.seed,
+              },
+              request.signal,
+            )
+            if (attemptResult.urls.length > 0) {
+              activeModel = candidate
+              result = attemptResult
+              break
+            }
+          } catch (err) {
+            if (request.signal.aborted) throw err
+            const errorObj = err instanceof Error ? err : new Error('Image generation failed.')
+            lastError = errorObj
+            if (errorObj.message.startsWith('ZEROGPU_QUOTA_EXCEEDED')) {
+              zeroGpuExhausted = true
+            }
+          }
+        }
+
+        if (!result || !result.urls.length) {
+          throw lastError ?? new Error('Provider returned no media. Try again or select another model.')
+        }
         success = true
 
         eventData(controller, { type: 'phase', message: 'Finalizing image output…', progress: 0.99 })
@@ -171,8 +244,10 @@ export async function POST(request: Request) {
             url,
             revisedPrompt: result.revisedPrompts?.[idx],
           })),
-          model: model.displayName,
-          provider: model.provider.name,
+          modelId: activeModel.id,
+          model: activeModel.displayName,
+          provider: activeModel.provider.name,
+          ...(activeModel.id !== model.id ? { switchedFrom: model.displayName } : {}),
         })
       } catch (error) {
         eventData(controller, { type: 'error', message: error instanceof Error ? error.message : 'Image generation failed.' })
@@ -182,9 +257,9 @@ export async function POST(request: Request) {
             data: {
               requestId: `image:${randomUUID()}`,
               userId: user.id,
-              modelId: model.id,
-              providerKey,
-              providerModelId: model.providerModelId,
+              modelId: activeModel.id,
+              providerKey: activeModel.provider.key,
+              providerModelId: activeModel.providerModelId,
               platformBillingExempt: isPlatformBillingExempt(user),
               latencyMs: Date.now() - dispatchedAt,
               success,

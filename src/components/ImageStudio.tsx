@@ -337,6 +337,7 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
     () =>
       models.find((model) => model.id === modelId) ??
       models.find((model) => model.provider.key === 'local-z-image') ??
+      models.find((model) => model.provider.key === 'tongyi-image') ??
       models.find((model) => model.provider.key === 'hf-zerogpu') ??
       models[0],
     [models, modelId],
@@ -564,9 +565,19 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
         })
 
         if (data.type === 'complete' && Array.isArray(data.images) && data.images.length > 0) {
+          const resolvedModelId = typeof (data as { modelId?: unknown }).modelId === 'string'
+            ? (data as { modelId: string }).modelId
+            : null
+          const resolvedModelName = typeof (data as { model?: unknown }).model === 'string'
+            ? (data as { model: string }).model
+            : runMeta.modelName
+          if (resolvedModelId && resolvedModelId !== selectedModel.id) {
+            setModelId(resolvedModelId)
+          }
           const item: SessionHistoryItem = {
             id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`,
             ...runMeta,
+            modelName: resolvedModelName,
             images: data.images,
           }
           setHistory((prev) => [item, ...prev].slice(0, 40))
