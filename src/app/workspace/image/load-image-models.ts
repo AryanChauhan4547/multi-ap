@@ -1,6 +1,5 @@
 import 'server-only'
-import { getPrisma } from '@/lib/prisma'
-import { isImageProviderConfigured } from '@/lib/image-providers'
+import { getCachedConfiguredProviderKeys, getCachedOperationalModels } from '@/lib/server-cache'
 import {
   hasFeatureEntitlement,
   hasPlatformAccess,
@@ -34,49 +33,47 @@ export function hasImageAccess(user: CurrentUser): boolean {
 export async function loadConfiguredImageModels(
   user: CurrentUser,
 ): Promise<StudioImageModel[]> {
-  const candidates = await getPrisma().aIModel.findMany({
-    where: {
-      status: 'OPERATIONAL',
-      provider: { status: 'OPERATIONAL' },
-      capabilities: { path: ['imageGeneration'], equals: true },
-    },
-    select: {
-      id: true,
-      displayName: true,
-      providerModelId: true,
-      capabilities: true,
-      provider: { select: { key: true, name: true, costCurrency: true } },
-    },
+  const [allModels, configuredProviders] = await Promise.all([
+    getCachedOperationalModels(),
+    getCachedConfiguredProviderKeys(),
+  ])
+
+  const candidates = allModels.filter((model) => {
+    const caps = model.capabilities
+    return (
+      typeof caps === 'object' &&
+      caps !== null &&
+      !Array.isArray(caps) &&
+      (caps as Record<string, unknown>).imageGeneration === true
+    )
   })
 
   const owner = isOwnerAccount(user)
   const entitlements = user.subscriptions[0]?.plan.featureEntitlements
 
-  const available = await Promise.all(
-    candidates.map(async (model) => {
-      const configured = await isImageProviderConfigured(model.provider.key)
-      if (!configured) return null
-      if (!owner && !isModelEntitled(entitlements, `${model.provider.key}:${model.providerModelId}`)) {
-        return null
-      }
-      return model
-    }),
-  )
+  const available = candidates.filter((model) => {
+    if (!configuredProviders.has(model.provider.key)) return false
+    if (!owner && !isModelEntitled(entitlements, `${model.provider.key}:${model.providerModelId}`)) {
+      return false
+    }
+    return true
+  })
 
   const providerPriority: Record<string, number> = {
     'local-z-image': 0,
-    'tongyi-image': 1,
+    'pollinations-image': 1,
     'hf-zerogpu': 2,
-    gemini: 3,
-    openai: 4,
+    'subnp-image': 3,
+    'gemini-vector-image': 4,
+    'tongyi-image': 5,
+    gemini: 6,
+    openai: 7,
   }
 
-  return available
-    .filter((model): model is NonNullable<typeof model> => model !== null)
-    .sort((a, b) => {
-      const pa = providerPriority[a.provider.key] ?? 99
-      const pb = providerPriority[b.provider.key] ?? 99
-      if (pa !== pb) return pa - pb
-      return a.displayName.localeCompare(b.displayName)
-    })
+  return available.sort((a, b) => {
+    const pa = providerPriority[a.provider.key] ?? 99
+    const pb = providerPriority[b.provider.key] ?? 99
+    if (pa !== pb) return pa - pb
+    return a.displayName.localeCompare(b.displayName)
+  })
 }

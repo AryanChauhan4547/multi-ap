@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isChatModelEntitled, isOwnerAccount, hasFeatureEntitlement, isModelEntitled } from '@/lib/access-control'
 import { getCurrentUser } from '@/lib/current-user'
-import { getPrisma } from '@/lib/prisma'
-import { isTextProviderConfigured } from '@/lib/providers'
-import { isImageProviderConfigured } from '@/lib/image-providers'
+import { getCachedConfiguredProviderKeys, getCachedOperationalModels } from '@/lib/server-cache'
 import { supportsTextStreaming } from '@/lib/model-capabilities'
 import { isAllowedChatModel } from '@/lib/flagship-models'
 
@@ -32,41 +30,11 @@ export async function GET(request: Request) {
 
   if (mediaType === 'video') return NextResponse.json({ models: [] })
 
-  // Fetch static models from database (flagship + verified)
-  const dbModels = await getPrisma().aIModel.findMany({
-    where: { status: 'OPERATIONAL', provider: { status: 'OPERATIONAL' } },
-    orderBy: [{ provider: { name: 'asc' } }, { displayName: 'asc' }],
-    select: {
-      id: true,
-      providerModelId: true,
-      displayName: true,
-      contextWindow: true,
-      maxOutputTokens: true,
-      capabilities: true,
-      inputPricePerMTok: true,
-      outputPricePerMTok: true,
-      status: true,
-      lastVerifiedAt: true,
-      knowledgeCutoff: true,
-      provider: { select: { key: true, name: true, costCurrency: true, status: true } },
-    },
-  })
-
-  // Convert DB models to client format
-  const models: ModelForClient[] = dbModels.map(m => ({
-    id: m.id,
-    providerModelId: m.providerModelId,
-    displayName: m.displayName,
-    contextWindow: m.contextWindow,
-    maxOutputTokens: m.maxOutputTokens,
-    capabilities: m.capabilities,
-    inputPricePerMTok: m.inputPricePerMTok?.toString() ?? null,
-    outputPricePerMTok: m.outputPricePerMTok?.toString() ?? null,
-    status: m.status,
-    lastVerifiedAt: m.lastVerifiedAt,
-    knowledgeCutoff: m.knowledgeCutoff,
-    provider: { key: m.provider.key, name: m.provider.name, costCurrency: m.provider.costCurrency, status: m.provider.status },
-  }))
+  // Fetch cached operational models & batched provider credential set (zero N+1 queries)
+  const [models, configuredProviderKeys] = await Promise.all([
+    getCachedOperationalModels(),
+    getCachedConfiguredProviderKeys(),
+  ])
 
   // Determine capability filter based on media type
   let mediaCapability: string | null = null
@@ -94,13 +62,6 @@ export async function GET(request: Request) {
       filterFn = (caps) => typeof caps === 'object' && caps !== null && !Array.isArray(caps) && (caps as Record<string, unknown>).textGeneration === true
       entitlementFeature = 'chat'
   }
-
-  const configuredProviderKeys = new Set((await Promise.all(
-    [...new Set(models.map((model) => model.provider.key))].map(async (key) => {
-      if (mediaCapability) return await isImageProviderConfigured(key) ? key : null
-      return await isTextProviderConfigured(key) ? key : null
-    }),
-  )).filter((key): key is string => key !== null))
 
   let configuredModels = models
   if (mediaCapability) {

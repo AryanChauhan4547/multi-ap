@@ -65,7 +65,7 @@ export function CursorImageLens({
       className={`relative overflow-hidden ${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} className="block h-full w-full object-cover" />
+      <img src={src} alt={alt} loading="lazy" decoding="async" className="block h-full w-full object-cover" />
       {quality !== 'static' && (
         <div
           ref={lensRef}

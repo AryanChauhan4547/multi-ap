@@ -2,7 +2,16 @@ import 'server-only'
 import { getProviderApiKey, hasProviderApiKey } from './providers/credentials'
 import { PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS } from './providers/provider-config'
 
-export const IMAGE_PROVIDER_KEYS = ['openai', 'gemini', 'local-z-image', 'tongyi-image', 'hf-zerogpu'] as const
+export const IMAGE_PROVIDER_KEYS = [
+  'openai',
+  'gemini',
+  'gemini-vector-image',
+  'local-z-image',
+  'pollinations-image',
+  'subnp-image',
+  'tongyi-image',
+  'hf-zerogpu',
+] as const
 export type ImageProviderKey = typeof IMAGE_PROVIDER_KEYS[number]
 
 export interface ImageGenerationInput {
@@ -33,13 +42,30 @@ export interface ImageProviderAdapter {
 
 export async function isImageProviderConfigured(providerKey: string): Promise<boolean> {
   if (providerKey === 'local-z-image') return (await import('./providers/local-z-image')).isLocalImageReady()
-  if (providerKey === 'hf-zerogpu' || providerKey === 'tongyi-image') return true
+  if (
+    providerKey === 'hf-zerogpu' ||
+    providerKey === 'tongyi-image' ||
+    providerKey === 'pollinations-image' ||
+    providerKey === 'subnp-image'
+  ) return true
+  if (providerKey === 'gemini-vector-image') return hasProviderApiKey('gemini')
   if (!Object.prototype.hasOwnProperty.call(PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS, providerKey)) return false
   return hasProviderApiKey(providerKey as any)
 }
 
 export async function getImageProvider(providerKey: string, credentialOverride?: string): Promise<ImageProviderAdapter> {
   if (providerKey === 'local-z-image') return new (await import('./providers/local-z-image')).LocalZImageAdapter()
+  if (providerKey === 'pollinations-image') {
+    return new (await import('./providers/pollinations-image')).PollinationsImageAdapter()
+  }
+  if (providerKey === 'subnp-image') {
+    return new (await import('./providers/subnp-image')).SubnpImageAdapter()
+  }
+  if (providerKey === 'gemini-vector-image') {
+    const apiKey = credentialOverride ?? await getProviderApiKey('gemini')
+    if (!apiKey) throw new Error('PROVIDER_NOT_CONFIGURED')
+    return new (await import('./providers/gemini-vector-image')).GeminiVectorImageAdapter(apiKey)
+  }
   if (providerKey === 'hf-zerogpu' || providerKey === 'tongyi-image') {
     return new (await import('./providers/hf-zerogpu-image')).HfZeroGpuImageAdapter(credentialOverride, providerKey)
   }

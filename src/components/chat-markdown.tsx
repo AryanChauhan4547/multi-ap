@@ -196,7 +196,7 @@ export default function ChatMarkdown({ content, isStreaming = false }: { content
             return (
               <figure className="my-3 overflow-hidden rounded-2xl border border-[var(--omni-border)] bg-[var(--omni-surface-2)] p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={safeSrc} alt={alt || 'Generated visual'} className="max-h-96 w-auto rounded-xl object-contain" />
+                <img src={safeSrc} alt={alt || 'Generated visual'} loading="lazy" decoding="async" className="max-h-96 w-auto rounded-xl object-contain" />
                 <figcaption className="mt-2 px-1 text-xs text-[var(--omni-text-muted)]">
                   {alt || 'Visual'}
                 </figcaption>

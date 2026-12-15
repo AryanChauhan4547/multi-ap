@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/current-user'
 import { getPrisma } from '@/lib/prisma'
 import { selectRecentMessages } from '@/lib/chat-history'
 import { recoverStaleChatRequests } from '@/lib/chat-recovery'
+import { shouldRunStaleRecovery } from '@/lib/server-cache'
 import { z } from 'zod'
 import { isTrustedSameOrigin } from '@/lib/http-security'
 import { consumeRateLimit } from '@/lib/rate-limit'
@@ -18,7 +19,9 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const id = url.searchParams.get('id')
   const db = getPrisma()
-  if (!url.searchParams.has('q') || id) await recoverStaleChatRequests(db, user.id)
+  if ((!url.searchParams.has('q') || id) && shouldRunStaleRecovery(user.id)) {
+    await recoverStaleChatRequests(db, user.id)
+  }
   if (id) {
     const conversation = await db.conversation.findFirst({
       where: { id, userId: user.id, deletedAt: null },

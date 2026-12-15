@@ -59,18 +59,36 @@ export default function ConversationLibrary({
   }, [open, load])
 
   async function update(id: string, changes: Partial<Pick<Conversation, 'title' | 'pinned' | 'archived'>>) {
-    setSaving(true)
+    const previous = conversations
+    const nextTitle = typeof changes.title === 'string' ? changes.title.trim() : undefined
+    const appliedChanges = nextTitle !== undefined ? { ...changes, title: nextTitle } : changes
+
+    // Optimistic UI: update screen immediately before server responds
+    setEditing('')
     setNotice('')
+    setConversations((current) => {
+      const updated = current.map((conv) => (conv.id === id ? { ...conv, ...appliedChanges } : conv))
+      const filtered =
+        appliedChanges.archived !== undefined && appliedChanges.archived !== archived
+          ? updated.filter((conv) => conv.id !== id)
+          : updated
+      if (appliedChanges.pinned !== undefined) {
+        return [...filtered].sort((a, b) => Number(b.pinned) - Number(a.pinned))
+      }
+      return filtered
+    })
+
+    setSaving(true)
     try {
       const response = await fetch('/api/conversations', {
-        method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ...changes }),
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id, ...appliedChanges }),
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Conversation could not be updated.')
-      setEditing('')
-      setLoading(true)
-      await load()
     } catch (error) {
+      setConversations(previous)
       setNotice(error instanceof Error ? error.message : 'Conversation could not be updated.')
     } finally {
       setSaving(false)
@@ -78,8 +96,16 @@ export default function ConversationLibrary({
   }
 
   async function deleteConversation(id: string) {
-    setSaving(true)
+    const previous = conversations
+
+    // Optimistic UI: remove immediately before server confirms deletion
+    setConfirmingDelete('')
+    setEditing('')
     setNotice('')
+    setConversations((current) => current.filter((conversation) => conversation.id !== id))
+    onDelete(id)
+
+    setSaving(true)
     try {
       const response = await fetch('/api/conversations', {
         method: 'DELETE',
@@ -88,12 +114,8 @@ export default function ConversationLibrary({
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Conversation could not be deleted.')
-      setConfirmingDelete('')
-      setEditing('')
-      setConversations((current) => current.filter((conversation) => conversation.id !== id))
-      onDelete(id)
-      await load()
     } catch (error) {
+      setConversations(previous)
       setNotice(error instanceof Error ? error.message : 'Conversation could not be deleted.')
     } finally {
       setSaving(false)

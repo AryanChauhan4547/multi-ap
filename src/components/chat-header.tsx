@@ -4,9 +4,13 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, History, Plus } from 'lucide-react'
 import { UsageRings } from '@/components/usage-rings'
+import type { QuotaModelInput } from '@/lib/model-quota-registry'
 
 interface ChatHeaderProps {
   usageRefreshKey?: unknown
+  selectedModel?: QuotaModelInput | null
+  allModels?: QuotaModelInput[]
+  isAuto?: boolean
   onNewChat: () => void
   title?: string
   projectSwitcher?: ReactNode
@@ -16,6 +20,9 @@ interface ChatHeaderProps {
 
 export function ChatHeader({
   usageRefreshKey,
+  selectedModel = null,
+  allModels = [],
+  isAuto = false,
   onNewChat,
   title = 'New chat',
   projectSwitcher,
@@ -48,7 +55,13 @@ export function ChatHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <UsageRings refreshKey={usageRefreshKey} />
+        <UsageRings
+          mode="chat"
+          selectedModel={selectedModel}
+          allModels={allModels}
+          isAuto={isAuto}
+          refreshKey={usageRefreshKey}
+        />
         {onToggleSaved && (
           <button
             type="button"

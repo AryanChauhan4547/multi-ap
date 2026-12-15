@@ -146,7 +146,7 @@ export default function ChatWorkspace({
   const videoModel = models.find((model) => supportsChatImages(model.provider.key))
   const selectedModel = models.find((model) => model.id === modelId)
   const [effortByModel, setEffortByModel] = useState<Record<string, { effort: EffortLevel; speed: SpeedPreference }>>({})
-  const [searchMode, setSearchMode] = useState<'auto' | 'live' | 'off'>('live')
+  const [searchMode, setSearchMode] = useState<'auto' | 'live' | 'off'>('auto')
   const modelCaps = getModelControlCapabilities(selectedModel?.provider.key, selectedModel?.providerModelId)
 
   useEffect(() => {
@@ -382,6 +382,13 @@ export default function ChatWorkspace({
     const messageModel = chosenModel ? { id: chosenModel.id, displayName: chosenModel.displayName, provider: { name: chosenModel.provider.name } } : null
     setMessages((current) => [...current, { id: userMessageId, role: 'USER', content: text, model: messageModel, attachments: sentAttachments }])
     setMessages((current) => [...current, { id: assistantMessageId, role: 'ASSISTANT', content: '', model: chosenModel ? { id: chosenModel.id, displayName: chosenModel.displayName, provider: { name: chosenModel.provider.name } } : null }])
+    if (typeof window !== 'undefined' && chosenModel) {
+      window.dispatchEvent(
+        new CustomEvent('omni:usage-optimistic', {
+          detail: { modelId: chosenModel.id, providerKey: chosenModel.provider.key, requests: 1 },
+        }),
+      )
+    }
 
     const abort = new AbortController()
     abortRef.current = abort
@@ -799,7 +806,10 @@ export default function ChatWorkspace({
   return (
     <div className="chat-workspace flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col bg-[var(--ds-bg)] text-[var(--ds-text)] md:h-dvh">
       <ChatHeader
-        usageRefreshKey={busy}
+        usageRefreshKey={`${messages.length}-${busy ? '1' : '0'}`}
+        selectedModel={selectedModel ?? null}
+        allModels={models}
+        isAuto={autoMode}
         onNewChat={startNew}
         title={conversationId ? 'Conversation' : 'New chat'}
         savedOpen={savedOpen}

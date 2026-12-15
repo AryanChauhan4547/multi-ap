@@ -1,9 +1,10 @@
-import { USAGE_FEATURES, usageFeatureFilter, type UsageFeature } from '@/lib/usage-features'
+import { USAGE_FEATURES, type UsageFeature } from '@/lib/usage-features'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/current-user'
 import { hasPlatformAccess, isOwnerAccount, isPlatformBillingExempt } from '@/lib/access-control'
 import { getPrisma } from '@/lib/prisma'
 import { isTrustedSameOriginRead } from '@/lib/http-security'
+import { getCachedOperationalModels } from '@/lib/server-cache'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -29,8 +30,8 @@ export async function GET(request: Request) {
   const allowance = isPlatformBillingExempt(user) ? null : (plan?.monthlyTokenAllowance ?? null)
   const isOwner = isOwnerAccount(user)
 
-  // Aggregate usage and active reservations for current period
-  const [usageAgg, byModel, byProvider, byFeature, reservationsAgg] = await Promise.all([
+  // Aggregate usage and active reservations for current period (single grouped feature query — zero N+1)
+  const [usageAgg, byModel, byProvider, byFeatureRows, reservationsAgg, cachedModels] = await Promise.all([
     db.usageRecord.aggregate({
       where: { userId: user.id, createdAt: { gte: monthStart, lt: nextMonthStart } },
       _sum: { billableUnits: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, reasoningTokens: true, providerCost: true },
@@ -51,28 +52,56 @@ export async function GET(request: Request) {
       _count: { _all: true },
       orderBy: { _sum: { billableUnits: 'desc' } },
     }),
-    Promise.all((Object.keys(USAGE_FEATURES) as UsageFeature[]).map(async feature => {
-      const result = await db.usageRecord.aggregate({
-        where: { userId: user.id, createdAt: { gte: monthStart, lt: nextMonthStart }, ...usageFeatureFilter(feature) },
-        _sum: { billableUnits: true, providerCost: true },
-        _count: { _all: true },
-      })
-      return { feature, label: USAGE_FEATURES[feature], ...result }
-    })),
+    db.$queryRaw<Array<{ feature: string; billable_units: bigint | null; provider_cost: string | null; req_count: bigint }>>`
+      SELECT
+        CASE
+          WHEN request_id LIKE 'image:%' THEN 'image'
+          WHEN request_id LIKE 'video:%' THEN 'video'
+          ELSE 'other'
+        END AS feature,
+        COALESCE(SUM(billable_units), 0) AS billable_units,
+        SUM(provider_cost)::text AS provider_cost,
+        COUNT(*)::bigint AS req_count
+      FROM usage_records
+      WHERE user_id = ${user.id}
+        AND created_at >= ${monthStart}
+        AND created_at < ${nextMonthStart}
+      GROUP BY 1
+    `,
     db.usageReservation.aggregate({
       where: { userId: user.id, createdAt: { gte: monthStart }, expiresAt: { gt: now } },
       _sum: { reservedUnits: true },
       _count: { _all: true },
     }),
+    getCachedOperationalModels(),
   ])
 
-  // Get model names for breakdown
-  const modelIds = [...new Set(byModel.map(m => m.modelId).filter((id): id is string => id !== null))]
-  const models = modelIds.length > 0 ? await db.aIModel.findMany({
-    where: { id: { in: modelIds } },
-    select: { id: true, displayName: true, provider: { select: { key: true, name: true } } },
-  }) : []
-  const modelMap = new Map(models.map(m => [m.id, m]))
+  const featureRowMap = new Map(byFeatureRows.map((r) => [r.feature, r]))
+  const byFeature = (Object.keys(USAGE_FEATURES) as UsageFeature[]).map((feature) => {
+    const row = featureRowMap.get(feature)
+    return {
+      feature,
+      label: USAGE_FEATURES[feature],
+      _sum: {
+        billableUnits: row?.billable_units ?? BigInt(0),
+        providerCost: row?.provider_cost ?? null,
+      },
+      _count: { _all: Number(row?.req_count ?? BigInt(0)) },
+    }
+  })
+
+  // Resolve model names from cached operational catalog first; query DB only for missing legacy IDs
+  const modelMap = new Map<string, { id: string; displayName: string; provider: { key: string; name: string } }>(
+    cachedModels.map((m) => [m.id, { id: m.id, displayName: m.displayName, provider: { key: m.provider.key, name: m.provider.name } }]),
+  )
+  const missingModelIds = [...new Set(byModel.map(m => m.modelId).filter((id): id is string => id !== null && !modelMap.has(id)))]
+  if (missingModelIds.length > 0) {
+    const missingModels = await db.aIModel.findMany({
+      where: { id: { in: missingModelIds } },
+      select: { id: true, displayName: true, provider: { select: { key: true, name: true } } },
+    })
+    for (const m of missingModels) modelMap.set(m.id, m)
+  }
 
   const used = usageAgg._sum.billableUnits ?? BigInt(0)
   const reserved = reservationsAgg._sum.reservedUnits ?? BigInt(0)

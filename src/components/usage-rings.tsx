@@ -1,63 +1,342 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  resolveCombinedPoolQuota,
+  resolveModelQuotaSpec,
+  type QuotaModelInput,
+} from '@/lib/model-quota-registry'
 
-type Ring = { used: string; limit: string; percent: number; requests: number; resetsAt: string }
-type Rings = { daily: Ring; weekly?: Ring; monthly: Ring }
+type RingSummary = { used: string; limit: string; percent: number; requests: number; resetsAt: string }
+type BucketCounter = { requests: number; units: string }
+type WindowBuckets = { daily: BucketCounter; weekly: BucketCounter; monthly: BucketCounter }
 
-function compact(value: string): string {
-  const n = Number(value)
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
-  return String(n)
+type RingsPayload = {
+  daily: RingSummary
+  weekly?: RingSummary
+  monthly: RingSummary
+  byModel?: Record<string, WindowBuckets>
+  byProvider?: Record<string, WindowBuckets>
+  resetsAt?: { daily: string; weekly: string; monthly: string }
 }
 
-function Circle({ label, ring }: { label: string; ring: Ring }) {
-  const r = 11
+type OptimisticDelta = {
+  modelId?: string
+  providerKey?: string
+  requests?: number
+}
+
+export interface UsageRingsProps {
+  mode?: 'chat' | 'image'
+  selectedModel?: QuotaModelInput | null
+  allModels?: QuotaModelInput[]
+  isAuto?: boolean
+  refreshKey?: unknown
+}
+
+function compactNumber(n: number): string {
+  if (!Number.isFinite(n)) return '0'
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 10_000) return `${Math.round(n / 1_000)}K`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
+  return String(Math.round(n))
+}
+
+function shortModelLabel(name?: string | null, isAuto?: boolean, mode?: 'chat' | 'image'): string {
+  if (isAuto) return 'Auto Pool'
+  if (!name) return mode === 'image' ? 'Image Pool' : 'All Models'
+  const cleaned = name
+    .replace(/\s*\(free\)|\s*·\s*free\b|:free\b/gi, '')
+    .replace(/^(?:OpenRouter|NVIDIA|Groq|Cohere|SambaNova|Mistral|Cloudflare)\s*·\s*/i, '')
+    .trim()
+  return cleaned.length > 20 ? `${cleaned.slice(0, 19)}…` : cleaned
+}
+
+function calcPercent(used: number, limit: number): number {
+  if (limit <= 0) return 0
+  return Math.min(100, Math.round((used / limit) * 1000) / 10)
+}
+
+function CircleGauge({
+  label,
+  used,
+  limit,
+  unitLabel,
+  resetsAt,
+}: {
+  label: string
+  used: number
+  limit: number
+  unitLabel: string
+  resetsAt?: string
+}) {
+  const percent = calcPercent(used, limit)
+  const r = 10
   const c = 2 * Math.PI * r
-  const tone = ring.percent >= 90 ? 'var(--ds-danger, #ef4444)' : ring.percent >= 70 ? 'var(--ds-warning, #f59e0b)' : 'var(--ds-accent, #6366f1)'
-  const resets = new Date(ring.resetsAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const tone =
+    percent >= 90
+      ? 'var(--ds-danger, #ef4444)'
+      : percent >= 70
+        ? 'var(--ds-warning, #f59e0b)'
+        : 'var(--ds-accent, #6366f1)'
+  const resets = resetsAt
+    ? new Date(resetsAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : ''
+
   return (
     <div
       className="flex items-center gap-1.5"
-      title={`${label}: ${compact(ring.used)} / ${compact(ring.limit)} tokens (${ring.percent}%) · ${ring.requests} requests · resets ${resets}`}
+      title={`${label}: ${used.toLocaleString()} / ${limit.toLocaleString()} ${unitLabel} (${percent}%)${resets ? ` · resets ${resets}` : ''}`}
     >
-      <svg width="28" height="28" viewBox="0 0 28 28" role="img" aria-label={`${label} usage ${ring.percent}%`}>
-        <circle cx="14" cy="14" r={r} fill="none" stroke="var(--ds-line, #e5e7eb)" strokeWidth="3" />
+      <svg width="26" height="26" viewBox="0 0 26 26" className="shrink-0" role="img" aria-label={`${label} usage ${percent}%`}>
+        <circle cx="13" cy="13" r={r} fill="none" stroke="var(--ds-line, #e5e7eb)" strokeWidth="2.75" />
         <circle
-          cx="14" cy="14" r={r} fill="none" stroke={tone} strokeWidth="3" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c - (c * Math.max(ring.percent, ring.percent > 0 ? 2 : 0)) / 100}
-          transform="rotate(-90 14 14)" style={{ transition: 'stroke-dashoffset 400ms ease' }}
+          cx="13"
+          cy="13"
+          r={r}
+          fill="none"
+          stroke={tone}
+          strokeWidth="2.75"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c - (c * Math.max(percent, used > 0 ? 3 : 0)) / 100}
+          transform="rotate(-90 13 13)"
+          style={{ transition: 'stroke-dashoffset 320ms ease' }}
         />
       </svg>
-      <span className="hidden text-[10px] leading-tight text-[var(--ds-text-2)] sm:block">
-        <span className="block font-medium text-[var(--ds-text)]">{ring.percent}%</span>
-        {label}
+      <span className="flex flex-col leading-tight">
+        <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--ds-text,var(--omni-text))]">
+          {percent}% <span className="font-normal text-[var(--ds-text-2,var(--omni-text-muted))]">· {compactNumber(used)}/{compactNumber(limit)}</span>
+        </span>
+        <span className="text-[9px] text-[var(--ds-text-3,var(--omni-text-subtle))]">{label}</span>
       </span>
     </div>
   )
 }
 
-/** Combined daily + monthly token consumption across all models, shown as circular gauges. */
-export function UsageRings({ refreshKey }: { refreshKey?: unknown }) {
-  const [data, setData] = useState<Rings | null>(null)
+/**
+ * Per-model (and Auto Pool) circular usage rings showing BOTH percentage (%)
+ * and exact used / limit numbers across Daily, Weekly, and Monthly windows.
+ */
+export function UsageRings({
+  mode = 'chat',
+  selectedModel = null,
+  allModels = [],
+  isAuto = false,
+  refreshKey,
+}: UsageRingsProps) {
+  const [data, setData] = useState<RingsPayload | null>(null)
+  const [optimistic, setOptimistic] = useState<Record<string, number>>({})
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+
   const load = useCallback(async () => {
     try {
       const res = await fetch('/api/usage/rings', { cache: 'no-store' })
-      if (res.ok) setData(await res.json())
-    } catch { /* indicator is optional */ }
+      if (res.ok) {
+        const json = (await res.json()) as RingsPayload
+        setData(json)
+        setOptimistic({})
+      }
+    } catch {
+      /* indicator is optional */
+    }
   }, [])
-  useEffect(() => { void load() }, [load, refreshKey])
+
+  useEffect(() => {
+    void load()
+  }, [load, refreshKey])
+
   useEffect(() => {
     const t = window.setInterval(() => void load(), 60_000)
     return () => window.clearInterval(t)
   }, [load])
-  if (!data) return null
+
+  useEffect(() => {
+    const onOptimistic = (event: Event) => {
+      const detail = (event as CustomEvent<OptimisticDelta>).detail
+      if (!detail) return
+      const inc = typeof detail.requests === 'number' && detail.requests > 0 ? detail.requests : 1
+      setOptimistic((prev) => {
+        const next = { ...prev }
+        if (detail.modelId) next[`m:${detail.modelId}`] = (next[`m:${detail.modelId}`] ?? 0) + inc
+        if (detail.providerKey) next[`p:${detail.providerKey}`] = (next[`p:${detail.providerKey}`] ?? 0) + inc
+        next[`pool:${mode}`] = (next[`pool:${mode}`] ?? 0) + inc
+        return next
+      })
+    }
+    window.addEventListener('omni:usage-optimistic', onOptimistic)
+    return () => window.removeEventListener('omni:usage-optimistic', onOptimistic)
+  }, [mode])
+
+  useEffect(() => {
+    if (!popoverOpen) return
+    const onClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setPopoverOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onClick)
+    return () => document.removeEventListener('mousedown', onClick)
+  }, [popoverOpen])
+
+  const computed = useMemo(() => {
+    if (!data) return null
+
+    const usePool = isAuto || !selectedModel
+    const spec = usePool
+      ? resolveCombinedPoolQuota(allModels, mode)
+      : resolveModelQuotaSpec(selectedModel, mode)
+
+    let dayUsed = 0
+    let weekUsed = 0
+    let monthUsed = 0
+
+    if (usePool) {
+      if (mode === 'image' && allModels.length > 0) {
+        const seenProviders = new Set<string>()
+        for (const m of allModels) {
+          const mSpec = resolveModelQuotaSpec(m, 'image')
+          if (mSpec.scope === 'provider') {
+            if (seenProviders.has(mSpec.bucketKey)) continue
+            seenProviders.add(mSpec.bucketKey)
+            const pb = data.byProvider?.[mSpec.bucketKey]
+            dayUsed += pb?.daily.requests ?? 0
+            weekUsed += pb?.weekly.requests ?? 0
+            monthUsed += pb?.monthly.requests ?? 0
+          } else {
+            const mb = data.byModel?.[m.id]
+            dayUsed += mb?.daily.requests ?? 0
+            weekUsed += mb?.weekly.requests ?? 0
+            monthUsed += mb?.monthly.requests ?? 0
+          }
+        }
+      } else {
+        dayUsed = data.daily.requests
+        weekUsed = data.weekly?.requests ?? data.daily.requests
+        monthUsed = data.monthly.requests
+      }
+      const opt = optimistic[`pool:${mode}`] ?? 0
+      dayUsed += opt
+      weekUsed += opt
+      monthUsed += opt
+    } else if (spec.scope === 'provider') {
+      const pb = data.byProvider?.[spec.bucketKey]
+      const opt = optimistic[`p:${spec.bucketKey}`] ?? 0
+      dayUsed = (pb?.daily.requests ?? 0) + opt
+      weekUsed = (pb?.weekly.requests ?? 0) + opt
+      monthUsed = (pb?.monthly.requests ?? 0) + opt
+    } else {
+      const mb = data.byModel?.[selectedModel.id]
+      const opt = optimistic[`m:${selectedModel.id}`] ?? 0
+      dayUsed = (mb?.daily.requests ?? 0) + opt
+      weekUsed = (mb?.weekly.requests ?? 0) + opt
+      monthUsed = (mb?.monthly.requests ?? 0) + opt
+    }
+
+    return {
+      spec,
+      modelBadge: shortModelLabel(selectedModel?.displayName, isAuto, mode),
+      fullModelName: isAuto ? 'Auto Route (Combined Pool)' : selectedModel?.displayName ?? (mode === 'image' ? 'Image Models' : 'All Models'),
+      daily: { used: dayUsed, limit: spec.dailyLimit, resetsAt: data.resetsAt?.daily ?? data.daily.resetsAt },
+      weekly: { used: weekUsed, limit: spec.weeklyLimit, resetsAt: data.resetsAt?.weekly ?? data.weekly?.resetsAt },
+      monthly: { used: monthUsed, limit: spec.monthlyLimit, resetsAt: data.resetsAt?.monthly ?? data.monthly.resetsAt },
+    }
+  }, [data, isAuto, selectedModel, allModels, mode, optimistic])
+
+  if (!computed) return null
+
   return (
-    <div data-testid="usage-rings" className="flex items-center gap-2.5 rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] px-2 py-1">
-      <Circle label="Daily" ring={data.daily} />
-      {data.weekly && <Circle label="Weekly" ring={data.weekly} />}
-      <Circle label="Monthly" ring={data.monthly} />
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        data-testid="usage-rings"
+        onClick={() => setPopoverOpen((v) => !v)}
+        aria-expanded={popoverOpen}
+        className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--ds-line,var(--omni-border))] bg-[var(--ds-panel,var(--omni-surface))] px-2.5 py-1 text-left transition-colors hover:border-[var(--ds-line-strong,var(--omni-border-strong))]"
+      >
+        <span
+          data-testid="usage-rings-model"
+          className="hidden max-w-[116px] truncate rounded bg-[var(--ds-panel-2,var(--omni-surface-2))] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ds-text-2,var(--omni-text-muted))] lg:inline-block"
+          title={computed.fullModelName}
+        >
+          {computed.modelBadge}
+        </span>
+        <CircleGauge
+          label="Daily"
+          used={computed.daily.used}
+          limit={computed.daily.limit}
+          unitLabel={computed.spec.unitLabel}
+          resetsAt={computed.daily.resetsAt}
+        />
+        <CircleGauge
+          label="Weekly"
+          used={computed.weekly.used}
+          limit={computed.weekly.limit}
+          unitLabel={computed.spec.unitLabel}
+          resetsAt={computed.weekly.resetsAt}
+        />
+        <span className="hidden xl:flex">
+          <CircleGauge
+            label="Monthly"
+            used={computed.monthly.used}
+            limit={computed.monthly.limit}
+            unitLabel={computed.spec.unitLabel}
+            resetsAt={computed.monthly.resetsAt}
+          />
+        </span>
+      </button>
+
+      {popoverOpen && (
+        <div
+          role="dialog"
+          aria-label="Model quota breakdown"
+          className="absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border border-[var(--ds-line,var(--omni-border))] bg-[var(--ds-panel,var(--omni-surface))] p-3.5 shadow-xl"
+        >
+          <div className="flex items-start justify-between gap-2 border-b border-[var(--ds-line,var(--omni-border))] pb-2">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[var(--ds-text,var(--omni-text))]">
+                {computed.fullModelName}
+              </p>
+              <p className="text-[10px] text-[var(--ds-text-3,var(--omni-text-subtle))]">
+                {computed.spec.scopeLabel}
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full bg-[var(--ds-panel-2,var(--omni-surface-2))] px-2 py-0.5 font-mono text-[10px] text-[var(--ds-text-2,var(--omni-text-muted))]">
+              {computed.spec.unit}
+            </span>
+          </div>
+          <div className="mt-2.5 space-y-2 text-xs">
+            {[
+              { label: 'Daily', ...computed.daily },
+              { label: 'Weekly', ...computed.weekly },
+              { label: 'Monthly', ...computed.monthly },
+            ].map((row) => {
+              const p = calcPercent(row.used, row.limit)
+              return (
+                <div key={row.label} className="space-y-1">
+                  <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                    <span className="font-sans font-medium text-[var(--ds-text-2,var(--omni-text-muted))]">{row.label}</span>
+                    <span className="text-[var(--ds-text,var(--omni-text))]">
+                      {p}% · {row.used.toLocaleString()} / {row.limit.toLocaleString()} {computed.spec.unitLabel}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-line,var(--omni-border))]">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${Math.min(100, Math.max(p, row.used > 0 ? 2 : 0))}%`,
+                        backgroundColor:
+                          p >= 90 ? 'var(--ds-danger, #ef4444)' : p >= 70 ? 'var(--ds-warning, #f59e0b)' : 'var(--ds-accent, #6366f1)',
+                      }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

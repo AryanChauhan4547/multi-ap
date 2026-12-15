@@ -48,6 +48,7 @@ import { PixelDissolve } from '@/components/motion/transitions/PixelDissolve'
 import { CircularIrisTransition } from '@/components/motion/transitions/CircularIrisTransition'
 import { ImageLensZoom } from '@/components/motion/galleries/ImageLensZoom'
 import { CursorImageLens } from '@/components/motion/cursor-physics/CursorImageLens'
+import { UsageRings } from '@/components/usage-rings'
 import { useMotion } from '@/providers/MotionProvider'
 import { usePresenceState } from '@/lib/motion/presence'
 
@@ -517,11 +518,22 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
 
     setState({
       phase: 'generating',
-      message: 'Initializing image generation…',
-      progress: 0,
+      message: `Dispatching to ${selectedModel.displayName}…`,
+      progress: 0.08,
       images: [],
       error: null,
     })
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('omni:usage-optimistic', {
+          detail: {
+            modelId: selectedModel.id,
+            providerKey: selectedModel.provider.key,
+            requests: isLocalModel ? 1 : n,
+          },
+        }),
+      )
+    }
 
     try {
       const response = await fetch('/api/image/generate', {
@@ -789,6 +801,12 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <UsageRings
+              mode="image"
+              selectedModel={selectedModel ?? null}
+              allModels={models}
+              refreshKey={`${state.phase}-${state.images.length}`}
+            />
             <button
               type="button"
               onClick={() => setDockOpen((v) => !v)}
@@ -1403,6 +1421,7 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
                       <img
                         src={currentImage.url}
                         alt={`Generated image ${currentImageIndex + 1}`}
+                        decoding="async"
                         onClick={() => openFullscreenViewer(currentImageIndex)}
                         title="View image full screen"
                         style={{ transform: `scale(${canvasZoom})` }}
@@ -1582,7 +1601,7 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
                           }`}
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={img.url} alt={`Result thumbnail ${idx + 1}`} className="h-full w-full object-cover" />
+                          <img src={img.url} alt={`Result thumbnail ${idx + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                         </button>
                       ))}
                     </div>
@@ -1776,6 +1795,8 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
                             <img
                               src={img.url}
                               alt={entry.prompt}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                             />
                           </div>
@@ -2028,6 +2049,7 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
               <img
                 src={state.images[resolvedFullscreenIndex].url}
                 alt={`Generated image ${resolvedFullscreenIndex + 1} full-screen preview`}
+                decoding="async"
                 className="h-full w-full object-contain"
               />
               {state.images.length > 1 && (

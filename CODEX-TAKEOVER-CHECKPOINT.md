@@ -1,6 +1,13 @@
 # OmniAI Studio Takeover Checkpoint
 
-Updated: 2026-12-07
+Updated: 2026-12-15
+
+## Per-Model Real Usage Rings, Multi-Backend Image Generation, & Full-Stack Latency Optimization (2026-12-15)
+
+- **Per-Model Dynamic Usage Rings (`%` + Exact `used/limit` Numbers)**: Added `src/lib/model-quota-registry.ts`, upgraded `GET /api/usage/rings` to 3 indexed `groupBy(['modelId', 'providerKey'])` queries, and upgraded `src/components/usage-rings.tsx` to display both `%` and exact `used/limit` counts across Daily, Weekly, and Monthly rings for every selected Chat model (including Auto Pool) and Image Studio model (mounted in `chat-header.tsx` and `ImageStudio.tsx`).
+- **Multi-Backend Working Image Generation (4 Operational Models, 0 `"Free"` Labels)**: Added `pollinations-image.ts` (`NVIDIA SANA 1.6B`, 120/day), `subnp-image.ts` (`FLUX.1 Relay`, 40/day), and `gemini-vector-image.ts` (`Gemini · Studio Vector Illustrator`, 250/day on `GEMINI_API_KEY`) alongside `FLUX.1 Schnell` (25/day) with automatic cross-backend failover. Flagged ZeroGPU-90s-blocked `Z-Image Turbo` and `FLUX.1 Merged` as `DEGRADED`.
+- **Full-Stack Performance & Production Cutover**: Added 6 PostgreSQL indexes (composite indexes on `usage_records`, `conversations`, `messages`, `ai_models` + `pg_trgm` GIN index on `conversations.title`), added 60s TTL server caching (`src/lib/server-cache.ts`), eliminated N+1 queries in `/api/models`, `/api/usage/summary`, `/api/image/generate`, and `load-image-models.ts`, throttled stale chat recovery in `/api/conversations`, changed chat default `searchMode` from `'live'` to `'auto'`, added optimistic UI in `conversation-library.tsx` + `UsageRings`, lazy-loaded all non-protected below-the-fold `<img>` tags, built production bundle (`npx next build --webpack`), and switched port 3000 to `npx next start`.
+- **Live Browser Verified (`http://127.0.0.1:3000`)**: `/workspace/chat` DOM `280ms`, chat reply `1.09s` (`Groq · GPT-OSS 20B`), per-model rings updated live on model switch (`1/100`, `1/50`, `1/35`, `17/18K`); `/workspace/image` DOM `109ms`, live `NVIDIA SANA 1.6B` JPEG generated in `6.6s` with `0` console/page/HTTP errors.
 
 ## Immediate Follow-up — Site-Scoped Full Motion Override (2026-12-07)
 

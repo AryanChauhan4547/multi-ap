@@ -53,13 +53,28 @@ const MODEL_ENDPOINTS: Record<string, GradioEndpointSpec[]> = {
     {
       origin: 'https://black-forest-labs-flux-1-schnell.hf.space',
       path: '/gradio_api/call/infer',
-      buildData: ({ prompt, width, height, seed, randomize, quality }) => [
+      buildData: ({ prompt, width, height, seed, randomize }) => [
         prompt,
         seed,
         randomize,
         width,
         height,
-        quality === 'hd' ? 8 : 4,
+        4,
+      ],
+    },
+  ],
+  'multimodalart/FLUX.1-merged': [
+    {
+      origin: 'https://multimodalart-flux-1-merged.hf.space',
+      path: '/gradio_api/call/infer',
+      buildData: ({ prompt, width, height, seed, randomize }) => [
+        prompt,
+        seed,
+        randomize,
+        width,
+        height,
+        3.5,
+        4,
       ],
     },
   ],
@@ -119,9 +134,9 @@ function sizeToDimensions(size?: string): { width: number; height: number } {
     case '512x512':
       return { width: 512, height: 512 }
     case '1792x1024':
-      return { width: 1344, height: 768 }
+      return { width: 1024, height: 576 }
     case '1024x1792':
-      return { width: 768, height: 1344 }
+      return { width: 576, height: 1024 }
     case '1024x1024':
     default:
       return { width: 1024, height: 1024 }

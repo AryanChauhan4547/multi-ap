@@ -286,6 +286,7 @@ model AIModel {
 
   @@unique([providerId, providerModelId])
   @@index([status])
+  @@index([status, providerId])
   @@map("ai_models")
 }
 
@@ -311,6 +312,7 @@ model Conversation {
   @@index([expert_id])
   @@index([projectId, updatedAt])
   @@index([userId, deletedAt])
+  @@index([userId, deletedAt, archived, pinned, updatedAt])
   @@map("conversations")
 }
 
@@ -331,6 +333,7 @@ model Message {
   usageReservation UsageReservation?
 
   @@index([conversationId, createdAt])
+  @@index([conversationId, createdAt, id])
   @@index([continuationOfId])
   @@map("messages")
 }
@@ -358,6 +361,8 @@ model UsageRecord {
   user                  User     @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt])
+  @@index([userId, modelId, createdAt])
+  @@index([userId, providerKey, createdAt])
   @@index([providerKey, providerModelId, createdAt])
   @@index([createdAt, providerKey])
   @@map("usage_records")

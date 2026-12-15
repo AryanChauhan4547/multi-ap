@@ -9,6 +9,7 @@ import { getPrisma } from '@/lib/prisma'
 import { consumeRateLimit, isRateLimitAllowed } from '@/lib/rate-limit'
 import { readBoundedJsonRequest } from '@/lib/bounded-json-request'
 import { getImageProvider, isImageProviderConfigured, IMAGE_PROVIDER_KEYS, type ImageProviderKey } from '@/lib/image-providers'
+import { getCachedConfiguredProviderKeys, getCachedOperationalModels } from '@/lib/server-cache'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -140,41 +141,47 @@ export async function POST(request: Request) {
     async start(controller) {
       let dispatchedAt: number | undefined
       let success = false
-      let activeModel = model
+      let generatedCount = 0
+      let activeModel: {
+        id: string
+        providerModelId: string
+        displayName: string
+        provider: { key: string; name: string; costCurrency: string }
+      } = model
       try {
         eventData(controller, { type: 'phase', message: 'Initializing image generation...', progress: 0 })
 
-        // Build ordered failover list so if the selected model hits quota/Tier-1/gated errors,
-        // Image Studio automatically switches to the next healthy operational image model.
-        const allOperational = await db.aIModel.findMany({
-          where: {
-            id: { not: model.id },
-            capabilities: { path: ['imageGeneration'], equals: true },
-            status: 'OPERATIONAL',
-            provider: { key: { in: IMAGE_PROVIDER_KEYS.filter((k) => k !== 'local-z-image') }, status: 'OPERATIONAL' },
-          },
-          include: { provider: { select: { key: true, name: true, costCurrency: true } } },
-        })
+        // Build ordered failover list from cached operational catalog (zero N+1 queries)
+        const [cachedModels, configuredKeys] = await Promise.all([
+          getCachedOperationalModels(),
+          getCachedConfiguredProviderKeys(),
+        ])
+        const allowedImageKeys = new Set<string>(IMAGE_PROVIDER_KEYS.filter((k) => k !== 'local-z-image'))
         const owner = isOwnerAccount(user)
         const entitlements = user.subscriptions[0]?.plan.featureEntitlements
         const fallbackPriority: Record<string, number> = {
-          'Tongyi-MAI/Z-Image-Turbo': 0,
+          sana: 0,
           'black-forest-labs/FLUX.1-schnell': 1,
-          'black-forest-labs/FLUX.2-klein-4B': 2,
-          'black-forest-labs/FLUX.1-dev': 3,
-          'Qwen/Qwen-Image': 4,
-          'gemini-2.5-flash-image': 5,
+          'multimodalart/FLUX.1-merged': 2,
+          'subnp/flux': 3,
+          'gemini-3.5-flash-svg': 4,
+          'Tongyi-MAI/Z-Image-Turbo': 5,
+          'black-forest-labs/FLUX.2-klein-4B': 6,
+          'black-forest-labs/FLUX.1-dev': 7,
+          'Qwen/Qwen-Image': 8,
+          'gemini-2.5-flash-image': 9,
         }
-        const fallbacks = (
-          await Promise.all(
-            allOperational.map(async (candidate) => {
-              if (!(await isImageProviderConfigured(candidate.provider.key))) return null
-              if (!owner && !isModelEntitled(entitlements, `${candidate.provider.key}:${candidate.providerModelId}`)) return null
-              return candidate
-            }),
-          )
-        )
-          .filter((c): c is NonNullable<typeof c> => c !== null)
+        const fallbacks = cachedModels
+          .filter((candidate) => {
+            if (candidate.id === model.id) return false
+            const caps = candidate.capabilities
+            const isImg = typeof caps === 'object' && caps !== null && !Array.isArray(caps) && (caps as Record<string, unknown>).imageGeneration === true
+            if (!isImg) return false
+            if (!allowedImageKeys.has(candidate.provider.key)) return false
+            if (!configuredKeys.has(candidate.provider.key)) return false
+            if (!owner && !isModelEntitled(entitlements, `${candidate.provider.key}:${candidate.providerModelId}`)) return false
+            return true
+          })
           .sort((a, b) => (fallbackPriority[a.providerModelId] ?? 50) - (fallbackPriority[b.providerModelId] ?? 50))
 
         const candidates = [model, ...fallbacks]
@@ -235,6 +242,7 @@ export async function POST(request: Request) {
           throw lastError ?? new Error('Provider returned no media. Try again or select another model.')
         }
         success = true
+        generatedCount = result.urls.length
 
         eventData(controller, { type: 'phase', message: 'Finalizing image output…', progress: 0.99 })
 
@@ -261,6 +269,7 @@ export async function POST(request: Request) {
               providerKey: activeModel.provider.key,
               providerModelId: activeModel.providerModelId,
               platformBillingExempt: isPlatformBillingExempt(user),
+              billableUnits: BigInt(generatedCount || (success ? 1 : 0)),
               latencyMs: Date.now() - dispatchedAt,
               success,
             },

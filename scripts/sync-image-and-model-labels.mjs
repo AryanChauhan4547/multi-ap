@@ -98,13 +98,47 @@ try {
     )
   }
 
-  // 2. Image providers & models (Alibaba Tongyi, Black Forest Labs, Google Gemini Nano Banana)
-  const tongyiProviderId = await upsertProvider({ key: 'tongyi-image', name: 'Alibaba Tongyi', status: 'OPERATIONAL' })
+  // 2. Image providers & models (live-verified operational engines + flagged degraded ones)
+  const pollinationsId = await upsertProvider({ key: 'pollinations-image', name: 'NVIDIA SANA · Pollinations', status: 'OPERATIONAL' })
+  await upsertModel(pollinationsId, {
+    modelId: 'sana',
+    displayName: 'NVIDIA SANA 1.6B',
+    status: 'OPERATIONAL',
+    capabilities: { imageGeneration: true, dailyLimit: 120 },
+  })
+
+  const subnpId = await upsertProvider({ key: 'subnp-image', name: 'FLUX Relay', status: 'OPERATIONAL' })
+  await upsertModel(subnpId, {
+    modelId: 'subnp/flux',
+    displayName: 'FLUX.1 Relay',
+    status: 'OPERATIONAL',
+    capabilities: { imageGeneration: true, dailyLimit: 40 },
+  })
+
+  const geminiVectorId = await upsertProvider({
+    key: 'gemini-vector-image',
+    name: 'Google Gemini',
+    status: 'OPERATIONAL',
+    envVar: 'GEMINI_API_KEY',
+  })
+  await upsertModel(geminiVectorId, {
+    modelId: 'gemini-3.5-flash-svg',
+    displayName: 'Gemini · Studio Vector Illustrator',
+    status: 'OPERATIONAL',
+    capabilities: { imageGeneration: true, dailyLimit: 250 },
+  })
+
+  const tongyiProviderId = await upsertProvider({ key: 'tongyi-image', name: 'Alibaba Tongyi', status: 'DEGRADED' })
   await upsertModel(tongyiProviderId, {
     modelId: 'Tongyi-MAI/Z-Image-Turbo',
     displayName: 'Z-Image Turbo',
-    status: 'OPERATIONAL',
-    capabilities: { imageGeneration: true, dailyLimit: 25 },
+    status: 'DEGRADED',
+    capabilities: {
+      imageGeneration: true,
+      dailyLimit: 25,
+      flagged: true,
+      flagReason: 'HF ZeroGPU space requests 90s GPU reservation per run; add HF_TOKEN in .env.local to unlock',
+    },
   })
   await upsertModel(tongyiProviderId, {
     modelId: 'Qwen/Qwen-Image',
@@ -126,6 +160,12 @@ try {
     capabilities: { imageGeneration: true, dailyLimit: 25 },
   })
   for (const m of [
+    {
+      modelId: 'multimodalart/FLUX.1-merged',
+      displayName: 'FLUX.1 Merged',
+      dailyLimit: 25,
+      flagReason: 'Upstream ZeroGPU space requires HF_TOKEN or is currently busy',
+    },
     {
       modelId: 'black-forest-labs/FLUX.2-klein-4B',
       displayName: 'FLUX.2 Klein 4B',
@@ -314,6 +354,29 @@ try {
     maxOutputTokens: 4096,
     capabilities: { streaming: true, textGeneration: true },
   })
+
+  // 5. Ensure all active subscription plans include every OPERATIONAL model in their feature_entitlements
+  const opRows = await client.query(
+    `SELECT p.key AS provider_key, m.provider_model_id
+       FROM ai_models m
+       JOIN providers p ON p.id = m.provider_id
+      WHERE m.status = 'OPERATIONAL' AND p.status = 'OPERATIONAL'`,
+  )
+  const opModelKeys = opRows.rows.map((r) => `${r.provider_key}:${r.provider_model_id}`)
+  const plansRes = await client.query(`SELECT id, feature_entitlements FROM subscription_plans WHERE is_active = true`)
+  for (const plan of plansRes.rows) {
+    const fe = (plan.feature_entitlements && typeof plan.feature_entitlements === 'object' && !Array.isArray(plan.feature_entitlements))
+      ? { ...plan.feature_entitlements }
+      : {}
+    const existingModels = Array.isArray(fe.models) ? fe.models : []
+    const mergedModels = [...new Set([...existingModels, ...opModelKeys])]
+    const existingFeatures = Array.isArray(fe.features) ? fe.features : ['chat', 'image']
+    const mergedFeatures = [...new Set([...existingFeatures, 'chat', 'image'])]
+    await client.query(
+      `UPDATE subscription_plans SET feature_entitlements = $1::jsonb, updated_at = NOW() WHERE id = $2`,
+      [JSON.stringify({ ...fe, features: mergedFeatures, models: mergedModels }), plan.id],
+    )
+  }
 
   await client.query('COMMIT')
 
