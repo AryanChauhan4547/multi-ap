@@ -9,6 +9,7 @@ import {
   isOwnerAccount,
 } from '@/lib/access-control'
 import { isTestFixturePlan } from '@/lib/plan-catalog'
+import { chatModelLabel, getModelControlCapabilities } from '@/lib/model-capabilities'
 import { PremiumSubscriptionClient } from '@/components/premium-subscription-client'
 
 export const dynamic = 'force-dynamic'
@@ -40,23 +41,6 @@ export default async function PremiumSubscriptionPage() {
   const hasSub = Boolean(user.subscriptions[0])
   const entitlements = user.subscriptions[0]?.plan.featureEntitlements
 
-  const serializedModels = models.map((m) => ({
-    id: m.id,
-    displayName: m.displayName,
-    providerName: m.provider.name,
-    providerKey: m.provider.key,
-    providerModelId: m.providerModelId,
-    contextWindow: m.contextWindow,
-    inputPricePerMTok: m.inputPricePerMTok?.toString() ?? null,
-    outputPricePerMTok: m.outputPricePerMTok?.toString() ?? null,
-    currency: m.provider.costCurrency,
-    entitled:
-      (!hasSub && owner) ||
-      isChatModelEntitled(entitlements, `${m.provider.key}:${m.providerModelId}`) ||
-      (hasFeatureEntitlement(entitlements, 'image') &&
-        isModelEntitled(entitlements, `${m.provider.key}:${m.providerModelId}`)),
-  }))
-
   const tierOrder: Record<string, number> = { free: 0, pro: 1, ultra: 2 }
   const customerPlans = plans.filter((p) => !isTestFixturePlan(p))
   const orderedPlans = [...customerPlans].sort((a, b) => {
@@ -64,6 +48,43 @@ export default async function PremiumSubscriptionPage() {
     const rankB = tierOrder[b.key] ?? 99
     if (rankA !== rankB) return rankA - rankB
     return (a.monthlyPriceMinor ?? Number.MAX_SAFE_INTEGER) - (b.monthlyPriceMinor ?? Number.MAX_SAFE_INTEGER)
+  })
+
+  const freePlanSet = new Set(
+    ((orderedPlans.find((p) => p.key === 'free')?.featureEntitlements as { modelIds?: string[] } | null)?.modelIds) ?? [],
+  )
+  const proPlanSet = new Set(
+    ((orderedPlans.find((p) => p.key === 'pro')?.featureEntitlements as { modelIds?: string[] } | null)?.modelIds) ?? [],
+  )
+
+  const serializedModels = models.map((m) => {
+    const compositeKey = `${m.provider.key}:${m.providerModelId}`
+    const cap = m.capabilities && typeof m.capabilities === 'object' ? (m.capabilities as Record<string, unknown>) : null
+    const isImage = cap?.imageGeneration === true
+    const isReasoning = !isImage && getModelControlCapabilities(m.provider.key, m.providerModelId).supportsThinking
+    const requiredTier: 'Free' | 'Pro' | 'Ultra' = freePlanSet.has(compositeKey)
+      ? 'Free'
+      : proPlanSet.has(compositeKey)
+        ? 'Pro'
+        : 'Ultra'
+    return {
+      id: m.id,
+      displayName: chatModelLabel(m.displayName),
+      providerName: m.provider.name,
+      providerKey: m.provider.key,
+      providerModelId: m.providerModelId,
+      contextWindow: m.contextWindow,
+      inputPricePerMTok: m.inputPricePerMTok?.toString() ?? null,
+      outputPricePerMTok: m.outputPricePerMTok?.toString() ?? null,
+      currency: m.provider.costCurrency,
+      isImage,
+      isReasoning,
+      requiredTier,
+      entitled:
+        (!hasSub && owner) ||
+        isChatModelEntitled(entitlements, compositeKey) ||
+        (hasFeatureEntitlement(entitlements, 'image') && isModelEntitled(entitlements, compositeKey)),
+    }
   })
 
   const serializedPlans = orderedPlans.map((p) => ({

@@ -279,9 +279,15 @@ export async function POST(request: Request) {
     high: '[Effort: Very High] Perform deep, rigorous multi-angle analysis, verify edge cases, and explain trade-offs clearly.',
     maximum: '[Effort: Max] Deliver exhaustive, expert-level depth: explore edge cases, alternatives, step-by-step verification, and complete technical detail.',
   }
+  const speedSystemDirective: Record<'fast' | 'balanced' | 'quality', string> = {
+    fast: '[Speed: Fast] Minimize latency and token count. Answer directly with crisp bullet points or tight code first, and skip verbose preamble.',
+    balanced: '[Speed: Balanced] Deliver clear, structured answers balancing concise latency with thorough verification.',
+    quality: '[Speed: Quality] Prioritize exhaustive correctness, edge-case checks, deep reasoning verification, and complete examples.',
+  }
   const systemContextMessages: Array<{ role: 'system'; content: string }> = [
     { role: 'system', content: buildRuntimeDateContext(parsed.data.timezone) },
     { role: 'system', content: effortSystemDirective[effortLevel] },
+    { role: 'system', content: speedSystemDirective[speedPreference] },
     {
       role: 'system',
       content: [
@@ -553,7 +559,7 @@ export async function POST(request: Request) {
       messages,
       combinedSignal,
       candidateMaxOut,
-      { reasoningEffort },
+      { reasoningEffort, speedPreference },
     )
   }
 

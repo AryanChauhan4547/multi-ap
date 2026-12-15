@@ -146,8 +146,30 @@ export default function ChatWorkspace({
   const videoModel = models.find((model) => supportsChatImages(model.provider.key))
   const selectedModel = models.find((model) => model.id === modelId)
   const [effortByModel, setEffortByModel] = useState<Record<string, { effort: EffortLevel; speed: SpeedPreference }>>({})
-  const [searchMode, setSearchMode] = useState<'auto' | 'live' | 'off'>('auto')
+  const [searchMode, setSearchMode] = useState<'auto' | 'live' | 'off'>('live')
+  const effortTargetKey = autoMode ? 'auto' : (modelId || 'auto')
   const modelCaps = getModelControlCapabilities(selectedModel?.provider.key, selectedModel?.providerModelId)
+
+  useEffect(() => {
+    if (!effortTargetKey) return
+    try {
+      const raw = localStorage.getItem(`omni_effort_${effortTargetKey}`)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { effort?: EffortLevel; speed?: SpeedPreference }
+      if (parsed?.effort || parsed?.speed) {
+        setEffortByModel((cur) => {
+          if (cur[effortTargetKey]) return cur
+          return {
+            ...cur,
+            [effortTargetKey]: {
+              effort: parsed.effort ?? modelCaps.defaultEffort,
+              speed: parsed.speed ?? modelCaps.defaultSpeed,
+            },
+          }
+        })
+      }
+    } catch {}
+  }, [effortTargetKey, modelCaps.defaultEffort, modelCaps.defaultSpeed])
 
   useEffect(() => {
     let active = true
@@ -174,7 +196,7 @@ export default function ChatWorkspace({
     })
     return () => { active = false }
   }, [])
-  const savedEffort = modelId ? effortByModel[modelId] : undefined
+  const savedEffort = effortTargetKey ? effortByModel[effortTargetKey] : undefined
   const effortLevel = savedEffort?.effort ?? modelCaps.defaultEffort
   const speedPreference = savedEffort?.speed ?? modelCaps.defaultSpeed
   const selectedNeedsConsent = requiresTrainingConsent(selectedModel?.provider.key ?? '', selectedModel?.providerModelId ?? '')
@@ -1127,28 +1149,25 @@ export default function ChatWorkspace({
                 <span>Web: {searchMode === 'auto' ? 'Auto' : searchMode === 'live' ? 'Live' : 'Off'}</span>
               </button>
               <ModelEffortSelector
-                modelName={selectedModel?.displayName}
+                modelName={autoMode ? 'Auto route' : selectedModel?.displayName}
                 capabilities={modelCaps}
                 effort={effortLevel}
                 speed={speedPreference}
                 onEffortChange={(next) => {
-                  if (!modelId) return
-                  setEffortByModel((cur) => ({ ...cur, [modelId]: { effort: next, speed: speedPreference } }))
-                  try { localStorage.setItem(`omni_effort_${modelId}`, JSON.stringify({ effort: next, speed: speedPreference })) } catch {}
+                  setEffortByModel((cur) => ({ ...cur, [effortTargetKey]: { effort: next, speed: speedPreference } }))
+                  try { localStorage.setItem(`omni_effort_${effortTargetKey}`, JSON.stringify({ effort: next, speed: speedPreference })) } catch {}
                 }}
                 onSpeedChange={(next) => {
-                  if (!modelId) return
-                  setEffortByModel((cur) => ({ ...cur, [modelId]: { effort: effortLevel, speed: next } }))
-                  try { localStorage.setItem(`omni_effort_${modelId}`, JSON.stringify({ effort: effortLevel, speed: next })) } catch {}
+                  setEffortByModel((cur) => ({ ...cur, [effortTargetKey]: { effort: effortLevel, speed: next } }))
+                  try { localStorage.setItem(`omni_effort_${effortTargetKey}`, JSON.stringify({ effort: effortLevel, speed: next })) } catch {}
                 }}
                 onReset={() => {
-                  if (!modelId) return
                   setEffortByModel((cur) => {
                     const next = { ...cur }
-                    delete next[modelId]
+                    delete next[effortTargetKey]
                     return next
                   })
-                  try { localStorage.removeItem(`omni_effort_${modelId}`) } catch {}
+                  try { localStorage.removeItem(`omni_effort_${effortTargetKey}`) } catch {}
                 }}
                 disabled={busy || recommending}
               />

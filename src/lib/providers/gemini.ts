@@ -15,11 +15,22 @@ export class GeminiGenerateContentAdapter implements TextProviderAdapter {
     this.apiKey = apiKey
   }
 
-  async streamText(modelId: string, messages: ChatInputMessage[], signal?: AbortSignal, maxOutputTokens = 1024): Promise<Response> {
+  async streamText(
+    modelId: string,
+    messages: ChatInputMessage[],
+    signal?: AbortSignal,
+    maxOutputTokens = 1024,
+    options?: {
+      reasoningEffort?: 'none' | 'low' | 'medium' | 'high'
+      speedPreference?: 'fast' | 'balanced' | 'quality'
+    },
+  ): Promise<Response> {
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout
     const system = messages.filter((message) => message.role === 'system').map((message) => message.content).join('\n')
     const conversation = messages.filter((message) => message.role !== 'system')
+    const temperature =
+      options?.speedPreference === 'fast' ? 0.25 : options?.speedPreference === 'quality' ? 0.7 : 0.5
     const endpoint = new URL(`${API_URL}${encodeURIComponent(modelId)}:streamGenerateContent`)
     endpoint.searchParams.set('alt', 'sse')
     return fetch(endpoint, {
@@ -40,7 +51,7 @@ export class GeminiGenerateContentAdapter implements TextProviderAdapter {
             ...[...(message.images ?? []), ...(message.videos ?? [])].map((image) => ({ inlineData: { mimeType: image.mimeType, data: image.data } })),
           ],
         })),
-        generationConfig: { maxOutputTokens },
+        generationConfig: { maxOutputTokens, temperature },
       }),
     })
   }

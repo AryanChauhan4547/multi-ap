@@ -1,3 +1,8 @@
+/** Strip provider-noise suffixes such as `:free`, `(Free)`, `(Latest)`, `(Local)`. */
+export function chatModelLabel(name: string): string {
+  return name.replace(/:free\b|\s*\((?:latest|local|free)\)|\s*·\s*(?:local|free)\b/gi, '').trim()
+}
+
 /**
  * Interpret persisted model capabilities conservatively while preserving
  * compatibility with older registry rows that predate capability metadata.
@@ -41,12 +46,21 @@ export function getModelControlCapabilities(providerKey?: string, providerModelI
   const model = (providerModelId || '').toLowerCase()
 
   const isReasoningModel =
-    model.includes('qwen3.5') ||
+    model.includes('qwen3') ||
     model.includes('deepseek') ||
     model.includes('claude') ||
     model.includes('gemini') ||
+    model.includes('gpt-5') ||
     model.includes('gpt-6') ||
-    model.includes('grok')
+    model.includes('gpt-oss') ||
+    model.includes('grok') ||
+    model.includes('kimi') ||
+    model.includes('glm') ||
+    model.includes('nemotron') ||
+    model.includes('reasoning') ||
+    model.includes('minimax') ||
+    model.includes('step-5') ||
+    model.includes('muse')
 
   if (key === 'ollama') {
     return {

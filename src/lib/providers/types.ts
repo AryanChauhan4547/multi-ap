@@ -49,6 +49,9 @@ export interface TextProviderAdapter {
     messages: ChatInputMessage[],
     signal?: AbortSignal,
     maxOutputTokens?: number,
-    options?: { reasoningEffort?: 'none' | 'low' | 'medium' | 'high' },
+    options?: {
+      reasoningEffort?: 'none' | 'low' | 'medium' | 'high'
+      speedPreference?: 'fast' | 'balanced' | 'quality'
+    },
   ): Promise<Response>
 }

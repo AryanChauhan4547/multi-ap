@@ -34,31 +34,58 @@ interface PlanItem {
   featureEntitlements: { features?: string[]; modelIds?: string[] } | null
 }
 
-const TIER_HIGHLIGHTS: Record<string, { bullets: string[] }> = {
-  free: {
-    bullets: [
-      '10 starter chat models (Gemini Lite, Groq 20B, Cohere R7B)',
-      '150,000 monthly token limit (~5K / day)',
-      'Strict per-model daily quota caps',
-      'No Image Studio generation or 18+ Video access',
-    ],
-  },
-  pro: {
-    bullets: [
-      '1,500,000 monthly token limit (10× Free)',
-      '30+ flagship & reasoning chat models',
-      '1 Image Studio generation model (NVIDIA SANA 1.6B)',
-      'Deep Research, Projects, Knowledge Base & Workflows',
-    ],
-  },
-  ultra: {
-    bullets: [
-      '5,000,000 monthly token limit + maximum daily caps',
-      'All 50+ chat models & all 4 Image Studio generators',
-      'Agents, Data Lab & Priority Auto-Failover Routing',
-      'Full 18+ Video Search & Unrestricted Media Studio',
-    ],
-  },
+function buildDynamicTierBullets(plan: PlanItem, models: ModelItem[]): { bullets: string[]; chatCount: number; imgCount: number } {
+  const allowedIds = new Set(plan.featureEntitlements?.modelIds ?? [])
+  const scopedModels =
+    plan.key === 'ultra' && allowedIds.size === 0
+      ? models
+      : models.filter((m) => allowedIds.has(`${m.providerKey}:${m.providerModelId}`))
+  const chatCount = scopedModels.filter((m) => !m.isImage).length
+  const imgCount = scopedModels.filter((m) => m.isImage).length
+  const providerCount = new Set(scopedModels.map((m) => m.providerName)).size
+  const tokenStr = Number(plan.monthlyTokenAllowance || 0).toLocaleString('en-IN')
+
+  if (plan.key === 'free') {
+    return {
+      chatCount,
+      imgCount,
+      bullets: [
+        `${chatCount || allowedIds.size} live-verified chat models (0 broken redirects)`,
+        `${tokenStr} monthly tokens with per-model daily quota protection`,
+        'Always-Live Web Search & Effort / Reasoning / Speed controls',
+        'No Image Studio generation, Compare Models, or 18+ Video access',
+      ],
+    }
+  }
+  if (plan.key === 'pro') {
+    return {
+      chatCount,
+      imgCount,
+      bullets: [
+        `${chatCount} verified chat models across ${providerCount || 5} live providers`,
+        `${imgCount} Image Studio generator${imgCount === 1 ? ' (NVIDIA SANA 1.6B)' : 's'} included`,
+        'Compare Models (2–4 parallel models), Deep Research, Projects & Workflows',
+        `${tokenStr} monthly tokens (10× Free) with priority Effort & Speed tuning`,
+      ],
+    }
+  }
+  if (plan.key === 'ultra') {
+    return {
+      chatCount,
+      imgCount,
+      bullets: [
+        `All ${chatCount} verified Chat models + all ${imgCount} Image Studio engines`,
+        'Compare Models Arena (up to 4 models + AI Consensus Verdict)',
+        'Agents, Data Lab, Priority Auto-Failover & full 18+ Video Search',
+        `${tokenStr} monthly tokens with maximum daily & weekly quota caps`,
+      ],
+    }
+  }
+  return {
+    chatCount,
+    imgCount,
+    bullets: plan.featureEntitlements?.features ?? ['Standard workspace access'],
+  }
 }
 
 function formatPlanAmount(minor: number, currency: string): string {
@@ -90,6 +117,9 @@ interface ModelItem {
   inputPricePerMTok: string | null
   outputPricePerMTok: string | null
   currency: string
+  isImage?: boolean
+  isReasoning?: boolean
+  requiredTier?: 'Free' | 'Pro' | 'Ultra'
   entitled: boolean
 }
 
@@ -174,7 +204,8 @@ export function PremiumSubscriptionClient({
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null)
   const [status, setStatus] = useState<{ tone: 'info' | 'success' | 'error'; text: string } | null>(null)
   const [modelQuery, setModelQuery] = useState('')
-  const [entitlementFilter, setEntitlementFilter] = useState<'all' | 'included'>('all')
+  const [entitlementFilter, setEntitlementFilter] = useState<'all' | 'included' | 'chat' | 'image'>('all')
+  const [providerFilter, setProviderFilter] = useState<string>('all')
   const plansGridRef = useRef<HTMLDivElement>(null)
   const sectionTabRef = useRef<HTMLDivElement>(null)
   const sectionBtnRefs = useRef<Record<'plans' | 'models', HTMLButtonElement | null>>({
@@ -249,10 +280,20 @@ export function PremiumSubscriptionClient({
     e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`)
   }
 
+  const modelStats = useMemo(() => {
+    const chatCount = models.filter((m) => !m.isImage).length
+    const imageCount = models.filter((m) => m.isImage).length
+    const providers = [...new Set(models.map((m) => m.providerName))].sort()
+    return { chatCount, imageCount, providers }
+  }, [models])
+
   const filteredModels = useMemo(() => {
     const q = modelQuery.trim().toLowerCase()
     return models.filter((m) => {
       if (entitlementFilter === 'included' && !m.entitled) return false
+      if (entitlementFilter === 'chat' && m.isImage) return false
+      if (entitlementFilter === 'image' && !m.isImage) return false
+      if (providerFilter !== 'all' && m.providerName !== providerFilter) return false
       if (!q) return true
       return (
         m.displayName.toLowerCase().includes(q) ||
@@ -260,7 +301,7 @@ export function PremiumSubscriptionClient({
         m.providerModelId.toLowerCase().includes(q)
       )
     })
-  }, [models, modelQuery, entitlementFilter])
+  }, [models, modelQuery, entitlementFilter, providerFilter])
 
   async function handleCheckout(planId: string) {
     setBusyPlanId(planId)
@@ -536,11 +577,11 @@ export function PremiumSubscriptionClient({
                           const isPaid = typeof amountMinor === 'number' && amountMinor > 0
                           const monthlyEquivalentMinor =
                             isPaid && interval === 'YEARLY' ? Math.round(amountMinor / 12) : amountMinor
-                          const tierMeta = TIER_HIGHLIGHTS[plan.key]
+                          const tierMeta = buildDynamicTierBullets(plan, models)
                           const isCurrent =
                             (currentSubscription?.planId === plan.id && currentSubscription.status === 'ACTIVE') ||
                             (!currentSubscription && plan.key === 'free')
-                          const features = tierMeta?.bullets ?? plan.featureEntitlements?.features ?? []
+                          const features = tierMeta.bullets
                           const entitledModelCount = plan.featureEntitlements?.modelIds?.length ?? 0
 
                           return (
@@ -601,11 +642,20 @@ export function PremiumSubscriptionClient({
                             <span className="omni-badge font-mono text-[11px]">
                               {Number(plan.monthlyTokenAllowance).toLocaleString('en-IN')} tokens / mo
                             </span>
-                            {entitledModelCount > 0 && (
+                            {tierMeta.chatCount > 0 && (
+                              <span className="omni-badge font-mono text-[11px]">
+                                {tierMeta.chatCount} chat
+                              </span>
+                            )}
+                            {tierMeta.imgCount > 0 ? (
+                              <span className="omni-badge font-mono text-[11px]">
+                                {tierMeta.imgCount} image
+                              </span>
+                            ) : entitledModelCount > 0 ? (
                               <span className="omni-badge font-mono text-[11px]">
                                 {entitledModelCount} models
                               </span>
-                            )}
+                            ) : null}
                           </div>
 
                           <ul className="mt-5 space-y-2.5 border-t border-[var(--omni-border)] pt-4">
@@ -666,14 +716,15 @@ export function PremiumSubscriptionClient({
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold tracking-tight text-[var(--omni-text)]">
-                Model Entitlement Matrix
+                Live Model Entitlement Matrix
               </h2>
               <p className="text-xs text-[var(--omni-text-muted)]">
-                Operational models active on the platform, token pricing, and your current plan entitlement.
+                {modelStats.chatCount} Chat models &amp; {modelStats.imageCount} Image Studio engines across{' '}
+                {modelStats.providers.length} active providers — live from PostgreSQL.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-56">
+              <div className="relative w-52">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--omni-text-subtle)]" />
                 <Input
                   value={modelQuery}
@@ -683,29 +734,39 @@ export function PremiumSubscriptionClient({
                   aria-label="Filter models"
                 />
               </div>
-              <div className="inline-flex rounded-lg border border-[var(--omni-border)] bg-[var(--omni-surface)] p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setEntitlementFilter('all')}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                    entitlementFilter === 'all'
-                      ? 'bg-[var(--omni-surface-2)] text-[var(--omni-text)]'
-                      : 'text-[var(--omni-text-muted)] hover:text-[var(--omni-text)]'
-                  }`}
-                >
-                  All ({models.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEntitlementFilter('included')}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                    entitlementFilter === 'included'
-                      ? 'bg-[var(--omni-surface-2)] text-[var(--omni-text)]'
-                      : 'text-[var(--omni-text-muted)] hover:text-[var(--omni-text)]'
-                  }`}
-                >
-                  Included ({models.filter((m) => m.entitled).length})
-                </button>
+              <select
+                value={providerFilter}
+                onChange={(e) => setProviderFilter(e.target.value)}
+                aria-label="Filter by provider"
+                className="h-8 rounded-lg border border-[var(--omni-border)] bg-[var(--omni-surface)] px-2.5 text-xs text-[var(--omni-text)]"
+              >
+                <option value="all">All Providers ({modelStats.providers.length})</option>
+                {modelStats.providers.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+              <div className="inline-flex flex-wrap rounded-lg border border-[var(--omni-border)] bg-[var(--omni-surface)] p-0.5 text-xs">
+                {(
+                  [
+                    ['all', `All (${models.length})`],
+                    ['chat', `Chat (${modelStats.chatCount})`],
+                    ['image', `Image (${modelStats.imageCount})`],
+                    ['included', `Included (${models.filter((m) => m.entitled).length})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setEntitlementFilter(key)}
+                    className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors ${
+                      entitlementFilter === key
+                        ? 'bg-[var(--omni-surface-2)] text-[var(--omni-text)]'
+                        : 'text-[var(--omni-text-muted)] hover:text-[var(--omni-text)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -718,9 +779,9 @@ export function PremiumSubscriptionClient({
                     <tr className="border-b border-[var(--omni-border)] bg-[var(--omni-surface-2)]/50 text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--omni-text-subtle)]">
                       <th className="px-4 py-3">Model</th>
                       <th className="px-4 py-3">Provider</th>
-                      <th className="px-4 py-3">Context</th>
-                      <th className="px-4 py-3 text-right">Input / 1M</th>
-                      <th className="px-4 py-3 text-right">Output / 1M</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">Context / Specs</th>
+                      <th className="px-4 py-3">Minimum Tier</th>
                       <th className="px-4 py-3 text-right">Entitlement</th>
                     </tr>
                   </thead>
@@ -739,14 +800,26 @@ export function PremiumSubscriptionClient({
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[var(--omni-text-muted)]">
                           {m.providerName}
                         </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <span
+                            className={`inline-flex rounded-md border px-2 py-0.5 text-[10px] font-medium ${
+                              m.isImage
+                                ? 'border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300'
+                                : m.isReasoning
+                                  ? 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                                  : 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                            }`}
+                          >
+                            {m.isImage ? 'Image Gen' : m.isReasoning ? 'Reasoning Chat' : 'Chat'}
+                          </span>
+                        </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono tabular-nums text-[var(--omni-text-muted)]">
-                          {m.contextWindow ? `${(m.contextWindow / 1000).toFixed(0)}k` : '—'}
+                          {m.isImage ? 'Visual Engine' : m.contextWindow ? `${(m.contextWindow / 1000).toFixed(0)}k ctx` : 'Standard'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">
-                          {m.inputPricePerMTok ? `${m.currency} ${m.inputPricePerMTok}` : 'Included'}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums text-[var(--omni-text-muted)]">
-                          {m.outputPricePerMTok ? `${m.currency} ${m.outputPricePerMTok}` : 'Included'}
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <span className="rounded-md border border-[var(--omni-border)] bg-[var(--omni-surface-2)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--omni-text-2)]">
+                            {m.requiredTier ?? 'Ultra'}
+                          </span>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
                           <span

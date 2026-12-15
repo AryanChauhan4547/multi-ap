@@ -49,7 +49,10 @@ export class GroqChatAdapter implements TextProviderAdapter {
     messages: ChatInputMessage[],
     signal?: AbortSignal,
     maxOutputTokens = 1024,
-    options?: { reasoningEffort?: 'none' | 'low' | 'medium' | 'high' },
+    options?: {
+      reasoningEffort?: 'none' | 'low' | 'medium' | 'high'
+      speedPreference?: 'fast' | 'balanced' | 'quality'
+    },
   ): Promise<Response> {
     const modelMaxTokens =
       modelId === 'allam-2-7b'
@@ -58,10 +61,21 @@ export class GroqChatAdapter implements TextProviderAdapter {
           ? 16384
           : 65536
     const boundedMaxTokens = Math.max(1, Math.min(maxOutputTokens, modelMaxTokens))
+    const temperature =
+      options?.speedPreference === 'fast' ? 0.25 : options?.speedPreference === 'quality' ? 0.7 : 0.5
+    const supportsReasoningEffort = modelId.startsWith('openai/gpt-oss')
+    const mappedEffort =
+      options?.reasoningEffort === 'high'
+        ? 'high'
+        : options?.reasoningEffort === 'medium'
+          ? 'medium'
+          : 'low'
     return this.request({
       model: modelId,
       messages: messages.map(({ role, content }) => ({ role, content })),
       max_tokens: boundedMaxTokens,
+      temperature,
+      ...(supportsReasoningEffort ? { reasoning_effort: mappedEffort } : {}),
       stream: true,
       stream_options: { include_usage: true },
     }, signal)

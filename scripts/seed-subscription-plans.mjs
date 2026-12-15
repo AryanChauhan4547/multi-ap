@@ -113,12 +113,11 @@ try {
   const proModelIds = operationalModelIds.filter((k) => PRO_MODEL_ALLOWLIST.has(k))
   const ultraModelIds = operationalModelIds
 
-  // Realistic real-world monthly token budgets + strict feature & model tiering
   const plans = [
     {
       key: 'free',
       name: 'Free',
-      description: '10 starter chat models and strict daily limits with 150,000 tokens / month. No Image Generation or 18+ Video.',
+      description: `${freeModelIds.length} verified starter chat models with daily quota caps and 150,000 tokens / month. No Image Studio or 18+ Video.`,
       currency: 'INR',
       monthlyPriceMinor: 0,
       yearlyPriceMinor: 0,
@@ -129,7 +128,7 @@ try {
     {
       key: 'pro',
       name: 'Pro',
-      description: 'Pro creators & builders: 30+ chat models, 1 Image Studio model (NVIDIA SANA 1.6B), Research, Coding, Projects & Knowledge Base.',
+      description: `Pro creators & builders: ${proModelIds.length} verified models (chat + NVIDIA SANA 1.6B image gen), Compare Models, Deep Research & Projects.`,
       currency: 'INR',
       monthlyPriceMinor: 240000, // ₹2,400 / mo
       yearlyPriceMinor: 2304000, // ₹23,040 / yr (₹1,920 / mo · 20% off)
@@ -140,7 +139,7 @@ try {
     {
       key: 'ultra',
       name: 'Ultra',
-      description: 'Everything unlocked: all 130+ chat & image generation models, Data Lab, Agents & full 18+ Video Search with 5,000,000 tokens / month.',
+      description: `All ${ultraModelIds.length} live-verified models (chat + Image Studio engines), 4-model Compare Arena, Agents, Data Lab & full 18+ Video Search with 5,000,000 tokens / month.`,
       currency: 'INR',
       monthlyPriceMinor: 650000, // ₹6,500 / mo
       yearlyPriceMinor: 6240000, // ₹62,400 / yr (₹5,200 / mo · 20% off)

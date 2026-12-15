@@ -166,14 +166,21 @@ export class OpenAICompatibleChatAdapter implements TextProviderAdapter {
     messages: ChatInputMessage[],
     signal?: AbortSignal,
     maxOutputTokens = 1024,
+    options?: {
+      reasoningEffort?: 'none' | 'low' | 'medium' | 'high'
+      speedPreference?: 'fast' | 'balanced' | 'quality'
+    },
   ): Promise<Response> {
     const { maxTokensCap, includeStreamUsage } = await this.resolveEndpointAndHeaders(signal)
     const boundedMaxTokens = Math.max(1, Math.min(maxOutputTokens, maxTokensCap))
+    const temperature =
+      options?.speedPreference === 'fast' ? 0.25 : options?.speedPreference === 'quality' ? 0.7 : 0.5
     return this.request(
       {
         model: modelId,
         messages: messages.map(({ role, content }) => ({ role, content })),
         max_tokens: boundedMaxTokens,
+        temperature,
         stream: true,
         ...(includeStreamUsage ? { stream_options: { include_usage: true } } : {}),
       },

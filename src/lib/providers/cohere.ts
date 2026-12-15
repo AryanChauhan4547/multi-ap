@@ -56,13 +56,20 @@ export class CohereChatAdapter implements TextProviderAdapter {
     messages: ChatInputMessage[],
     signal?: AbortSignal,
     maxOutputTokens = 1024,
+    options?: {
+      reasoningEffort?: 'none' | 'low' | 'medium' | 'high'
+      speedPreference?: 'fast' | 'balanced' | 'quality'
+    },
   ): Promise<Response> {
     const boundedMaxTokens = Math.max(1, Math.min(maxOutputTokens, 4096))
+    const temperature =
+      options?.speedPreference === 'fast' ? 0.25 : options?.speedPreference === 'quality' ? 0.7 : 0.5
     return this.request(
       {
         model: modelId,
         messages: messages.map(({ role, content }) => ({ role, content })),
         max_tokens: boundedMaxTokens,
+        temperature,
         stream: true,
       },
       'text/event-stream',

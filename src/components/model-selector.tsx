@@ -8,9 +8,8 @@ import { ModelSelectionMorph } from '@/components/motion/ai-workflow/ModelSelect
 import { usePresenceState } from '@/lib/motion/presence'
 import { useMotion } from '@/providers/MotionProvider'
 
-export function chatModelLabel(name: string) {
-  return name.replace(/:free\b|\s*\((?:latest|local|free)\)|\s*·\s*(?:local|free)\b/gi, '').trim()
-}
+import { chatModelLabel } from '@/lib/model-capabilities'
+export { chatModelLabel }
 
 type Model = {
   id: string

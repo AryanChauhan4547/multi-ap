@@ -18,7 +18,7 @@ const DEEP_REASONING_RE =
 export function classifyChatRequest(
   prompt: string,
   effortLevel?: string,
-  searchMode: SearchModePreference = 'auto',
+  searchMode: SearchModePreference = 'live',
 ): RequestRouteKind {
   const trimmed = prompt.trim()
   if (!trimmed) return 'fast'
