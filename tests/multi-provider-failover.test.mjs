@@ -25,7 +25,7 @@ function responseFromChunks(chunks) {
 }
 
 test('all FREE_TIER_MODELS and MODEL_LINEUP labels contain zero Free text', () => {
-  assert.equal(FREE_TIER_MODELS.length, 117)
+  assert.equal(FREE_TIER_MODELS.length, 118)
   for (const model of [...MODEL_LINEUP, ...FREE_TIER_MODELS]) {
     assert.equal(/\bfree\b/i.test(model.label), false, `Found "Free" in ${model.label}`)
   }

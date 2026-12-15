@@ -581,6 +581,7 @@ try {
     { modelId: 'gpt-oss-20b', displayName: 'OVH · GPT-OSS 20B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'Qwen3.8-27B', displayName: 'OVH · Qwen 3.8 27B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'Qwen3.6-27B', displayName: 'OVH · Qwen 3.6 27B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'qwen3.6-35b-a3b', displayName: 'OVH · Qwen 3.6 35B A3B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'Qwen3.5-9B', displayName: 'OVH · Qwen 3.5 9B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'Qwen2.5-VL-72B-Instruct', displayName: 'OVH · Qwen 2.5 VL 72B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'qwen3-vl-30b-a3b', displayName: 'OVH · Qwen 3 VL 30B', contextWindow: 131072, maxOutputTokens: 8192 },

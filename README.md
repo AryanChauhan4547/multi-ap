@@ -104,7 +104,12 @@ npm run db:deploy
 
 The test command runs the Node.js test files under tests/*.test.mjs. Other scripts may need a configured database or service. Run checks against your current checkout and report the actual result; this README does not imply that a command has passed in every environment.
 
-## Deployment
+## Live Application & Deployment
+
+- **Active Local Runtime:** `http://127.0.0.1:3000` (standalone Next.js server backed by local PostgreSQL).
+- **Public Live Link Setup:** No public cloud domain or tunnel is attached to this checkout yet. To publish a live URL and display it at the top of this repository:
+  - **Quick HTTPS Tunnel:** Install `cloudflared` (`brew install cloudflared`) and run `cloudflared tunnel --url http://127.0.0.1:3000`, or deploy the container/Next.js build to Vercel, Fly.io, Railway, or a TLS reverse proxy.
+  - **Attach URL to GitHub:** Once you have a live HTTPS domain, update your GitHub repository homepage link with `gh repo edit AryanChauhan4547/multi-ap --homepage "https://your-live-domain"`.
 
 The repository includes a multi-stage Dockerfile and a Compose configuration for PostgreSQL, migrations, and the application. Deployment requires environment-specific setup, including a database, a secure authentication secret, a trusted HTTPS URL, and any email or provider services you intend to enable.
 
@@ -126,31 +131,26 @@ Use the deployment guide for exact environment variables and owner bootstrap. Do
 - Configure trusted proxy and host settings only for infrastructure that enforces them.
 - Treat provider and guest features as deployment-sensitive; read the security notes and roadmap.
 - Do not put real user data or secrets into demo environments.
-- Report vulnerabilities privately using the process in [security documentation](docs/security/).
+- Report vulnerabilities privately using the process in [SECURITY.md](./SECURITY.md) and [security documentation](docs/security/).
 
-## Contributing
+## Ownership & Proprietary License
 
-Focused issues and pull requests are welcome.
-
-1. Read [Development Status](DEVELOPMENT_STATUS.md) and the relevant roadmap entry before starting work.
-2. Open an issue for larger changes so behavior and boundaries can be discussed.
-3. Keep pull requests focused and explain the user-visible effect and design choices.
-4. Add or update tests for changed behavior, especially provider failures, authorization, data isolation, and usage accounting.
-5. Run relevant type, lint, test, and build checks, and list the commands and results in the pull request.
-6. Keep credentials, generated files, local databases, and unrelated formatting changes out of the patch.
+- **License:** Protected under [`LICENSE`](./LICENSE) (**All Rights Reserved** by Aryan Chauhan / `@AryanChauhan4547`). Public visibility is for portfolio showcase and inspection only; cloning, hosting, copying, or redistributing for third-party deployment is not permitted without written permission.
+- **Repository Security:** Enforced via [`CODEOWNERS`](./.github/CODEOWNERS) (`* @AryanChauhan4547`), [`SECURITY.md`](./SECURITY.md), and protected `main` branch rules (force-push and deletion disabled).
 
 ## Project documentation
 
 - [Development status](DEVELOPMENT_STATUS.md)
 - [Development roadmap](docs/development-roadmap.md)
 - [Deployment setup](docs/deployment/setup.md)
-- [Security documentation](docs/security/)
+- [Security policy & ownership](SECURITY.md)
+- [Proprietary license](LICENSE)
 - [Environment variable reference](.env.example)
 
 ---
 
 <div align="center">
 
-Built in public by [Aryan Chauhan](https://github.com/AryanChauhan4547) · Contributions and thoughtful feedback are welcome.
+Developed & owned by [Aryan Chauhan](https://github.com/AryanChauhan4547) · All Rights Reserved.
 
 </div>

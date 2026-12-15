@@ -120,6 +120,7 @@ export const FREE_TIER_MODELS = [
   { key: 'ovhcloud', label: 'OVH · GPT-OSS 20B', modelId: 'gpt-oss-20b' },
   { key: 'ovhcloud', label: 'OVH · Qwen 3.8 27B', modelId: 'Qwen3.8-27B' },
   { key: 'ovhcloud', label: 'OVH · Qwen 3.6 27B', modelId: 'Qwen3.6-27B' },
+  { key: 'ovhcloud', label: 'OVH · Qwen 3.6 35B A3B', modelId: 'qwen3.6-35b-a3b' },
   { key: 'ovhcloud', label: 'OVH · Qwen 3.5 9B', modelId: 'Qwen3.5-9B' },
   { key: 'ovhcloud', label: 'OVH · Qwen 2.5 VL 72B', modelId: 'Qwen2.5-VL-72B-Instruct' },
   { key: 'ovhcloud', label: 'OVH · Qwen 3 VL 30B', modelId: 'qwen3-vl-30b-a3b' },

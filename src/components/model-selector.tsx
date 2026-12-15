@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, Cpu, Lock, Sparkles } from 'lucide-react'
+import { Check, ChevronDown, Cpu, Lock, Search, Sparkles } from 'lucide-react'
 import { FLAGSHIP_MODELS } from '@/lib/flagship-models'
 import { ModelSelectionMorph } from '@/components/motion/ai-workflow/ModelSelectionMorph'
 import { usePresenceState } from '@/lib/motion/presence'
@@ -147,7 +147,72 @@ function ProviderEmblem({ providerKey, animated }: { providerKey: string; animat
   )
 }
 
-export function ModelSelector({
+interface ModelOptionRowProps {
+  opt: SelectableOption
+  idx: number
+  isSelected: boolean
+  isKeyboardFocused: boolean
+  onSelect: (opt: SelectableOption) => void
+}
+
+const ModelOptionRow = memo(function ModelOptionRow({
+  opt,
+  idx,
+  isSelected,
+  isKeyboardFocused,
+  onSelect,
+}: ModelOptionRowProps) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={isSelected}
+      disabled={opt.disabled}
+      data-model-opt-idx={idx}
+      data-motion-id={idx === 0 ? 'MOTION-0130' : isKeyboardFocused ? 'MOTION-0129' : undefined}
+      onClick={() => onSelect(opt)}
+      className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-45 ${
+        isSelected
+          ? 'bg-[var(--ds-accent-soft)] text-[var(--ds-text)]'
+          : isKeyboardFocused
+            ? 'bg-[var(--ds-hover)] text-[var(--ds-text)]'
+            : 'text-[var(--ds-text-2)] hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)]'
+      }`}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel-2)]">
+          <ProviderEmblem providerKey={opt.providerKey} animated={false} />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-medium text-[var(--ds-text)]">{opt.label}</p>
+          <p className="truncate text-[10px] text-[var(--ds-text-3)]">{opt.providerName}</p>
+        </div>
+      </div>
+      {isSelected && (
+        <Check
+          className="h-3.5 w-3.5 shrink-0 text-[var(--ds-accent)]"
+          strokeWidth={2.25}
+          aria-hidden="true"
+        />
+      )}
+    </button>
+  )
+})
+
+function areModelSelectorPropsEqual(prev: ModelSelectorProps, next: ModelSelectorProps): boolean {
+  return (
+    prev.models === next.models &&
+    prev.modelId === next.modelId &&
+    prev.autoMode === next.autoMode &&
+    prev.selectedNeedsConsent === next.selectedNeedsConsent &&
+    prev.trainingConsent === next.trainingConsent &&
+    prev.busy === next.busy &&
+    prev.recommending === next.recommending &&
+    prev.hasMedia === next.hasMedia
+  )
+}
+
+export const ModelSelector = memo(function ModelSelector({
   models,
   modelId,
   setModelId,
@@ -163,30 +228,33 @@ export function ModelSelector({
   const { effectiveQuality } = useMotion()
   const animated = effectiveQuality !== 'static'
   const [open, setOpen] = useState(false)
-  const presence = usePresenceState(open, 200)
-  const [highlightedIdx, setHighlightedIdx] = useState(0)
+  const presence = usePresenceState(open, 180)
+  const [searchQuery, setSearchQuery] = useState('')
+  const deferredQuery = useDeferredValue(searchQuery.trim().toLowerCase())
+  const [keyboardIdx, setKeyboardIdx] = useState(-1)
   const [coords, setCoords] = useState<{ top?: number; bottom?: number; left: number; openUp: boolean }>({
     left: 16,
     bottom: 80,
     openUp: true,
   })
-  const [pillRect, setPillRect] = useState<{ top: number; height: number; visible: boolean }>({
-    top: 0,
-    height: 36,
-    visible: false,
-  })
+
+  const callbacksRef = useRef({ setModelId, setAutoMode, setTrainingConsent })
+  useEffect(() => {
+    callbacksRef.current = { setModelId, setAutoMode, setTrainingConsent }
+  }, [setModelId, setAutoMode, setTrainingConsent])
 
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
-  const selectedModel = models.find((model) => model.id === modelId)
+  const selectedModel = useMemo(() => models.find((model) => model.id === modelId), [models, modelId])
   const isAuto = autoMode && !hasMedia
   const label = isAuto ? 'Auto route' : chatModelLabel(selectedModel?.displayName ?? 'Choose model')
   const activeProviderKey = isAuto ? 'auto' : selectedModel?.provider.key ?? 'local'
   const controlDisabled = busy || recommending
 
-  const options = useMemo<SelectableOption[]>(() => {
+  const allOptions = useMemo<SelectableOption[]>(() => {
     const autoOpt: SelectableOption = {
       kind: 'auto',
       value: 'auto',
@@ -207,6 +275,16 @@ export function ModelSelector({
     return [autoOpt, ...modelOpts]
   }, [hasMedia, models, selectedNeedsConsent])
 
+  const options = useMemo<SelectableOption[]>(() => {
+    if (!deferredQuery) return allOptions
+    return allOptions.filter(
+      (opt) =>
+        opt.label.toLowerCase().includes(deferredQuery) ||
+        opt.providerName.toLowerCase().includes(deferredQuery) ||
+        opt.providerKey.toLowerCase().includes(deferredQuery),
+    )
+  }, [allOptions, deferredQuery])
+
   const unavailableLineup = useMemo(
     () =>
       FLAGSHIP_MODELS.filter(
@@ -216,18 +294,16 @@ export function ModelSelector({
     [models],
   )
 
-  const highlightedIdxRef = useRef(highlightedIdx)
+  const keyboardIdxRef = useRef(keyboardIdx)
   const optionsRef = useRef(options)
-  const currentValueRef = useRef(isAuto ? 'auto' : modelId)
 
   useEffect(() => {
-    highlightedIdxRef.current = highlightedIdx
-  }, [highlightedIdx])
+    keyboardIdxRef.current = keyboardIdx
+  }, [keyboardIdx])
 
   useEffect(() => {
     optionsRef.current = options
-    currentValueRef.current = isAuto ? 'auto' : modelId
-  }, [isAuto, modelId, options])
+  }, [options])
 
   const updateAnchor = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect()
@@ -235,7 +311,7 @@ export function ModelSelector({
     const panelWidth = Math.min(352, window.innerWidth - 24)
     const spaceAbove = rect.top
     const spaceBelow = window.innerHeight - rect.bottom
-    const openUp = spaceAbove > 280 || spaceAbove >= spaceBelow
+    const openUp = spaceAbove > 300 || spaceAbove >= spaceBelow
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - panelWidth - 12))
     const next: { top?: number; bottom?: number; left: number; openUp: boolean } = openUp
       ? { left, bottom: Math.max(12, window.innerHeight - rect.top + 8), openUp: true }
@@ -250,42 +326,61 @@ export function ModelSelector({
     )
   }, [])
 
-  const selectOption = useCallback(
-    (opt: SelectableOption) => {
-      if (opt.disabled) return
-      if (opt.kind === 'auto') {
-        setAutoMode(true)
-      } else {
-        setAutoMode(false)
-        setModelId(opt.value)
-        setTrainingConsent(false)
-      }
-      setOpen(false)
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(
-          new CustomEvent('omni:model-switched', {
-            detail: { modelId: opt.value, providerKey: opt.providerKey },
-          }),
-        )
-      }
-    },
-    [setAutoMode, setModelId, setTrainingConsent],
-  )
+  const selectOption = useCallback((opt: SelectableOption) => {
+    if (opt.disabled) return
+    const { setAutoMode: onAuto, setModelId: onModel, setTrainingConsent: onConsent } = callbacksRef.current
+    if (opt.kind === 'auto') {
+      onAuto(true)
+    } else {
+      onAuto(false)
+      onModel(opt.value)
+      onConsent(false)
+    }
+    setOpen(false)
+    setSearchQuery('')
+    setKeyboardIdx(-1)
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('omni:model-switched', {
+          detail: { modelId: opt.value, providerKey: opt.providerKey },
+        }),
+      )
+    }
+  }, [])
 
-  // Initialize anchor & highlighted row strictly once when the menu opens
+  // Position panel cleanly when opening and scroll current selection into view once
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setKeyboardIdx(-1)
+      setSearchQuery('')
+      return
+    }
     const raf = window.requestAnimationFrame(() => {
       updateAnchor()
-      const idx = optionsRef.current.findIndex((o) => o.value === currentValueRef.current)
-      setHighlightedIdx(idx >= 0 ? idx : 0)
+      searchInputRef.current?.focus({ preventScroll: true })
+      const selectedEl = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+      selectedEl?.scrollIntoView({ block: 'nearest' })
     })
     return () => window.cancelAnimationFrame(raf)
   }, [open, updateAnchor])
 
-  // Keyboard navigation, outside click, and outer-page scroll listeners (never reset highlightedIdx on hover)
+  // Keyboard navigation, outside click, and outer-page scroll listeners (no mouse-hover state churn)
   useEffect(() => {
     if (!open) return
+
+    const moveKeyboardIdx = (computeNext: (curr: number, len: number) => number) => {
+      const len = optionsRef.current.length
+      if (len === 0) return
+      setKeyboardIdx((prev) => {
+        const next = computeNext(prev, len)
+        window.requestAnimationFrame(() => {
+          listRef.current
+            ?.querySelector<HTMLElement>(`[data-model-opt-idx="${next}"]`)
+            ?.scrollIntoView({ block: 'nearest' })
+        })
+        return next
+      })
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       const currentOptions = optionsRef.current
@@ -295,20 +390,23 @@ export function ModelSelector({
         triggerRef.current?.focus()
       } else if (e.key === 'ArrowDown') {
         e.preventDefault()
-        setHighlightedIdx((prev) => (prev + 1) % Math.max(1, currentOptions.length))
+        moveKeyboardIdx((prev, len) => (prev < 0 ? 0 : (prev + 1) % len))
       } else if (e.key === 'ArrowUp') {
         e.preventDefault()
-        setHighlightedIdx((prev) => (prev - 1 + currentOptions.length) % Math.max(1, currentOptions.length))
-      } else if (e.key === 'Home') {
+        moveKeyboardIdx((prev, len) => (prev < 0 ? len - 1 : (prev - 1 + len) % len))
+      } else if (e.key === 'Home' && document.activeElement !== searchInputRef.current) {
         e.preventDefault()
-        setHighlightedIdx(0)
-      } else if (e.key === 'End') {
+        moveKeyboardIdx(() => 0)
+      } else if (e.key === 'End' && document.activeElement !== searchInputRef.current) {
         e.preventDefault()
-        setHighlightedIdx(Math.max(0, currentOptions.length - 1))
+        moveKeyboardIdx((_, len) => Math.max(0, len - 1))
       } else if (e.key === 'Enter') {
-        e.preventDefault()
-        const target = currentOptions[highlightedIdxRef.current]
-        if (target && !target.disabled) selectOption(target)
+        const idx = keyboardIdxRef.current >= 0 ? keyboardIdxRef.current : 0
+        const target = currentOptions[idx]
+        if (target && !target.disabled) {
+          e.preventDefault()
+          selectOption(target)
+        }
       }
     }
 
@@ -340,34 +438,19 @@ export function ModelSelector({
     }
   }, [open, selectOption, updateAnchor])
 
-  // Measure highlighted option for elastic sliding highlight pill (MOTION-0129)
-  useEffect(() => {
-    if (!presence.rendered || !listRef.current) return
-    const raf = window.requestAnimationFrame(() => {
-      const list = listRef.current
-      if (!list) return
-      const el = list.querySelector<HTMLElement>(`[data-model-opt-idx="${highlightedIdx}"]`)
-      if (!el) {
-        setPillRect((prev) => (prev.visible ? { ...prev, visible: false } : prev))
-        return
-      }
-      setPillRect({ top: el.offsetTop, height: el.offsetHeight, visible: true })
-    })
-    return () => window.cancelAnimationFrame(raf)
-  }, [highlightedIdx, options.length, presence.rendered])
-
-  const inspectedOption = options[highlightedIdx] ?? options.find((o) => o.value === (isAuto ? 'auto' : modelId))
-  const inspectedModel = inspectedOption?.kind === 'model' ? inspectedOption.model : selectedModel
-  const inspectedCaps = inspectedModel ? extractCapabilityTags(inspectedModel.capabilities) : []
-  const ctxLabel = formatTokenCount(inspectedModel?.contextWindow)
-  const outLabel = formatTokenCount(inspectedModel?.maxOutputTokens)
+  const selectedCaps = useMemo(
+    () => (selectedModel ? extractCapabilityTags(selectedModel.capabilities) : []),
+    [selectedModel],
+  )
+  const ctxLabel = formatTokenCount(selectedModel?.contextWindow)
+  const outLabel = formatTokenCount(selectedModel?.maxOutputTokens)
 
   const handleTriggerPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!animated || !triggerRef.current || controlDisabled) return
     const rect = triggerRef.current.getBoundingClientRect()
     const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5
     const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5
-    triggerRef.current.style.transform = `translate3d(${(nx * 3.5).toFixed(2)}px, ${(ny * 2.5).toFixed(2)}px, 0)`
+    triggerRef.current.style.transform = `translate3d(${(nx * 3).toFixed(2)}px, ${(ny * 2).toFixed(2)}px, 0)`
   }
 
   const handleTriggerPointerLeave = () => {
@@ -375,19 +458,11 @@ export function ModelSelector({
     triggerRef.current.style.transform = ''
   }
 
-  const handlePopoverPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!animated || !popoverRef.current) return
-    const rect = popoverRef.current.getBoundingClientRect()
-    popoverRef.current.style.setProperty('--mx', `${e.clientX - rect.left}px`)
-    popoverRef.current.style.setProperty('--my', `${e.clientY - rect.top}px`)
-  }
-
   const portalPanel =
     presence.rendered && typeof document !== 'undefined'
       ? createPortal(
           <div
             ref={popoverRef}
-            onPointerMove={handlePopoverPointerMove}
             data-motion-id="MOTION-000442"
             data-motion-tier="S+"
             data-motion-legacy-id="MOTION-0127"
@@ -400,32 +475,41 @@ export function ModelSelector({
               width: 'min(22rem, calc(100vw - 1.5rem))',
               zIndex: 80,
               transformOrigin: coords.openUp ? 'bottom left' : 'top left',
+              contain: 'layout style',
               animation: !animated
                 ? 'none'
                 : presence.phase === 'exiting'
-                  ? 'omniModelMenuOut 185ms cubic-bezier(0.2, 0, 0, 1) both'
-                  : 'omniModelMenuIn 230ms cubic-bezier(0.16, 1, 0.3, 1) both',
+                  ? 'omniModelMenuOut 160ms cubic-bezier(0.2, 0, 0, 1) both'
+                  : 'omniModelMenuIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both',
             }}
-            className="overflow-hidden rounded-2xl border border-[var(--ds-line-strong)] bg-[var(--ds-panel)]/95 shadow-2xl backdrop-blur-xl"
+            className="overflow-hidden rounded-2xl border border-[var(--ds-line-strong)] bg-[var(--ds-panel)] shadow-2xl"
           >
-            {/* Subtle cursor-following optical sheen */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-60"
-              style={{
-                background:
-                  'radial-gradient(220px circle at var(--mx, 50%) var(--my, 30%), rgba(99, 102, 241, 0.11), transparent 70%)',
-              }}
-            />
-
-            <div className="relative z-10 border-b border-[var(--ds-line)] px-3.5 py-2.5">
+            <div className="border-b border-[var(--ds-line)] px-3.5 py-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ds-text-3)]">
                   Select AI Model
                 </span>
                 <span className="text-[10px] text-[var(--ds-text-3)]">
-                  {models.length} configured
+                  {deferredQuery ? `${Math.max(0, options.length)} match` : `${models.length} configured`}
                 </span>
+              </div>
+              <div className="relative mt-2">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ds-text-3)]"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setKeyboardIdx(0)
+                  }}
+                  placeholder="Filter models or providers..."
+                  aria-label="Filter models"
+                  className="h-7 w-full rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel-2)] pl-8 pr-2.5 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-3)] focus:border-[var(--ds-accent)] focus:outline-none"
+                />
               </div>
             </div>
 
@@ -433,69 +517,27 @@ export function ModelSelector({
               ref={listRef}
               role="listbox"
               aria-label="Preferred model"
-              className="omni-scrollbar-subtle relative z-10 max-h-64 overflow-y-auto p-1.5"
+              style={{ contain: 'content' }}
+              className="omni-scrollbar-subtle max-h-64 overflow-y-auto p-1.5"
             >
-              {/* MOTION-0129: Elastic sliding option pill */}
-              {pillRect.visible && options.length > 0 && (
-                <div
-                  aria-hidden="true"
-                  data-motion-id="MOTION-0129"
-                  style={{
-                    transform: `translate3d(0, ${pillRect.top}px, 0)`,
-                    height: `${pillRect.height}px`,
-                    transition: animated
-                      ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), height 180ms ease'
-                      : 'none',
-                  }}
-                  className="pointer-events-none absolute inset-x-1.5 top-0 z-0 rounded-xl border border-[var(--ds-line-strong)]/60 bg-[var(--ds-hover)]"
-                />
+              {options.length === 0 ? (
+                <p className="px-2.5 py-4 text-center text-xs text-[var(--ds-text-3)]">
+                  No models match &ldquo;{searchQuery}&rdquo;.
+                </p>
+              ) : (
+                options.map((opt, idx) => (
+                  <ModelOptionRow
+                    key={opt.value}
+                    opt={opt}
+                    idx={idx}
+                    isSelected={opt.kind === 'auto' ? isAuto : !isAuto && opt.value === modelId}
+                    isKeyboardFocused={idx === keyboardIdx}
+                    onSelect={selectOption}
+                  />
+                ))
               )}
 
-              {options.map((opt, idx) => {
-                const isSelected = opt.kind === 'auto' ? isAuto : !isAuto && opt.value === modelId
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    disabled={opt.disabled}
-                    data-model-opt-idx={idx}
-                    data-motion-id={idx === 0 ? 'MOTION-0130' : undefined}
-                    onMouseEnter={() => setHighlightedIdx(idx)}
-                    onClick={() => selectOption(opt)}
-                    style={
-                      animated && idx < 10
-                        ? {
-                            animation: `omniPaletteRowIn 200ms cubic-bezier(0.16, 1, 0.3, 1) ${idx * 20}ms both`,
-                          }
-                        : undefined
-                    }
-                    className={`relative z-10 flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                      isSelected ? 'text-[var(--ds-text)]' : 'text-[var(--ds-text-2)] hover:text-[var(--ds-text)]'
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel-2)]">
-                        <ProviderEmblem providerKey={opt.providerKey} animated={false} />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-[var(--ds-text)]">{opt.label}</p>
-                        <p className="truncate text-[10px] text-[var(--ds-text-3)]">{opt.providerName}</p>
-                      </div>
-                    </div>
-                    {isSelected && (
-                      <Check
-                        className="h-3.5 w-3.5 shrink-0 text-[var(--ds-accent)]"
-                        strokeWidth={2.25}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                )
-              })}
-
-              {unavailableLineup.length > 0 && (
+              {!deferredQuery && unavailableLineup.length > 0 && (
                 <div className="mt-2 border-t border-[var(--ds-line)] pt-2">
                   <p className="px-2.5 pb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ds-text-3)]">
                     Flagship models · verification required
@@ -514,18 +556,18 @@ export function ModelSelector({
               )}
             </div>
 
-            {/* MOTION-0131: Live real-metadata capability footer */}
+            {/* MOTION-0131: Selected-model capability footer (fixed min-height prevents hover layout bounce) */}
             <div
               data-motion-id="MOTION-0131"
-              className="relative z-10 border-t border-[var(--ds-line)] bg-[var(--ds-panel-2)]/75 px-3.5 py-2"
+              className="min-h-[38px] border-t border-[var(--ds-line)] bg-[var(--ds-panel-2)] px-3.5 py-2"
             >
-              {inspectedOption?.kind === 'auto' ? (
+              {isAuto ? (
                 <p className="text-[11px] text-[var(--ds-text-2)]">
-                  Automatically selects the best available configured model for each prompt.
+                  Adaptive Router picks the fastest verified model per prompt.
                 </p>
-              ) : inspectedModel ? (
+              ) : selectedModel ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--ds-text-2)]">
-                  <span className="font-medium text-[var(--ds-text)]">{inspectedModel.provider.name}</span>
+                  <span className="font-medium text-[var(--ds-text)]">{selectedModel.provider.name}</span>
                   {ctxLabel && (
                     <span className="rounded border border-[var(--ds-line)] bg-[var(--ds-panel)] px-1.5 py-0.5 font-mono">
                       {ctxLabel} ctx
@@ -536,7 +578,7 @@ export function ModelSelector({
                       {outLabel} out
                     </span>
                   )}
-                  {inspectedCaps.map((cap) => (
+                  {selectedCaps.map((cap) => (
                     <span
                       key={cap}
                       className="rounded border border-[var(--ds-line)] bg-[var(--ds-panel)] px-1.5 py-0.5 text-[var(--ds-text-2)]"
@@ -611,7 +653,7 @@ export function ModelSelector({
               onChange={(event) => setTrainingConsent(event.target.checked)}
             />
             <span>
-              I agree to send this chat&apos;s prompts and history to Kilo&apos;s free route, which may collect data
+              I agree to send this chat&apos;s prompts and history to Kilo&apos;s community route, which may collect data
               for model training. Avoid confidential info.
             </span>
           </label>
@@ -621,4 +663,4 @@ export function ModelSelector({
       {portalPanel}
     </div>
   )
-}
+}, areModelSelectorPropsEqual)

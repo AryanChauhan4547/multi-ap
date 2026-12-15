@@ -1,0 +1,8 @@
+# Repository Ownership & Mandatory Code Review
+# All paths require explicit approval from the repository owner.
+* @AryanChauhan4547
+/.github/ @AryanChauhan4547
+/LICENSE @AryanChauhan4547
+/SECURITY.md @AryanChauhan4547
+/src/ @AryanChauhan4547
+/prisma/ @AryanChauhan4547
