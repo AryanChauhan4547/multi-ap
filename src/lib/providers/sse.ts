@@ -20,8 +20,19 @@ export async function consumeProviderEventStream(
   if (providerKey === 'anthropic') return consumeAnthropicEventStream(response, onEvent)
   if (providerKey === 'gemini') return consumeGeminiEventStream(response, onEvent)
   if (providerKey === 'deepseek') return consumeOpenAIEventStream(response, onEvent, providerKey)
-  if (providerKey === 'groq') return consumeChatCompletionEventStream('groq', response, onEvent, expectedModelId)
-  if (providerKey === 'ollama') return consumeChatCompletionEventStream(providerKey, response, onEvent, expectedModelId)
+  if (providerKey === 'cohere') return consumeCohereEventStream(response, onEvent)
+  if (
+    providerKey === 'groq' ||
+    providerKey === 'ollama' ||
+    providerKey === 'openrouter' ||
+    providerKey === 'nvidia' ||
+    providerKey === 'sambanova' ||
+    providerKey === 'mistral' ||
+    providerKey === 'ollama-cloud' ||
+    providerKey === 'cloudflare'
+  ) {
+    return consumeChatCompletionEventStream(providerKey, response, onEvent, expectedModelId)
+  }
   throw new Error('PROVIDER_NOT_IMPLEMENTED')
 }
 
@@ -193,12 +204,13 @@ export function createThinkTagFilter() {
 }
 
 export async function consumeChatCompletionEventStream(
-  providerKey: 'ollama' | 'groq',
+  providerKey: TextProviderKey,
   response: Response,
   onEvent: (event: ProviderStreamEvent) => void,
   expectedModelId = 'qwen3.5:4b',
 ): Promise<{ text: string; usage?: ProviderUsage }> {
-  if (!response.body) throw new Error(`${providerKey.toUpperCase()}_STREAM_EMPTY`)
+  const errorPrefix = providerKey.toUpperCase().replace(/-/g, '_')
+  if (!response.body) throw new Error(`${errorPrefix}_STREAM_EMPTY`)
   let output = ''
   let outputBytes = 0
   let usage: ProviderUsage | undefined
@@ -229,7 +241,7 @@ export async function consumeChatCompletionEventStream(
         }
         if (typeof choice.finish_reason === 'string' && choice.finish_reason.length > 0) {
           completed = true
-          if (choice.finish_reason === 'length' || choice.finish_reason === 'max_tokens') failureCode = `${providerKey.toUpperCase()}_RESPONSE_INCOMPLETE_MAX_TOKENS`
+          if (choice.finish_reason === 'length' || choice.finish_reason === 'max_tokens') failureCode = `${errorPrefix}_RESPONSE_INCOMPLETE_MAX_TOKENS`
         }
       }
     }
@@ -248,7 +260,7 @@ export async function consumeChatCompletionEventStream(
     onEvent({ type: 'error', code: failureCode })
     throw new Error(failureCode)
   }
-  if (!completed) throw new Error(`${providerKey.toUpperCase()}_STREAM_INCOMPLETE`)
+  if (!completed) throw new Error(`${errorPrefix}_STREAM_INCOMPLETE`)
   return { text: output, usage }
 }
 

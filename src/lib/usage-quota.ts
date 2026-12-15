@@ -40,7 +40,7 @@ export async function reserveChatRequest(db: PrismaClient, input: ReserveInput) 
   const videos = attachmentVideos(attachments)
   const model = await db.aIModel.findFirst({
     where: { id: input.modelId, status: 'OPERATIONAL', provider: { key: { in: [...TEXT_PROVIDER_KEYS] }, status: 'OPERATIONAL' } },
-    include: { provider: { select: { key: true, costCurrency: true } } },
+    include: { provider: { select: { key: true, name: true, costCurrency: true } } },
   })
   if (!model || !isAllowedChatModel(model.provider.key, model.providerModelId)) throw new EntitlementError('The selected model is unavailable.')
   if (!supportsTextStreaming(model.capabilities)) throw new EntitlementError('The selected model does not support text chat.')

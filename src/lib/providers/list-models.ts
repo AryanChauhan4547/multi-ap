@@ -25,6 +25,13 @@ const endpoints: Record<TextProviderKey, string> = {
   deepseek: 'https://api.deepseek.com/models',
   ollama: '',
   groq: 'https://api.groq.com/openai/v1/models',
+  openrouter: 'https://openrouter.ai/api/v1/models',
+  nvidia: 'https://integrate.api.nvidia.com/v1/models',
+  cohere: 'https://api.cohere.com/v2/models',
+  sambanova: 'https://api.sambanova.ai/v1/models',
+  mistral: 'https://api.mistral.ai/v1/models',
+  'ollama-cloud': 'https://ollama.com/v1/models',
+  cloudflare: '',
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -45,12 +52,12 @@ function catalogueText(value: unknown): string | undefined {
 
 function modelList(payload: unknown, provider: TextProviderKey): ListedModel[] {
   const data = asRecord(payload)
-  const rows = provider === 'gemini' ? data?.models : data?.data
+  const rows = provider === 'gemini' || provider === 'cohere' ? data?.models : data?.data
   if (!Array.isArray(rows)) return []
   return rows.flatMap((row): ListedModel[] => {
     const value = asRecord(row)
     if (!value) return []
-    const rawId = provider === 'gemini' ? value?.name : value?.id
+    const rawId = provider === 'gemini' || provider === 'cohere' ? value?.name : value?.id
     if (typeof rawId !== 'string' || !/^[A-Za-z0-9._:/-]{1,128}$/.test(rawId.trim())) return []
     const normalizedId = rawId.trim()
     const id = provider === 'gemini' ? normalizedId.replace(/^models\//, '') : normalizedId
@@ -87,13 +94,19 @@ function nextCursor(payload: unknown, provider: TextProviderKey): string | undef
 }
 
 export async function listProviderModels(provider: TextProviderKey, signal?: AbortSignal, credential?: string | null) {
-  if (provider === 'ollama') throw new Error('PROVIDER_MODEL_DISCOVERY_UNSUPPORTED')
+  if (provider === 'ollama' || provider === 'cloudflare') throw new Error('PROVIDER_MODEL_DISCOVERY_UNSUPPORTED')
   const keyName = {
     openai: 'OPENAI_API_KEY',
     anthropic: 'ANTHROPIC_API_KEY',
     gemini: 'GEMINI_API_KEY',
     deepseek: 'DEEPSEEK_API_KEY',
     groq: 'GROQ_API_KEY',
+    openrouter: 'OPENROUTER_API_KEY',
+    nvidia: 'NVIDIA_API_KEY',
+    cohere: 'COHERE_API_KEY',
+    sambanova: 'SAMBANOVA_API_KEY',
+    mistral: 'MISTRAL_API_KEY',
+    'ollama-cloud': 'OLLAMA_CLOUD_API_KEY',
   }[provider as string]
   const apiKey = credential ?? (keyName ? process.env[keyName]?.trim() : undefined)
   if (!apiKey) throw new Error('PROVIDER_NOT_CONFIGURED')
@@ -103,7 +116,19 @@ export async function listProviderModels(provider: TextProviderKey, signal?: Abo
   signal?.addEventListener('abort', abort, { once: true })
   try {
     const headers: Record<string, string> = { accept: 'application/json' }
-    if (provider === 'openai' || provider === 'deepseek' || provider === 'groq') headers.authorization = `Bearer ${apiKey}`
+    if (
+      provider === 'openai' ||
+      provider === 'deepseek' ||
+      provider === 'groq' ||
+      provider === 'openrouter' ||
+      provider === 'nvidia' ||
+      provider === 'cohere' ||
+      provider === 'sambanova' ||
+      provider === 'mistral' ||
+      provider === 'ollama-cloud'
+    ) {
+      headers.authorization = `Bearer ${apiKey}`
+    }
     if (provider === 'anthropic') {
       headers['x-api-key'] = apiKey
       headers['anthropic-version'] = '2023-06-01'

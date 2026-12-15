@@ -1,4 +1,18 @@
-export const TEXT_PROVIDER_KEYS = ['openai', 'anthropic', 'gemini', 'deepseek', 'groq', 'ollama'] as const
+export const TEXT_PROVIDER_KEYS = [
+  'openai',
+  'anthropic',
+  'gemini',
+  'deepseek',
+  'groq',
+  'openrouter',
+  'nvidia',
+  'cohere',
+  'sambanova',
+  'mistral',
+  'ollama-cloud',
+  'cloudflare',
+  'ollama',
+] as const
 export type TextProviderKey = typeof TEXT_PROVIDER_KEYS[number]
 
 export const VIDEO_SEARCH_PROVIDER_KEYS = ['youtube', 'vimeo', 'dailymotion'] as const

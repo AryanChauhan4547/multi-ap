@@ -9,7 +9,7 @@ import { usePresenceState } from '@/lib/motion/presence'
 import { useMotion } from '@/providers/MotionProvider'
 
 export function chatModelLabel(name: string) {
-  return name.replace(/\s*\((?:latest|local|free)\)|\s*·\s*(?:local|free)\b/gi, '').trim()
+  return name.replace(/:free\b|\s*\((?:latest|local|free)\)|\s*·\s*(?:local|free)\b/gi, '').trim()
 }
 
 type Model = {
@@ -85,9 +85,19 @@ function ProviderEmblem({ providerKey, animated }: { providerKey: string; animat
               ? 'text-cyan-500'
               : key.includes('groq')
                 ? 'text-orange-500'
-                : key.includes('mistral')
-                  ? 'text-orange-500'
-                  : 'text-violet-500'
+                : key.includes('nvidia')
+                  ? 'text-lime-500'
+                  : key.includes('cohere')
+                    ? 'text-teal-500'
+                    : key.includes('openrouter')
+                      ? 'text-indigo-500'
+                      : key.includes('sambanova')
+                        ? 'text-rose-500'
+                        : key.includes('cloudflare')
+                          ? 'text-amber-500'
+                          : key.includes('mistral')
+                            ? 'text-orange-500'
+                            : 'text-violet-500'
 
   return (
     <span

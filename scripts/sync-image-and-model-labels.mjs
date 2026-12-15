@@ -1,10 +1,9 @@
-import { randomUUID } from 'node:crypto'
+import { createCipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Pool } from 'pg'
 
-function loadEnvIfNeeded() {
-  if (process.env.DATABASE_URL) return
+function loadEnvFiles() {
   for (const file of ['.env.local', '.env']) {
     const fullPath = resolve(process.cwd(), file)
     if (!existsSync(fullPath)) continue
@@ -21,15 +20,26 @@ function loadEnvIfNeeded() {
       }
       if (!(key in process.env)) process.env[key] = val
     }
-    if (process.env.DATABASE_URL) return
   }
 }
 
-loadEnvIfNeeded()
+function encryptCredential(plaintext, encodedKey) {
+  if (!plaintext || !encodedKey) return null
+  const key = Buffer.from(encodedKey, 'base64')
+  if (key.length !== 32) return null
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return ['v1', iv.toString('base64url'), tag.toString('base64url'), ciphertext.toString('base64url')].join('.')
+}
+
+loadEnvFiles()
 
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is required.')
 
+const encryptionKey = process.env.PROVIDER_CREDENTIAL_ENCRYPTION_KEY?.trim() || ''
 const pool = new Pool({ connectionString: databaseUrl, max: 1 })
 const client = await pool.connect()
 
@@ -43,90 +53,201 @@ try {
     const cleaned = String(row.display_name || '')
       .replace(/\s*\(free\)/gi, '')
       .replace(/\s*·\s*free\b/gi, '')
+      .replace(/:free\b/gi, '')
       .replace(/\s{2,}/g, ' ')
       .trim()
     if (cleaned && cleaned !== row.display_name) {
-      await client.query(
-        `UPDATE ai_models SET display_name = $1 WHERE id = $2`,
-        [cleaned, row.id],
-      )
+      await client.query(`UPDATE ai_models SET display_name = $1 WHERE id = $2`, [cleaned, row.id])
       renamedCount += 1
     }
   }
 
-  // 2. Upsert Black Forest Labs (ZeroGPU) image provider
-  const bflRes = await client.query(
-    `INSERT INTO providers (id, key, name, status, cost_currency, created_at, updated_at)
-     VALUES ($1, 'hf-zerogpu', 'Black Forest Labs', 'OPERATIONAL', 'USD', NOW(), NOW())
-     ON CONFLICT (key) DO UPDATE SET
-       name = EXCLUDED.name,
-       status = 'OPERATIONAL',
-       updated_at = NOW()
-     RETURNING id`,
-    [randomUUID()],
-  )
-  const bflProviderId = bflRes.rows[0].id
+  async function upsertProvider({ key, name, status, envVar }) {
+    const rawKey = envVar ? process.env[envVar]?.trim() : ''
+    const encrypted = rawKey ? encryptCredential(rawKey, encryptionKey) : null
+    const verifiedAt = status === 'OPERATIONAL' ? new Date() : null
+    const res = await client.query(
+      `INSERT INTO providers (id, key, name, status, cost_currency, encrypted_credential, last_verified_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4::"ProviderStatus", 'USD', $5, $6, NOW(), NOW())
+       ON CONFLICT (key) DO UPDATE SET
+         name = EXCLUDED.name,
+         status = EXCLUDED.status,
+         encrypted_credential = COALESCE(EXCLUDED.encrypted_credential, providers.encrypted_credential),
+         last_verified_at = COALESCE(EXCLUDED.last_verified_at, providers.last_verified_at),
+         updated_at = NOW()
+       RETURNING id`,
+      [randomUUID(), key, name, status, encrypted, verifiedAt],
+    )
+    return res.rows[0].id
+  }
 
-  await client.query(
-    `INSERT INTO ai_models
-       (id, provider_id, provider_model_id, display_name, status, capabilities, last_verified_at)
-     VALUES ($1, $2, 'black-forest-labs/FLUX.1-schnell', 'FLUX.1 Schnell', 'OPERATIONAL', $3::jsonb, NOW())
-     ON CONFLICT (provider_id, provider_model_id) DO UPDATE SET
-       display_name = EXCLUDED.display_name,
-       status = 'OPERATIONAL',
-       capabilities = EXCLUDED.capabilities,
-       last_verified_at = NOW()`,
-    [randomUUID(), bflProviderId, JSON.stringify({ imageGeneration: true, dailyLimit: 25 })],
-  )
+  async function upsertModel(providerId, { modelId, displayName, status, capabilities, contextWindow = null, maxOutputTokens = null }) {
+    const verifiedAt = status === 'OPERATIONAL' ? new Date() : null
+    await client.query(
+      `INSERT INTO ai_models
+         (id, provider_id, provider_model_id, display_name, status, capabilities, context_window, max_output_tokens, last_verified_at)
+       VALUES ($1, $2, $3, $4, $5::"ProviderStatus", $6::jsonb, $7, $8, $9)
+       ON CONFLICT (provider_id, provider_model_id) DO UPDATE SET
+         display_name = EXCLUDED.display_name,
+         status = EXCLUDED.status,
+         capabilities = EXCLUDED.capabilities,
+         context_window = COALESCE(EXCLUDED.context_window, ai_models.context_window),
+         max_output_tokens = COALESCE(EXCLUDED.max_output_tokens, ai_models.max_output_tokens),
+         last_verified_at = COALESCE(EXCLUDED.last_verified_at, ai_models.last_verified_at)`,
+      [randomUUID(), providerId, modelId, displayName, status, JSON.stringify(capabilities), contextWindow, maxOutputTokens, verifiedAt],
+    )
+  }
 
-  // 3. Upsert official Google Gemini Nano Banana image models
-  const geminiRes = await client.query(
-    `INSERT INTO providers (id, key, name, status, cost_currency, created_at, updated_at)
-     VALUES ($1, 'gemini', 'Google Gemini', 'OPERATIONAL', 'USD', NOW(), NOW())
-     ON CONFLICT (key) DO UPDATE SET
-       name = EXCLUDED.name,
-       updated_at = NOW()
-     RETURNING id`,
-    [randomUUID()],
-  )
-  const geminiProviderId = geminiRes.rows[0].id
+  // 2. Image providers & models
+  const bflProviderId = await upsertProvider({ key: 'hf-zerogpu', name: 'Black Forest Labs', status: 'OPERATIONAL' })
+  await upsertModel(bflProviderId, {
+    modelId: 'black-forest-labs/FLUX.1-schnell',
+    displayName: 'FLUX.1 Schnell',
+    status: 'OPERATIONAL',
+    capabilities: { imageGeneration: true, dailyLimit: 25 },
+  })
 
-  const nanoBananaModels = [
+  const geminiProviderId = await upsertProvider({
+    key: 'gemini',
+    name: 'Google Gemini',
+    status: 'OPERATIONAL',
+    envVar: 'GEMINI_API_KEY',
+  })
+  for (const m of [
     { modelId: 'gemini-2.5-flash-image', displayName: 'Nano Banana', dailyLimit: 20 },
     { modelId: 'gemini-3.1-flash-lite-image', displayName: 'Nano Banana 2 Lite', dailyLimit: 20 },
     { modelId: 'gemini-nano-banana-3', displayName: 'Nano Banana 3', dailyLimit: 20 },
-  ]
-
-  for (const m of nanoBananaModels) {
-    await client.query(
-      `INSERT INTO ai_models
-         (id, provider_id, provider_model_id, display_name, status, capabilities, last_verified_at)
-       VALUES ($1, $2, $3, $4, 'OPERATIONAL', $5::jsonb, NOW())
-       ON CONFLICT (provider_id, provider_model_id) DO UPDATE SET
-         display_name = EXCLUDED.display_name,
-         status = 'OPERATIONAL',
-         capabilities = EXCLUDED.capabilities,
-         last_verified_at = NOW()`,
-      [
-        randomUUID(),
-        geminiProviderId,
-        m.modelId,
-        m.displayName,
-        JSON.stringify({ imageGeneration: true, dailyLimit: m.dailyLimit }),
-      ],
-    )
+  ]) {
+    await upsertModel(geminiProviderId, {
+      modelId: m.modelId,
+      displayName: m.displayName,
+      status: 'OPERATIONAL',
+      capabilities: { imageGeneration: true, dailyLimit: m.dailyLimit },
+    })
   }
+
+  // 3. Live-verified new chat providers (OpenRouter, NVIDIA NIM, Cohere)
+  const openrouterId = await upsertProvider({
+    key: 'openrouter',
+    name: 'OpenRouter',
+    status: 'OPERATIONAL',
+    envVar: 'OPENROUTER_API_KEY',
+  })
+  for (const m of [
+    { modelId: 'nvidia/nemotron-3-ultra-550b-a55b:free', displayName: 'OpenRouter · Nemotron 3 Ultra 550B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nvidia/nemotron-3.5-lightning:free', displayName: 'OpenRouter · Nemotron 3.5 Lightning', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'meta/muse-ember-1.1:free', displayName: 'OpenRouter · Meta Muse Ember 1.1', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'recursive/flint-v1.1:free', displayName: 'OpenRouter · Recursive Flint 1.1', contextWindow: 131072, maxOutputTokens: 8192 },
+  ]) {
+    await upsertModel(openrouterId, {
+      ...m,
+      status: 'OPERATIONAL',
+      capabilities: { streaming: true, textGeneration: true },
+    })
+  }
+
+  const nvidiaId = await upsertProvider({
+    key: 'nvidia',
+    name: 'NVIDIA NIM',
+    status: 'OPERATIONAL',
+    envVar: 'NVIDIA_API_KEY',
+  })
+  for (const m of [
+    { modelId: 'nvidia/nemotron-3-ultra-550b-a55b', displayName: 'NVIDIA · Nemotron 3 Ultra 550B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b', displayName: 'NVIDIA · Nemotron 3.5 Lightning 30B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'qwen/qwen4-35b-a3b', displayName: 'NVIDIA · Qwen 4 35B', contextWindow: 131072, maxOutputTokens: 8192 },
+  ]) {
+    await upsertModel(nvidiaId, {
+      ...m,
+      status: 'OPERATIONAL',
+      capabilities: { streaming: true, textGeneration: true },
+    })
+  }
+
+  const cohereId = await upsertProvider({
+    key: 'cohere',
+    name: 'Cohere',
+    status: 'OPERATIONAL',
+    envVar: 'COHERE_API_KEY',
+  })
+  for (const m of [
+    { modelId: 'command-a-03-2025', displayName: 'Cohere · Command A', contextWindow: 256000, maxOutputTokens: 4096 },
+    { modelId: 'command-r-plus-08-2024', displayName: 'Cohere · Command R+', contextWindow: 128000, maxOutputTokens: 4096 },
+    { modelId: 'c4ai-aya-expanse-32b', displayName: 'Cohere · Aya Expanse 32B', contextWindow: 128000, maxOutputTokens: 4096 },
+  ]) {
+    await upsertModel(cohereId, {
+      ...m,
+      status: 'OPERATIONAL',
+      capabilities: { streaming: true, textGeneration: true },
+    })
+  }
+
+  // 4. Configured providers currently awaiting credit/plan/account activation (stored encrypted, non-operational until activated)
+  const sambanovaId = await upsertProvider({
+    key: 'sambanova',
+    name: 'SambaNova',
+    status: 'DEGRADED',
+    envVar: 'SAMBANOVA_API_KEY',
+  })
+  for (const m of [
+    { modelId: 'gemma-4-31B-it', displayName: 'SambaNova · Gemma 4 31B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'gpt-oss-120b', displayName: 'SambaNova · GPT-OSS 120B', contextWindow: 131072, maxOutputTokens: 8192 },
+  ]) {
+    await upsertModel(sambanovaId, { ...m, status: 'DEGRADED', capabilities: { streaming: true, textGeneration: true } })
+  }
+
+  const mistralId = await upsertProvider({
+    key: 'mistral',
+    name: 'Mistral AI',
+    status: 'DEGRADED',
+    envVar: 'MISTRAL_API_KEY',
+  })
+  for (const m of [
+    { modelId: 'mistral-medium-latest', displayName: 'Mistral · Medium 3.5', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'codestral-latest', displayName: 'Mistral · Codestral', contextWindow: 256000, maxOutputTokens: 8192 },
+  ]) {
+    await upsertModel(mistralId, { ...m, status: 'DEGRADED', capabilities: { streaming: true, textGeneration: true, coding: true } })
+  }
+
+  const ollamaCloudId = await upsertProvider({
+    key: 'ollama-cloud',
+    name: 'Ollama Cloud',
+    status: 'DEGRADED',
+    envVar: 'OLLAMA_CLOUD_API_KEY',
+  })
+  for (const m of [
+    { modelId: 'deepseek-v4.1-flash', displayName: 'Ollama Cloud · DeepSeek V4.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'kimi-k3.1-pro', displayName: 'Ollama Cloud · Kimi K3.1 Pro', contextWindow: 131072, maxOutputTokens: 8192 },
+  ]) {
+    await upsertModel(ollamaCloudId, { ...m, status: 'DEGRADED', capabilities: { streaming: true, textGeneration: true } })
+  }
+
+  const cloudflareId = await upsertProvider({
+    key: 'cloudflare',
+    name: 'Cloudflare Workers AI',
+    status: 'CONFIGURED_UNVERIFIED',
+    envVar: 'CLOUDFLARE_API_KEY',
+  })
+  await upsertModel(cloudflareId, {
+    modelId: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    displayName: 'Cloudflare · Llama 3.3 70B',
+    status: 'CONFIGURED_UNVERIFIED',
+    contextWindow: 131072,
+    maxOutputTokens: 4096,
+    capabilities: { streaming: true, textGeneration: true },
+  })
 
   await client.query('COMMIT')
 
   const finalCheck = await client.query(
-    `SELECT p.key AS provider_key, p.name AS provider_name, m.provider_model_id, m.display_name, m.status, m.capabilities
+    `SELECT p.key AS provider_key, p.name AS provider_name, p.status AS provider_status, m.provider_model_id, m.display_name, m.status
        FROM ai_models m
        JOIN providers p ON p.id = m.provider_id
-      ORDER BY p.key, m.display_name`,
+      ORDER BY m.status, p.key, m.display_name`,
   )
   const freeMatches = finalCheck.rows.filter((r) => /\bfree\b/i.test(String(r.display_name || '')))
-  console.log(`Renamed ${renamedCount} model(s). Total DB models: ${finalCheck.rows.length}. Models containing "Free": ${freeMatches.length}.`)
+  const operationalCount = finalCheck.rows.filter((r) => r.status === 'OPERATIONAL' && r.provider_status === 'OPERATIONAL').length
+  console.log(`Renamed ${renamedCount} model(s). Total DB models: ${finalCheck.rows.length}. Operational: ${operationalCount}. Models containing "Free": ${freeMatches.length}.`)
   for (const r of finalCheck.rows) {
     console.log(`  [${r.status}] ${r.provider_key} (${r.provider_name}) -> ${r.display_name} (${r.provider_model_id})`)
   }

@@ -26,6 +26,13 @@ const providerNames: Record<TextProviderKey, string> = {
   deepseek: 'DeepSeek',
   ollama: 'Ollama (local)',
   groq: 'Groq',
+  openrouter: 'OpenRouter',
+  nvidia: 'NVIDIA NIM',
+  cohere: 'Cohere',
+  sambanova: 'SambaNova',
+  mistral: 'Mistral AI',
+  'ollama-cloud': 'Ollama Cloud',
+  cloudflare: 'Cloudflare Workers AI',
 }
 const schema = z.object({
   modelId: z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9._:/-]+$/),

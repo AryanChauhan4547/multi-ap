@@ -616,6 +616,34 @@ export default function ChatWorkspace({
               if (Number.isInteger(item.contextMessagesDropped) && item.contextMessagesDropped > 0) {
                 setNotice(`${item.contextMessagesDropped} older message${item.contextMessagesDropped === 1 ? ' was' : 's were'} omitted to fit this model's context window.`)
               }
+            } else if (item.type === 'model_switched' && isCurrentChat(generation)) {
+              if (typeof item.modelId === 'string' && item.modelId) {
+                setModelId(item.modelId)
+                const switchedName = typeof item.model === 'string' ? item.model : 'Alternate model'
+                const switchedProvider = typeof item.provider === 'string' ? item.provider : ''
+                setMessages((current) =>
+                  current.map((message) =>
+                    message.id === assistantMessageId
+                      ? {
+                          ...message,
+                          model: {
+                            id: item.modelId,
+                            displayName: switchedName,
+                            provider: { name: switchedProvider },
+                          },
+                        }
+                      : message,
+                  ),
+                )
+                setNotice(`Switched automatically to ${switchedName}`)
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(
+                    new CustomEvent('omni:model-switched', {
+                      detail: { modelId: item.modelId, reason: item.reason ?? 'auto_failover' },
+                    }),
+                  )
+                }
+              }
             } else if (item.type === 'status' && isCurrentChat(generation)) {
               if (item.phase === 'loading_model') setNotice('Loading model…')
               else if (item.phase === 'generating') setNotice('')

@@ -6,11 +6,17 @@ import { GeminiGenerateContentAdapter } from './gemini.ts'
 import { OpenAIResponsesAdapter } from './openai.ts'
 import { DeepSeekResponsesAdapter } from './deepseek.ts'
 import { GroqChatAdapter } from './groq.ts'
+import { CohereChatAdapter } from './cohere.ts'
+import { OpenAICompatibleChatAdapter } from './openai-compatible-chat.ts'
 import { getProviderApiKey, hasProviderApiKey } from './credentials.ts'
 import { PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS } from './provider-config.ts'
 
 export async function isTextProviderConfigured(providerKey: string): Promise<boolean> {
   if (providerKey === 'ollama') return process.env.OLLAMA_ENABLED === 'true'
+  if (providerKey === 'cloudflare') {
+    const hasKey = await hasProviderApiKey('cloudflare')
+    return hasKey && Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || process.env.CLOUDFLARE_EMAIL?.trim())
+  }
   if (!Object.prototype.hasOwnProperty.call(PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS, providerKey)) return false
   return hasProviderApiKey(providerKey as TextProviderKey)
 }
@@ -31,6 +37,15 @@ export async function getTextProvider(providerKey: string, credentialOverride?: 
       return new DeepSeekResponsesAdapter(apiKey)
     case 'groq':
       return new GroqChatAdapter(apiKey)
+    case 'cohere':
+      return new CohereChatAdapter(apiKey)
+    case 'openrouter':
+    case 'nvidia':
+    case 'sambanova':
+    case 'mistral':
+    case 'ollama-cloud':
+    case 'cloudflare':
+      return new OpenAICompatibleChatAdapter(providerKey, apiKey)
     default:
       throw new Error('PROVIDER_NOT_SUPPORTED')
   }

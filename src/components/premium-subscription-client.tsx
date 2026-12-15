@@ -741,7 +741,7 @@ export function PremiumSubscriptionClient({
                         <td className="px-4 py-3">
                           <p className="font-semibold text-[var(--omni-text)]">{m.displayName}</p>
                           <p className="font-mono text-[11px] text-[var(--omni-text-subtle)]">
-                            {m.providerModelId}
+                            {m.providerModelId.replace(/:free$/i, '')}
                           </p>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[var(--omni-text-muted)]">

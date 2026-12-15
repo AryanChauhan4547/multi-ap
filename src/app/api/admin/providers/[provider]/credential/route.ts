@@ -22,6 +22,13 @@ const providerNames: Record<TextProviderKey, string> = {
   deepseek: 'DeepSeek',
   ollama: 'Ollama (local)',
   groq: 'Groq',
+  openrouter: 'OpenRouter',
+  nvidia: 'NVIDIA NIM',
+  cohere: 'Cohere',
+  sambanova: 'SambaNova',
+  mistral: 'Mistral AI',
+  'ollama-cloud': 'Ollama Cloud',
+  cloudflare: 'Cloudflare Workers AI',
 }
 const bodySchema = z.object({ credential: z.string().min(8).max(4096) }).strict()
 const MAX_BODY_BYTES = 8192

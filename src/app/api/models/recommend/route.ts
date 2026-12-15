@@ -14,6 +14,7 @@ import { rankAutoCandidates, type AutoProfile } from '@/lib/auto-router'
 import { selectConversationHistory } from '@/lib/chat-history'
 import { supportsTextStreaming } from '@/lib/model-capabilities'
 import { isAllowedChatModel } from '@/lib/flagship-models'
+import { isModelInCooldown } from '@/lib/providers/failover-tracker'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -61,7 +62,9 @@ export async function POST(request: Request) {
     },
   })
   const configuredKeys = new Set((await Promise.all([...new Set(rows.map((row) => row.provider.key))].map(async (key) => await isTextProviderConfigured(key) ? key : null))).filter((key): key is string => key !== null))
-  const eligible = rows.filter((row) => isAllowedChatModel(row.provider.key, row.providerModelId) && supportsTextStreaming(row.capabilities) && configuredKeys.has(row.provider.key) && (isOwnerAccount(user) || isChatModelEntitled(user.subscriptions[0]?.plan.featureEntitlements, `${row.provider.key}:${row.providerModelId}`)))
+  const eligibleAll = rows.filter((row) => isAllowedChatModel(row.provider.key, row.providerModelId) && supportsTextStreaming(row.capabilities) && configuredKeys.has(row.provider.key) && (isOwnerAccount(user) || isChatModelEntitled(user.subscriptions[0]?.plan.featureEntitlements, `${row.provider.key}:${row.providerModelId}`)))
+  const healthyEligible = eligibleAll.filter((row) => !isModelInCooldown(row.id, row.provider.key))
+  const eligible = healthyEligible.length ? healthyEligible : eligibleAll
   if (!eligible.length) return NextResponse.json({ error: 'No configured operational models are available for this account.' }, { status: 404 })
 
   const recent = await db.usageRecord.groupBy({

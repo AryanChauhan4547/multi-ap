@@ -4,12 +4,20 @@ import { Composio } from '@composio/core'
 import { GenerationAccountError } from '@/lib/generation-account'
 import { Prisma } from '@/generated/prisma/client'
 import { z } from 'zod'
-import { hasPlatformAccess } from '@/lib/access-control'
+import { hasPlatformAccess, isChatModelEntitled } from '@/lib/access-control'
 import { getCurrentUser } from '@/lib/current-user'
 import { isTrustedSameOrigin } from '@/lib/http-security'
 import { getPrisma } from '@/lib/prisma'
 import { estimateFailedRequestUsage, resolveChatUsage } from '@/lib/chat-accounting'
 import { getTextProvider, isTextProviderConfigured } from '@/lib/providers'
+import {
+  isFailoverEligibleError,
+  isModelInCooldown,
+  markModelFailure,
+  markModelSuccess,
+} from '@/lib/providers/failover-tracker'
+import { rankAutoCandidates } from '@/lib/auto-router'
+import { supportsChatImages } from '@/lib/chat-attachments'
 import { supportsTextStreaming, resolveEffectiveOutputTokens } from '@/lib/model-capabilities'
 import { estimateProviderTokenCost } from '@/lib/provider-cost'
 import { consumeProviderEventStream } from '@/lib/providers/sse'
@@ -430,14 +438,97 @@ export async function POST(request: Request) {
     return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' } })
   }
 
-  let upstream: Response | null = null
-  let offlineFallbackText: string | null = null
-  try {
+  type ActiveChatModel = {
+    id: string
+    providerModelId: string
+    displayName: string
+    maxOutputTokens: number | null
+    inputPricePerMTok: Prisma.Decimal | null
+    outputPricePerMTok: Prisma.Decimal | null
+    provider: { key: string; name: string; costCurrency: string }
+  }
+
+  const hasMediaAttachments =
+    reserved.images.length > 0 ||
+    reserved.videos.length > 0 ||
+    reserved.history.some((item) => Boolean(item.images?.length || item.videos?.length))
+
+  let loadedFallbacks: ActiveChatModel[] | null = null
+  const getFailoverCandidates = async (excludeIds: Set<string>, failedProviderKey: string): Promise<ActiveChatModel[]> => {
+    if (loadedFallbacks === null) {
+      const rows = await db.aIModel.findMany({
+        where: {
+          id: { not: reserved.model.id },
+          status: 'OPERATIONAL',
+          provider: {
+            key: { in: TEXT_PROVIDER_KEYS.filter((k) => k !== 'ollama') },
+            status: 'OPERATIONAL',
+          },
+        },
+        select: {
+          id: true,
+          providerModelId: true,
+          displayName: true,
+          contextWindow: true,
+          maxOutputTokens: true,
+          capabilities: true,
+          inputPricePerMTok: true,
+          outputPricePerMTok: true,
+          provider: { select: { key: true, name: true, costCurrency: true } },
+        },
+      })
+      const uniqueProviderKeys = [...new Set(rows.map((r) => r.provider.key))]
+      const configuredProviderKeys = new Set(
+        (await Promise.all(uniqueProviderKeys.map(async (key) => ((await isTextProviderConfigured(key)) ? key : null)))).filter(
+          (key): key is string => key !== null,
+        ),
+      )
+      const entitlements = user.subscriptions[0]?.plan.featureEntitlements
+      const eligible = rows.filter(
+        (row) =>
+          isAllowedChatModel(row.provider.key, row.providerModelId) &&
+          !requiresTrainingConsent(row.provider.key, row.providerModelId) &&
+          supportsTextStreaming(row.capabilities) &&
+          configuredProviderKeys.has(row.provider.key) &&
+          (!hasMediaAttachments || supportsChatImages(row.provider.key)) &&
+          (owner || isChatModelEntitled(entitlements, `${row.provider.key}:${row.providerModelId}`)),
+      )
+      const healthy = eligible.filter((row) => !isModelInCooldown(row.id, row.provider.key))
+      const pool = healthy.length ? healthy : eligible
+      const ranked = rankAutoCandidates(
+        pool.map((m) => ({
+          id: m.id,
+          displayName: m.displayName,
+          provider: m.provider,
+          contextWindow: m.contextWindow,
+          capabilities: m.capabilities,
+          inputPricePerMTok: m.inputPricePerMTok?.toString() ?? null,
+          outputPricePerMTok: m.outputPricePerMTok?.toString() ?? null,
+          averageLatencyMs: null,
+        })),
+        reserved.prompt,
+        'BALANCED',
+        reserved.maxOutputTokens,
+      )
+      const byId = new Map(pool.map((m) => [m.id, m]))
+      loadedFallbacks = ranked
+        .map((item) => byId.get(item.candidate.id))
+        .filter((m): m is NonNullable<typeof m> => Boolean(m))
+    }
+
+    const remaining = loadedFallbacks.filter((m) => !excludeIds.has(m.id))
+    // Prefer different providers first so a provider-wide limit jumps straight to another provider
+    const otherProvider = remaining.filter((m) => m.provider.key !== failedProviderKey)
+    const sameProvider = remaining.filter((m) => m.provider.key === failedProviderKey)
+    return [...otherProvider, ...sameProvider].slice(0, 4)
+  }
+
+  const openProviderStream = async (candidate: ActiveChatModel): Promise<Response> => {
     const { getUserByokKey } = await import('@/lib/providers/credentials')
-    const byokKey = await getUserByokKey(user.id, reserved.model.provider.key)
-    const provider = await getTextProvider(reserved.model.provider.key, byokKey ?? undefined)
+    const byokKey = await getUserByokKey(user.id, candidate.provider.key)
+    const provider = await getTextProvider(candidate.provider.key, byokKey ?? undefined)
     const reasoningEffort: 'none' | 'low' | 'medium' | 'high' =
-      reserved.model.provider.key === 'ollama'
+      candidate.provider.key === 'ollama'
         ? effortLevel === 'maximum' || (effortLevel === 'high' && speedPreference === 'quality')
           ? 'low'
           : 'none'
@@ -448,57 +539,102 @@ export async function POST(request: Request) {
             : effortLevel === 'light'
               ? 'low'
               : 'none'
-    const providerMaxOutputTokens =
-      reserved.model.provider.key === 'ollama' ? Math.min(reserved.maxOutputTokens, 8192) : reserved.maxOutputTokens
-    upstream = await provider.streamText(
-      reserved.model.providerModelId,
+    const candidateMaxOut = Math.min(
+      reserved.maxOutputTokens,
+      candidate.maxOutputTokens ?? reserved.maxOutputTokens,
+      candidate.provider.key === 'ollama' ? 8192 : reserved.maxOutputTokens,
+    )
+    return provider.streamText(
+      candidate.providerModelId,
       messages,
       combinedSignal,
-      providerMaxOutputTokens,
+      candidateMaxOut,
       { reasoningEffort },
     )
-    if (!upstream.ok) {
-      pauseWatcher.stop()
-      const { getProviderErrorCode } = await import('@/lib/providers/errors')
-      const code = await getProviderErrorCode(upstream, reserved.model.provider.key as TextProviderKey)
-      await settleUsage({
-        requestId: parsed.data.requestId,
-        userId: user.id,
-        modelId: reserved.model.id,
-        providerKey: reserved.model.provider.key,
-        providerModelId: reserved.model.providerModelId,
-        owner,
-        success: false,
-        inputTokens: failedStartupUsage.inputTokens,
-        outputTokens: failedStartupUsage.outputTokens,
-        estimated: failedStartupUsage.estimated,
-        latencyMs: Date.now() - startedAt,
-      })
-      const explanation = providerErrorMessage(code)
-      return jsonError(explanation === code ? `Provider request failed (${code}).` : explanation, 502, { conversationId: reserved.conversationId, userMessageId: reserved.userMessageId })
+  }
+
+  let activeModel: ActiveChatModel = {
+    id: reserved.model.id,
+    providerModelId: reserved.model.providerModelId,
+    displayName: reserved.model.displayName,
+    maxOutputTokens: reserved.model.maxOutputTokens,
+    inputPricePerMTok: reserved.model.inputPricePerMTok,
+    outputPricePerMTok: reserved.model.outputPricePerMTok,
+    provider: reserved.model.provider,
+  }
+  const triedModelIds = new Set<string>([activeModel.id])
+  let upstream: Response | null = null
+  let offlineFallbackText: string | null = null
+  let lastFailureCode = ''
+  let lastFailureStatus: number | null = null
+
+  const { getProviderErrorCode } = await import('@/lib/providers/errors')
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const candidateResponse = await openProviderStream(activeModel)
+      if (candidateResponse.ok) {
+        upstream = candidateResponse
+        break
+      }
+      lastFailureStatus = candidateResponse.status
+      lastFailureCode = await getProviderErrorCode(candidateResponse, activeModel.provider.key as TextProviderKey)
+      markModelFailure(activeModel.id, activeModel.provider.key, lastFailureStatus, lastFailureCode)
+      if (!isFailoverEligibleError(lastFailureStatus, lastFailureCode) || combinedSignal.aborted) {
+        break
+      }
+    } catch (error) {
+      const paused = abortController.signal.reason instanceof Error && abortController.signal.reason.message === PAUSED_ERROR
+      if (paused || combinedSignal.aborted) {
+        lastFailureCode = paused ? PAUSED_ERROR : 'CLIENT_CANCELLED'
+        break
+      }
+      if (activeModel.provider.key === 'ollama') {
+        const retrievedSources = webResult.status === 'fulfilled' ? webResult.value.sources : []
+        offlineFallbackText = await buildOfflineOllamaFallback(reserved.prompt, effortLevel, retrievedSources, combinedSignal)
+        break
+      }
+      lastFailureStatus = null
+      lastFailureCode = error instanceof Error && /^[A-Z0-9_]+$/.test(error.message) ? error.message : 'PROVIDER_REQUEST_FAILED'
+      markModelFailure(activeModel.id, activeModel.provider.key, null, lastFailureCode)
     }
-  } catch {
+
+    const nextCandidates = await getFailoverCandidates(triedModelIds, activeModel.provider.key)
+    const nextModel = nextCandidates[0]
+    if (!nextModel) break
+    triedModelIds.add(nextModel.id)
+    activeModel = nextModel
+  }
+
+  if (!upstream && offlineFallbackText === null) {
     const paused = abortController.signal.reason instanceof Error && abortController.signal.reason.message === PAUSED_ERROR
-    if (!paused && reserved.model.provider.key === 'ollama') {
-      const retrievedSources = webResult.status === 'fulfilled' ? webResult.value.sources : []
-      offlineFallbackText = await buildOfflineOllamaFallback(reserved.prompt, effortLevel, retrievedSources, combinedSignal)
-    } else {
-      pauseWatcher.stop()
-      await settleUsage({
-        requestId: parsed.data.requestId,
-        userId: user.id,
-        modelId: reserved.model.id,
-        providerKey: reserved.model.provider.key,
-        providerModelId: reserved.model.providerModelId,
-        owner,
-        success: false,
-        inputTokens: failedStartupUsage.inputTokens,
-        outputTokens: failedStartupUsage.outputTokens,
-        estimated: failedStartupUsage.estimated,
-        latencyMs: Date.now() - startedAt,
+    pauseWatcher.stop()
+    await settleUsage({
+      requestId: parsed.data.requestId,
+      userId: user.id,
+      modelId: activeModel.id,
+      providerKey: activeModel.provider.key,
+      providerModelId: activeModel.providerModelId,
+      owner,
+      success: false,
+      inputTokens: failedStartupUsage.inputTokens,
+      outputTokens: failedStartupUsage.outputTokens,
+      estimated: failedStartupUsage.estimated,
+      latencyMs: Date.now() - startedAt,
+    })
+    if (paused) {
+      return jsonError('Generation paused. Your request is saved; select Resume to try again.', 409, {
+        paused: true,
+        conversationId: reserved.conversationId,
+        userMessageId: reserved.userMessageId,
       })
-      return jsonError(paused ? 'Generation paused. Your request is saved; select Resume to try again.' : 'The provider request could not be started.', paused ? 409 : 502, { paused, conversationId: reserved.conversationId, userMessageId: reserved.userMessageId })
     }
+    const explanation = lastFailureCode ? providerErrorMessage(lastFailureCode) : 'The provider request could not be started.'
+    return jsonError(
+      lastFailureCode && explanation === lastFailureCode ? `Provider request failed (${lastFailureCode}).` : explanation,
+      502,
+      { conversationId: reserved.conversationId, userMessageId: reserved.userMessageId },
+    )
   }
 
   const stream = new ReadableStream<Uint8Array>({
@@ -510,6 +646,17 @@ export async function POST(request: Request) {
         userMessageId: reserved.userMessageId,
         contextMessagesDropped: reserved.contextMessagesDropped,
       })
+      if (activeModel.id !== reserved.model.id) {
+        eventData(controller, {
+          type: 'model_switched',
+          previousModelId: reserved.model.id,
+          previousModel: reserved.model.displayName,
+          modelId: activeModel.id,
+          model: activeModel.displayName,
+          provider: activeModel.provider.name,
+          reason: lastFailureCode || 'AUTO_FAILOVER',
+        })
+      }
       eventData(controller, { type: 'status', phase: 'loading_model' })
       const keepAliveEncoder = new TextEncoder()
       const keepAliveTimer = setInterval(() => {
@@ -540,27 +687,86 @@ export async function POST(request: Request) {
             eventData(controller, { type: 'delta', text: chunk })
           }
         } else if (upstream) {
-          await consumeProviderEventStream(reserved.model.provider.key as TextProviderKey, upstream, (event) => {
-            if (event.type === 'delta') {
-              if (!sentGeneratingStatus) {
-                sentGeneratingStatus = true
-                eventData(controller, { type: 'status', phase: 'generating' })
-              }
-              const next = appendBoundedOutput(content, contentBytes, event.text)
-              if (!next) {
-                failedCode = 'OUTPUT_LIMIT_EXCEEDED'
-                abortController.abort()
-                throw new Error(failedCode)
-              }
-              contentBytes = next.bytes
-              content = next.text
-              eventData(controller, { type: 'delta', text: event.text })
-            } else if (event.type === 'completed') {
-              providerUsage = event.usage
-            } else if (event.type === 'error') {
-              failedCode = event.code
+          let currentUpstream: Response | null = upstream
+          for (let streamAttempt = 0; streamAttempt < 4 && currentUpstream; streamAttempt += 1) {
+            failedCode = ''
+            streamFailure = undefined
+            try {
+              await consumeProviderEventStream(
+                activeModel.provider.key as TextProviderKey,
+                currentUpstream,
+                (event) => {
+                  if (event.type === 'delta') {
+                    if (!sentGeneratingStatus) {
+                      sentGeneratingStatus = true
+                      eventData(controller, { type: 'status', phase: 'generating' })
+                    }
+                    const next = appendBoundedOutput(content, contentBytes, event.text)
+                    if (!next) {
+                      failedCode = 'OUTPUT_LIMIT_EXCEEDED'
+                      abortController.abort()
+                      throw new Error(failedCode)
+                    }
+                    contentBytes = next.bytes
+                    content = next.text
+                    eventData(controller, { type: 'delta', text: event.text })
+                  } else if (event.type === 'completed') {
+                    providerUsage = event.usage
+                  } else if (event.type === 'error') {
+                    failedCode = event.code
+                  }
+                },
+                activeModel.providerModelId,
+              )
+            } catch (error) {
+              streamFailure = error
             }
-          }, reserved.model.providerModelId)
+
+            if (!streamFailure && !failedCode && content.trim()) {
+              markModelSuccess(activeModel.id, activeModel.provider.key)
+              break
+            }
+
+            // Only fail over inside stream if zero content has been streamed to the user yet
+            const errCode =
+              failedCode ||
+              (streamFailure instanceof Error && /^[A-Z0-9_]+$/.test(streamFailure.message)
+                ? streamFailure.message
+                : !content.trim()
+                  ? 'PROVIDER_EMPTY_RESPONSE'
+                  : 'PROVIDER_STREAM_FAILED')
+            if (content.length > 0 || combinedSignal.aborted || !isFailoverEligibleError(null, errCode)) {
+              break
+            }
+
+            markModelFailure(activeModel.id, activeModel.provider.key, null, errCode)
+            const nextCandidates = await getFailoverCandidates(triedModelIds, activeModel.provider.key)
+            currentUpstream = null
+            for (const nextModel of nextCandidates) {
+              triedModelIds.add(nextModel.id)
+              try {
+                const retryRes = await openProviderStream(nextModel)
+                if (retryRes.ok) {
+                  activeModel = nextModel
+                  currentUpstream = retryRes
+                  eventData(controller, {
+                    type: 'model_switched',
+                    previousModelId: reserved.model.id,
+                    previousModel: reserved.model.displayName,
+                    modelId: activeModel.id,
+                    model: activeModel.displayName,
+                    provider: activeModel.provider.name,
+                    reason: errCode,
+                  })
+                  break
+                }
+                const retryCode = await getProviderErrorCode(retryRes, nextModel.provider.key as TextProviderKey)
+                markModelFailure(nextModel.id, nextModel.provider.key, retryRes.status, retryCode)
+              } catch {
+                markModelFailure(nextModel.id, nextModel.provider.key, null, 'PROVIDER_REQUEST_FAILED')
+              }
+            }
+          }
         }
       } catch (error) {
         streamFailure = error
@@ -576,7 +782,7 @@ export async function POST(request: Request) {
       const accounting = resolveChatUsage(promptText, content, providerUsage)
       if (accounting.estimated) accounting.inputTokens += BigInt(reserved.mediaTokens)
       const { inputTokens, outputTokens } = accounting
-      const cost = calculateProviderCost(reserved.model, providerUsage)
+      const cost = calculateProviderCost(activeModel, providerUsage)
 
       if (streamFailure) {
         abortController.abort()
@@ -586,7 +792,7 @@ export async function POST(request: Request) {
             await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${user.id}, 0))::text`
             if (content) {
               const partial = await tx.message.create({
-                data: { conversationId: reserved.conversationId, role: 'ASSISTANT', content, modelId: reserved.model.id, isComplete: false },
+                data: { conversationId: reserved.conversationId, role: 'ASSISTANT', content, modelId: activeModel.id, isComplete: false },
                 select: { id: true },
               })
               partialMessageId = partial.id
@@ -596,9 +802,9 @@ export async function POST(request: Request) {
               data: {
                 requestId: parsed.data.requestId,
                 userId: user.id,
-                modelId: reserved.model.id,
-                providerKey: reserved.model.provider.key,
-                providerModelId: reserved.model.providerModelId,
+                modelId: activeModel.id,
+                providerKey: activeModel.provider.key,
+                providerModelId: activeModel.providerModelId,
                 inputTokens,
                 outputTokens,
                 cachedInputTokens: accounting.cachedInputTokens,
@@ -618,9 +824,9 @@ export async function POST(request: Request) {
           await settleUsage({
             requestId: parsed.data.requestId,
             userId: user.id,
-            modelId: reserved.model.id,
-            providerKey: reserved.model.provider.key,
-            providerModelId: reserved.model.providerModelId,
+            modelId: activeModel.id,
+            providerKey: activeModel.provider.key,
+            providerModelId: activeModel.providerModelId,
             owner,
             success: false,
             inputTokens,
@@ -652,7 +858,7 @@ export async function POST(request: Request) {
               conversationId: reserved.conversationId,
               role: 'ASSISTANT',
               content,
-              modelId: reserved.model.id,
+              modelId: activeModel.id,
               isComplete: true,
             },
           })
@@ -661,9 +867,9 @@ export async function POST(request: Request) {
             data: {
               requestId: parsed.data.requestId,
               userId: user.id,
-              modelId: reserved.model.id,
-              providerKey: reserved.model.provider.key,
-              providerModelId: reserved.model.providerModelId,
+              modelId: activeModel.id,
+              providerKey: activeModel.provider.key,
+              providerModelId: activeModel.providerModelId,
               inputTokens,
               outputTokens,
               cachedInputTokens: accounting.cachedInputTokens,
@@ -683,9 +889,9 @@ export async function POST(request: Request) {
         await settleUsage({
           requestId: parsed.data.requestId,
           userId: user.id,
-          modelId: reserved.model.id,
-          providerKey: reserved.model.provider.key,
-          providerModelId: reserved.model.providerModelId,
+          modelId: activeModel.id,
+          providerKey: activeModel.provider.key,
+          providerModelId: activeModel.providerModelId,
           owner,
           success: true,
           inputTokens,
@@ -710,6 +916,8 @@ export async function POST(request: Request) {
         type: 'done',
         requestId: parsed.data.requestId,
         conversationId: reserved.conversationId,
+        modelId: activeModel.id,
+        model: activeModel.displayName,
         usage: providerUsage ?? { estimated: true },
         providerCost: cost?.amount.toString() ?? null,
         providerCostCurrency: cost?.currency ?? null,

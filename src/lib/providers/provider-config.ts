@@ -7,6 +7,13 @@ export const PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<TextProviderKey, strin
   deepseek: 'DEEPSEEK_API_KEY',
   ollama: 'OLLAMA_ENABLED',
   groq: 'GROQ_API_KEY',
+  openrouter: 'OPENROUTER_API_KEY',
+  nvidia: 'NVIDIA_API_KEY',
+  cohere: 'COHERE_API_KEY',
+  sambanova: 'SAMBANOVA_API_KEY',
+  mistral: 'MISTRAL_API_KEY',
+  'ollama-cloud': 'OLLAMA_CLOUD_API_KEY',
+  cloudflare: 'CLOUDFLARE_API_KEY',
 }
 
 export const VIDEO_SEARCH_PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS: Record<VideoSearchProviderKey, string> = {

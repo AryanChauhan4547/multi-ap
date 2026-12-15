@@ -18,6 +18,23 @@ export const FREE_TIER_MODELS = [
   { key: 'groq', label: 'Groq · GPT-OSS 20B', modelId: 'openai/gpt-oss-20b' },
   { key: 'groq', label: 'Groq · Qwen 3.8 27B', modelId: 'qwen/qwen3.8-27b' },
   { key: 'groq', label: 'Groq · GPT-OSS Safeguard 20B', modelId: 'openai/gpt-oss-safeguard-20b' },
+  { key: 'openrouter', label: 'OpenRouter · Nemotron 3 Ultra 550B', modelId: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
+  { key: 'openrouter', label: 'OpenRouter · Nemotron 3.5 Lightning', modelId: 'nvidia/nemotron-3.5-lightning:free' },
+  { key: 'openrouter', label: 'OpenRouter · Meta Muse Ember 1.1', modelId: 'meta/muse-ember-1.1:free' },
+  { key: 'openrouter', label: 'OpenRouter · Recursive Flint 1.1', modelId: 'recursive/flint-v1.1:free' },
+  { key: 'nvidia', label: 'NVIDIA · Nemotron 3 Ultra 550B', modelId: 'nvidia/nemotron-3-ultra-550b-a55b' },
+  { key: 'nvidia', label: 'NVIDIA · Nemotron 3.5 Lightning 30B', modelId: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
+  { key: 'nvidia', label: 'NVIDIA · Qwen 4 35B', modelId: 'qwen/qwen4-35b-a3b' },
+  { key: 'cohere', label: 'Cohere · Command A', modelId: 'command-a-03-2025' },
+  { key: 'cohere', label: 'Cohere · Command R+', modelId: 'command-r-plus-08-2024' },
+  { key: 'cohere', label: 'Cohere · Aya Expanse 32B', modelId: 'c4ai-aya-expanse-32b' },
+  { key: 'sambanova', label: 'SambaNova · Gemma 4 31B', modelId: 'gemma-4-31B-it' },
+  { key: 'sambanova', label: 'SambaNova · GPT-OSS 120B', modelId: 'gpt-oss-120b' },
+  { key: 'mistral', label: 'Mistral · Medium 3.5', modelId: 'mistral-medium-latest' },
+  { key: 'mistral', label: 'Mistral · Codestral', modelId: 'codestral-latest' },
+  { key: 'ollama-cloud', label: 'Ollama Cloud · DeepSeek V4.1 Flash', modelId: 'deepseek-v4.1-flash' },
+  { key: 'ollama-cloud', label: 'Ollama Cloud · Kimi K3.1 Pro', modelId: 'kimi-k3.1-pro' },
+  { key: 'cloudflare', label: 'Cloudflare · Llama 3.3 70B', modelId: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
 ] as const
 
 export const MODEL_LINEUP = [
