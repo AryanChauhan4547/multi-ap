@@ -133,8 +133,12 @@ export class PollinationsImageAdapter implements ImageProviderAdapter {
       }
 
       const errText = await res.text().catch(() => '')
-      if (res.status === 402 && /more than your balance|enter\.pollinations\.ai|paid balance/i.test(errText)) {
-        throw new Error(`POLLINATIONS_INSUFFICIENT_BALANCE: Pollinations Pollen balance is empty for ${engineName}. Use NVIDIA SANA 1.6B instead.`)
+      if (
+        res.status === 402 &&
+        !/FREE_LIMIT/i.test(errText) &&
+        /more than your balance|your (?:paid )?balance is empty|paid balance only/i.test(errText)
+      ) {
+        throw new Error(`POLLINATIONS_INSUFFICIENT_BALANCE: Pollinations Pollen balance is empty for ${engineName}.`)
       }
       if (res.status === 402 || res.status === 429 || res.status === 503) {
         const match = /retry after\s+(\d+)\s*s/i.exec(errText)
