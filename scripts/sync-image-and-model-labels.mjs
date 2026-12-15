@@ -232,6 +232,34 @@ try {
     })
   }
 
+  // 3b. Additional live-verified chat models (probe 2026-12-15)
+  const extraChat = [
+    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B'],
+    [geminiProviderId, 'gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash Lite Preview'],
+    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash'],
+    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash'],
+    [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
+    [openrouterId, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter · Nemotron 3.5 Super VL'],
+    [openrouterId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'OpenRouter · Nemotron 3 Nano Omni'],
+    [openrouterId, 'liquid/lfm-3-1.7b:free', 'OpenRouter · Liquid LFM 3 1.7B'],
+    [nvidiaId, 'minimaxai/minimax-m3.1-flash', 'NVIDIA · MiniMax M3.1 Flash'],
+    [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4'],
+    [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro'],
+    [nvidiaId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'NVIDIA · Nemotron 3 Nano Omni'],
+    [nvidiaId, 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'NVIDIA · Nemotron 3.5 Super VL 120B'],
+    [nvidiaId, 'poolside/laguna-xs-2.1', 'NVIDIA · Laguna XS 2.1'],
+    [nvidiaId, 'stepfun-ai/step-5-preview', 'NVIDIA · Step 5 Preview'],
+    [nvidiaId, 'thinkingmachines/inkling-2-mini', 'NVIDIA · Inkling 2 Mini'],
+    [nvidiaId, 'thinkingmachines/inkling-2-small', 'NVIDIA · Inkling 2 Small'],
+    [cohereId, 'command-a-plus-05-2026', 'Cohere · Command A Plus'],
+    [cohereId, 'command-a-reasoning-08-2025', 'Cohere · Command A Reasoning'],
+    [cohereId, 'command-r-08-2024', 'Cohere · Command R'],
+    [cohereId, 'command-r7b-12-2024', 'Cohere · Command R7B'],
+  ]
+  for (const [pid, modelId, displayName] of extraChat) {
+    await upsertModel(pid, { modelId, displayName, status: 'OPERATIONAL', contextWindow: 131072, maxOutputTokens: 4096, capabilities: { streaming: true, textGeneration: true } })
+  }
+
   // 4. Configured providers currently awaiting credit/plan/account activation (stored encrypted, non-operational until activated)
   const sambanovaId = await upsertProvider({
     key: 'sambanova',

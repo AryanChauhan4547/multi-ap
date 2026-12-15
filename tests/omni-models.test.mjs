@@ -6,7 +6,7 @@ test('selected flagship and free-tier chat models remain in the lineup', () => {
   assert.deepEqual(FLAGSHIP_MODELS.map(model => model.modelId), [
     'gpt-6.2-astra', 'claude-fable-5-2', 'gemini-4-argon', 'deepseek-v4-pro',
   ])
-  assert.equal(FREE_TIER_MODELS.length, 25)
+  assert.equal(FREE_TIER_MODELS.length, 46)
   for (const model of MODEL_LINEUP) assert.ok(isAllowedChatModel(model.key, model.modelId))
 })
 test('retired models and the empty local router cannot enter chat', () => {
@@ -15,7 +15,7 @@ test('retired models and the empty local router cannot enter chat', () => {
     for (const provider of ['ollama', 'llama']) assert.equal(isAllowedChatModel(provider, id), false)
   }
   for (const [provider, id] of [['openai', 'gpt-6-astra'], ['anthropic', 'claude-fable-5-1'],
-    ['gemini', 'gemini-3.5-flash'], ['freellmapi', 'dots3-note-preview'], ['freellmapi', 'qwen3.5-9b']]) {
+    ['gemini', 'gemini-1.5-pro'], ['freellmapi', 'dots3-note-preview'], ['freellmapi', 'qwen3.5-9b']]) {
     assert.equal(isAllowedChatModel(provider, id), false)
   }
 })

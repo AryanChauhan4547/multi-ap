@@ -799,6 +799,7 @@ export default function ChatWorkspace({
   return (
     <div className="chat-workspace flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col bg-[var(--ds-bg)] text-[var(--ds-text)] md:h-dvh">
       <ChatHeader
+        usageRefreshKey={busy}
         onNewChat={startNew}
         title={conversationId ? 'Conversation' : 'New chat'}
         savedOpen={savedOpen}

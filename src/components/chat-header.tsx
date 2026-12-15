@@ -3,8 +3,10 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, History, Plus } from 'lucide-react'
+import { UsageRings } from '@/components/usage-rings'
 
 interface ChatHeaderProps {
+  usageRefreshKey?: unknown
   onNewChat: () => void
   title?: string
   projectSwitcher?: ReactNode
@@ -13,6 +15,7 @@ interface ChatHeaderProps {
 }
 
 export function ChatHeader({
+  usageRefreshKey,
   onNewChat,
   title = 'New chat',
   projectSwitcher,
@@ -45,6 +48,7 @@ export function ChatHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <UsageRings refreshKey={usageRefreshKey} />
         {onToggleSaved && (
           <button
             type="button"
