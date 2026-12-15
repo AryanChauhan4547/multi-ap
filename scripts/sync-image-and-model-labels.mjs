@@ -355,6 +355,7 @@ try {
     [nvidiaId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'NVIDIA · Nemotron 3 Nano Omni'],
     [nvidiaId, 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'NVIDIA · Nemotron 3.5 Super VL 120B'],
     [nvidiaId, 'poolside/laguna-xs-2.1', 'NVIDIA · Laguna XS 2.1'],
+    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B'],
     [nvidiaId, 'stepfun-ai/step-5-preview', 'NVIDIA · Step 5 Preview'],
     [nvidiaId, 'thinkingmachines/inkling-2-mini', 'NVIDIA · Inkling 2 Mini'],
     [nvidiaId, 'thinkingmachines/inkling-2-small', 'NVIDIA · Inkling 2 Small'],
@@ -363,7 +364,6 @@ try {
     [cohereId, 'command-r-08-2024', 'Cohere · Command R'],
     [cohereId, 'command-r7b-12-2024', 'Cohere · Command R7B'],
     // Additional live-verified models (one-by-one 10-provider sweep 2026-12-15)
-    [nvidiaId, 'nvidia/riva-translate-4b-instruct-v2', 'NVIDIA · Riva Translate 4B V2'],
     [openrouterId, 'openrouter/free', 'OpenRouter · Smart Router'],
     [cohereId, 'c4ai-aya-vision-32b', 'Cohere · Aya Vision 32B'],
     [cohereId, 'command-a-vision-07-2025', 'Cohere · Command A Vision'],
@@ -383,7 +383,7 @@ try {
   for (const [pid, modelId, displayName, flagReason] of [
     [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4', 'NVIDIA NIM returned HTTP 410 Gone (model retired upstream on integrate.api.nvidia.com)'],
     [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro', 'NVIDIA NIM router queue timeout (HTTP 503 Overload) across repeated checks'],
-    [nvidiaId, 'qwen/qwen4-35b-a3b', 'NVIDIA · Qwen 4 35B', 'NVIDIA NIM upstream exceeded 55s timeout across solo live tests'],
+    [nvidiaId, 'nvidia/riva-translate-4b-instruct-v2', 'NVIDIA · Riva Translate 4B V2', 'NVIDIA NIM timed out across >15s–25s checks on 2026-12-15'],
     [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Google Gemini upstream returned HTTP 503 High Demand across repeated checks'],
     [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini upstream exceeded 55s timeout across solo live tests'],
     [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],

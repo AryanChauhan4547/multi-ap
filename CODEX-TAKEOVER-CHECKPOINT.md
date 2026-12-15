@@ -2,6 +2,13 @@
 
 Updated: 2026-12-15
 
+## Full 13-Key Live Re-Probe, NVIDIA Qwen 4 Promotion & Auto-Recovery Script (2026-12-15)
+
+- **Every Configured API Key Tested Live**: Re-audited `NVIDIA NIM` (`34` catalog entries), `Google Gemini` (`50` entries incl. `8` Nano Banana/Imagen variants), `OpenRouter` (`16` free entries), `Cohere` (`17`), `Groq` (`11`), `text.pollinations.ai`, `Pollinations`, `Cloudflare`, `HuggingFace`, `OVHcloud`, `SambaNova`, `Mistral`, and `Ollama Cloud`:
+  - Promoted recovered `NVIDIA · Qwen 4 35B` (`nvidia:qwen/qwen4-35b-a3b`, `200 OK` streaming in `405 ms`) to `OPERATIONAL` and demoted timed-out `nvidia/riva-translate-4b-instruct-v2` to `DEGRADED` in [sync-image-and-model-labels.mjs](scripts/sync-image-and-model-labels.mjs).
+  - Created [auto-recover-models.mjs](scripts/auto-recover-models.mjs) to live-probe daily-resetting / billing-gated pools (`Cloudflare 10k Neurons/day` at `00:00 UTC`, `OpenRouter 50/day`, `Pollinations`, `SambaNova`, `Mistral`, `Ollama Cloud`) and auto-promote healthy models + reseed plans.
+  - Verified live right now (`38` operational: `37` Chat + `1` Image `NVIDIA SANA 1.6B`, `0` `"Free"` labels, `npx tsc --noEmit` `0` errors, `18/18` unit tests pass).
+
 ## Always-Horizontal Side-by-Side Compare Models (Up to 8 Models, Zero Vertical Stacking) (2026-12-15)
 
 - Fixed `/workspace/compare` in [compare-workspace.tsx](src/components/compare-workspace.tsx) and [compare/route.ts](src/app/api/compare/route.ts) so comparison responses NEVER stack vertically (`grid-cols-1` / `md:grid-cols-2`): rendered inside an `overflow-x-auto` track with `grid-flow-col` and `gridTemplateColumns: repeat(N, minmax(270px..320px, 1fr))` + synchronized `min-h-[320px] max-h-[600px]` column scrolling; increased simultaneous compare limit from `4` to `8` (`Models (N/8)`) and added an **`All Providers`** preset button alongside `3-Provider Trio`.
