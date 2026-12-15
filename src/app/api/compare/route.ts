@@ -32,8 +32,8 @@ const compareInputSchema = z.object({
   modelIds: z
     .array(z.string().min(1).max(128))
     .min(2)
-    .max(4)
-    .refine((ids) => new Set(ids).size === ids.length, 'Select 2 to 4 distinct models to compare.'),
+    .max(8)
+    .refine((ids) => new Set(ids).size === ids.length, 'Select 2 to 8 distinct models to compare.'),
   maxOutputTokens: z.number().int().min(128).max(4096).default(1024),
   synthesize: z.boolean().default(true),
 })

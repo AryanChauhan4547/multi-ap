@@ -176,7 +176,7 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
       if (prev.includes(id)) {
         return prev.length > 2 ? prev.filter((x) => x !== id) : prev
       }
-      if (prev.length >= 4) return [...prev.slice(1), id]
+      if (prev.length >= 8) return [...prev.slice(1), id]
       return [...prev, id]
     })
   }
@@ -372,15 +372,10 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
     } catch {}
   }
 
-  const gridColsClass =
-    columns.length <= 2
-      ? 'grid-cols-1 lg:grid-cols-2'
-      : columns.length === 3
-        ? 'grid-cols-1 lg:grid-cols-3'
-        : 'grid-cols-1 md:grid-cols-2 2xl:grid-cols-4'
+  const columnMinWidthPx = columns.length <= 2 ? 320 : columns.length <= 4 ? 270 : 290
 
   return (
-    <div data-section="compare" className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 py-5 sm:px-6">
+    <div data-section="compare" className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ds-line)] pb-4">
         <div className="flex items-center gap-3">
@@ -390,7 +385,7 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
           <div>
             <h1 className="text-lg font-semibold tracking-tight text-[var(--ds-text)]">Compare Models</h1>
             <p className="text-xs text-[var(--ds-text-3)]">
-              Run 2 to 4 verified AI models in parallel side-by-side with latency, token metrics, and consensus synthesis.
+              Run 2 to 8 verified AI models in parallel side-by-side with latency, token metrics, and consensus synthesis.
             </p>
           </div>
         </div>
@@ -412,6 +407,14 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
           >
             <Sparkles className="h-3.5 w-3.5 text-[#d97706] dark:text-[#f5a623]" />
             3-Provider Trio
+          </button>
+          <button
+            type="button"
+            onClick={() => pickPresetDiverse(8)}
+            disabled={loadingModels || running}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ds-line)] bg-[var(--ds-panel)] px-3 text-xs font-medium text-[var(--ds-text-2)] transition-colors hover:bg-[var(--ds-hover)] hover:text-[var(--ds-text)] disabled:opacity-50"
+          >
+            All Providers
           </button>
         </div>
       </div>
@@ -474,7 +477,7 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ds-text-3)]">
-              Models ({selectedModels.length}/4)
+              Models ({selectedModels.length}/8)
             </span>
             {selectedModels.map((m) => (
               <span
@@ -661,17 +664,23 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
         </div>
       )}
 
-      {/* Side-by-Side Output Columns */}
+      {/* Side-by-Side Output Columns — Always Horizontal */}
       {columns.length > 0 && (
-        <div className={`grid gap-4 ${gridColsClass}`}>
-          {columns.map((col) => {
-            const isFastest = fastestModelId === col.modelId
-            return (
-              <section
-                key={col.modelId}
-                aria-label={`${col.modelName} comparison output`}
-                className="flex min-h-[280px] flex-col overflow-hidden rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel)] shadow-sm"
-              >
+        <div className="omni-scrollbar-subtle w-full overflow-x-auto pb-2" data-testid="compare-side-by-side-track">
+          <div
+            className="grid grid-flow-col items-stretch gap-3.5"
+            style={{
+              gridTemplateColumns: `repeat(${columns.length}, minmax(${columnMinWidthPx}px, 1fr))`,
+            }}
+          >
+            {columns.map((col) => {
+              const isFastest = fastestModelId === col.modelId
+              return (
+                <section
+                  key={col.modelId}
+                  aria-label={`${col.modelName} comparison output`}
+                  className="flex min-h-[320px] max-h-[600px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-panel)] shadow-sm"
+                >
                 <header className="flex items-center justify-between gap-2 border-b border-[var(--ds-line)] bg-[var(--ds-panel-2)] px-3.5 py-2.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -737,6 +746,7 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
               </section>
             )
           })}
+          </div>
         </div>
       )}
 

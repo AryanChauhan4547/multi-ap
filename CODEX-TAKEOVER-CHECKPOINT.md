@@ -2,6 +2,10 @@
 
 Updated: 2026-12-15
 
+## Always-Horizontal Side-by-Side Compare Models (Up to 8 Models, Zero Vertical Stacking) (2026-12-15)
+
+- Fixed `/workspace/compare` in [compare-workspace.tsx](src/components/compare-workspace.tsx) and [compare/route.ts](src/app/api/compare/route.ts) so comparison responses NEVER stack vertically (`grid-cols-1` / `md:grid-cols-2`): rendered inside an `overflow-x-auto` track with `grid-flow-col` and `gridTemplateColumns: repeat(N, minmax(270px..320px, 1fr))` + synchronized `min-h-[320px] max-h-[600px]` column scrolling; increased simultaneous compare limit from `4` to `8` (`Models (N/8)`) and added an **`All Providers`** preset button alongside `3-Provider Trio`.
+
 ## Full 27-Model Image Studio Audit & Cartoon SVG Removal (2026-12-15)
 
 - **Root Cause Found (Cartoon/Wrong Images & Broken Engines Across All 27 Image Models)**:
