@@ -621,7 +621,7 @@ export default function ChatWorkspace({
         method: 'POST',
         signal: abort.signal,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ agentId, projectId: activeProjectId ?? undefined, requestId, modelId: chosenModelId, conversationId: conversationId || undefined, message: text, attachments: sentAttachments, maxOutputTokens: Math.min(automaticReplyBudget(text, sentAttachments), chosen?.maxOutputTokens ?? Infinity, Math.max(1, Math.floor((chosen?.contextWindow ?? 32768) / 2))), effortLevel, speedPreference, searchMode, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, allowProviderDataUse: trainingConsent }),
+        body: JSON.stringify({ agentId, projectId: activeProjectId ?? undefined, requestId, modelId: chosenModelId, autoMode, conversationId: conversationId || undefined, message: text, attachments: sentAttachments, maxOutputTokens: Math.min(automaticReplyBudget(text, sentAttachments), chosen?.maxOutputTokens ?? Infinity, Math.max(1, Math.floor((chosen?.contextWindow ?? 32768) / 2))), effortLevel, speedPreference, searchMode, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, allowProviderDataUse: trainingConsent }),
       })
       if (!response.ok) {
         const result = await response.json().catch(() => ({}))

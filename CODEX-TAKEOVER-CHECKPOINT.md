@@ -2,6 +2,16 @@
 
 Updated: 2026-12-15
 
+## Zero-Redirect Strict Model Respect, Pollinations Balance & Image Routing Fix (2026-12-15)
+
+- **Root Cause Fixed (Why Selected Chat & Image Models Redirected to Gemini / Alternates)**:
+  - `POLLINATIONS_API_KEY` ran out of free Pollen credits (`$0.0006` remaining) and began returning inline `HTTP 200` balance prompts (`"This request needs about $... available"`) + `400 exhausted output token limit` on thinking models with `<= 1024` tokens, while `Cloudflare` (`10,000 Neurons/day`) & `HF ZeroGPU` (`HF_TOKEN` daily runs limit) hit upstream daily quotas — causing auto-failover to repeatedly switch users straight to `Gemini`.
+  - **Fixes Applied**:
+    1. Added `autoMode` enforcement in [chat/route.ts](src/app/api/chat/route.ts) & [chat-workspace.tsx](src/components/chat-workspace.tsx) and explicit-model respect in [image/generate/route.ts](src/app/api/image/generate/route.ts): cross-model failover ONLY fires in `Auto route` (`autoMode: true`), so manually chosen chat or image models NEVER silently hijack into Gemini or another model. Also enforced `>= 2048` output token floor on thinking models in [chat/route.ts](src/app/api/chat/route.ts) and inline Pollen-balance detection (`POLLINATIONS_INSUFFICIENT_BALANCE`) in [sse.ts](src/lib/providers/sse.ts).
+    2. Updated [pollinations-image.ts](src/lib/providers/pollinations-image.ts) so `flux` (`FLUX.1 Schnell`) routes straight to zero-balance `image.pollinations.ai` (`~8s` JPEG alongside `sana`), and updated [gemini-vector-image.ts](src/lib/providers/gemini-vector-image.ts) to prefer fast `gemini-3-flash-preview` / `gemini-3.1-flash-lite`.
+    3. Demoted exhausted `Pollinations` (`32` chat + `8` image), `Cloudflare` (`6` image), & `HF ZeroGPU`/`Tongyi` (`4` image) entries honestly in [sync-image-and-model-labels.mjs](scripts/sync-image-and-model-labels.mjs), keeping **`40` 100%-live-working models `OPERATIONAL` (`37` Chat + `3` Image)** (`Pro` image updated to `pollinations-image:flux` in [seed-subscription-plans.mjs](scripts/seed-subscription-plans.mjs)) + dynamic `firstImgName` in [premium-subscription-client.tsx](src/components/premium-subscription-client.tsx).
+- **Verification**: `npx tsc --noEmit` (`0` errors); `18/18` core tests passed; standalone build live on `http://127.0.0.1:3000`; Playwright (`2f3f82cb-fa59-427a-8c77-9e0e04e14a9f`) verified `/workspace/chat` (`37 configured`, `Groq · GPT-OSS 120B` `"ChatGPT"`, `Cohere · Command A` `"Command by Cohere"`, `0` redirects), `/workspace/image` (`FLUX.1 Schnell` JPEG in `7719 ms` + `Gemini · Studio Vector Illustrator` SVG, `0` redirects), and `/workspace/premium` (`Model Catalog (40)`, `37 Chat & 3 Image`, `0` console/page errors).
+
 ## Always-Live Web Search, Universal Effort/Reasoning/Speed, & Live Plans/Models UI (2026-12-15)
 
 - **Always-Live Web Search**: Switched chat `searchMode` default from `'auto'` to `'live'` across [chat-workspace.tsx](src/components/chat-workspace.tsx) and [live-search-router.ts](src/lib/live-search-router.ts) so live web context is active by default across conversations while keeping casual greetings instant.

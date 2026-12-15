@@ -58,12 +58,13 @@ function buildDynamicTierBullets(plan: PlanItem, models: ModelItem[]): { bullets
     }
   }
   if (plan.key === 'pro') {
+    const firstImgName = scopedModels.find((m) => m.isImage)?.displayName
     return {
       chatCount,
       imgCount,
       bullets: [
         `${chatCount} verified chat models across ${providerCount || 5} live providers`,
-        `${imgCount} Image Studio generator${imgCount === 1 ? ' (NVIDIA SANA 1.6B)' : 's'} included`,
+        `${imgCount} Image Studio generator${imgCount === 1 && firstImgName ? ` (${firstImgName})` : imgCount === 1 ? '' : 's'} included`,
         'Compare Models (2–4 parallel models), Deep Research, Projects & Workflows',
         `${tokenStr} monthly tokens (10× Free) with priority Effort & Speed tuning`,
       ],

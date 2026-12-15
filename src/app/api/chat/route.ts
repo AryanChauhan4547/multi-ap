@@ -59,6 +59,7 @@ const zodInput = z.object({
   maxOutputTokens: z.number().int().min(1).max(MAX_REPLY_TOKENS).default(DEFAULT_REPLY_TOKENS),
   effortLevel: z.enum(['minimal', 'light', 'medium', 'high', 'maximum']).optional(),
   speedPreference: z.enum(['fast', 'balanced', 'quality']).optional(),
+  autoMode: z.boolean().default(false),
   searchMode: z.enum(['auto', 'live', 'off']).default('live'),
   forceRefreshSearch: z.boolean().optional(),
   timezone: z.string().max(64).optional(),
@@ -549,11 +550,24 @@ export async function POST(request: Request) {
             : effortLevel === 'light'
               ? 'low'
               : 'none'
-    const candidateMaxOut = Math.min(
+    const supportsThinking =
+      candidate.providerModelId.toLowerCase().includes('deepseek') ||
+      candidate.providerModelId.toLowerCase().includes('gpt-5') ||
+      candidate.providerModelId.toLowerCase().includes('gpt-6') ||
+      candidate.providerModelId.toLowerCase().includes('gpt-oss') ||
+      candidate.providerModelId.toLowerCase().includes('qwen3') ||
+      candidate.providerModelId.toLowerCase().includes('glm') ||
+      candidate.providerModelId.toLowerCase().includes('kimi') ||
+      candidate.providerModelId.toLowerCase().includes('nemotron') ||
+      candidate.providerModelId.toLowerCase().includes('reasoning')
+    const baseCap = Math.min(
       reserved.maxOutputTokens,
       candidate.maxOutputTokens ?? reserved.maxOutputTokens,
       candidate.provider.key === 'ollama' ? 8192 : reserved.maxOutputTokens,
     )
+    const candidateMaxOut = supportsThinking
+      ? Math.min(candidate.maxOutputTokens ?? 4096, Math.max(baseCap, 2048))
+      : baseCap
     return provider.streamText(
       candidate.providerModelId,
       messages,
@@ -580,7 +594,10 @@ export async function POST(request: Request) {
 
   const { getProviderErrorCode } = await import('@/lib/providers/errors')
 
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  const allowCrossModelFailover = parsed.data.autoMode === true
+  const maxAttempts = allowCrossModelFailover ? 5 : 1
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       const candidateResponse = await openProviderStream(activeModel)
       if (candidateResponse.ok) {
@@ -590,7 +607,7 @@ export async function POST(request: Request) {
       lastFailureStatus = candidateResponse.status
       lastFailureCode = await getProviderErrorCode(candidateResponse, activeModel.provider.key as TextProviderKey)
       markModelFailure(activeModel.id, activeModel.provider.key, lastFailureStatus, lastFailureCode)
-      if (!isFailoverEligibleError(lastFailureStatus, lastFailureCode) || combinedSignal.aborted) {
+      if (!allowCrossModelFailover || !isFailoverEligibleError(lastFailureStatus, lastFailureCode) || combinedSignal.aborted) {
         break
       }
     } catch (error) {
@@ -609,6 +626,7 @@ export async function POST(request: Request) {
       markModelFailure(activeModel.id, activeModel.provider.key, null, lastFailureCode)
     }
 
+    if (!allowCrossModelFailover) break
     const nextCandidates = await getFailoverCandidates(triedModelIds, activeModel.provider.key)
     const nextModel = nextCandidates[0]
     if (!nextModel) break
@@ -745,7 +763,7 @@ export async function POST(request: Request) {
                 : !content.trim()
                   ? 'PROVIDER_EMPTY_RESPONSE'
                   : 'PROVIDER_STREAM_FAILED')
-            if (content.length > 0 || combinedSignal.aborted || !isFailoverEligibleError(null, errCode)) {
+            if (content.length > 0 || combinedSignal.aborted || !allowCrossModelFailover || !isFailoverEligibleError(null, errCode)) {
               break
             }
 

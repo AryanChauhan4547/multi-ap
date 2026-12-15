@@ -257,6 +257,15 @@ export async function consumeChatCompletionEventStream(
     onEvent({ type: 'delta', text: trailing })
   }
 
+  if (
+    providerKey === 'pollinations' &&
+    /that is more than your balance|complete a quest|enter\.pollinations\.ai\/(?:quests|top-up)/i.test(output)
+  ) {
+    const balCode = 'POLLINATIONS_INSUFFICIENT_BALANCE'
+    onEvent({ type: 'error', code: balCode })
+    throw new Error(balCode)
+  }
+
   onEvent({ type: 'completed', usage })
   if (failureCode) {
     onEvent({ type: 'error', code: failureCode })

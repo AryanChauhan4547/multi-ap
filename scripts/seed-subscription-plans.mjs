@@ -45,7 +45,7 @@ const FREE_MODEL_ALLOWLIST = new Set([
 const PRO_MODEL_ALLOWLIST = new Set([
   ...FREE_MODEL_ALLOWLIST,
   // 1 Image Studio model on Pro
-  'pollinations-image:sana',
+  'pollinations-image:flux',
   // Upgraded mid/pro chat models
   'gemini:gemini-3-flash-preview',
   'gemini:gemini-3.1-flash-lite-preview',

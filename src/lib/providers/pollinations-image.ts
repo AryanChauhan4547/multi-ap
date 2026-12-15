@@ -51,8 +51,6 @@ const GEN_POLLINATIONS_IMAGE_MODELS = new Set([
   'klein',
   'black-forest-labs/flux.1-kontext-pro',
   'kontext',
-  'black-forest-labs/flux.1-schnell',
-  'flux',
   'microsoft/mai-image-2.7-flash',
   'microsoft/mai-image-2.6',
   'microsoft/mai-image-2.6-flash',
@@ -135,6 +133,9 @@ export class PollinationsImageAdapter implements ImageProviderAdapter {
       }
 
       const errText = await res.text().catch(() => '')
+      if (res.status === 402 && /more than your balance|enter\.pollinations\.ai|paid balance/i.test(errText)) {
+        throw new Error(`POLLINATIONS_INSUFFICIENT_BALANCE: Pollinations Pollen balance is empty for ${engineName}. Use FLUX.1 Schnell, NVIDIA SANA 1.6B, or Gemini · Studio Vector Illustrator.`)
+      }
       if (res.status === 402 || res.status === 429 || res.status === 503) {
         const match = /retry after\s+(\d+)\s*s/i.exec(errText)
         const retryAfter = match ? Number(match[1]) : 45

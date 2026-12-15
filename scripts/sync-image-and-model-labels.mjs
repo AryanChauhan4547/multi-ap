@@ -108,20 +108,34 @@ try {
   for (const m of [
     { modelId: 'sana', displayName: 'NVIDIA SANA 1.6B', dailyLimit: 120 },
     { modelId: 'flux', displayName: 'FLUX.1 Schnell · Pollinations', dailyLimit: 80 },
-    { modelId: 'turbo', displayName: 'SDXL Turbo · Pollinations', dailyLimit: 100 },
-    { modelId: 'gptimage', displayName: 'GPT-Image · Pollinations', dailyLimit: 60 },
-    { modelId: 'tongyi-mai/z-image-turbo', displayName: 'Z-Image Turbo · Pollinations', dailyLimit: 60 },
-    { modelId: 'openmoss/moss-image', displayName: 'MOSS Image · Pollinations', dailyLimit: 60 },
-    { modelId: 'black-forest-labs/flux.2-klein-4b', displayName: 'FLUX.2 Klein 4B · Pollinations', dailyLimit: 60 },
-    { modelId: 'black-forest-labs/flux.1-kontext-pro', displayName: 'FLUX.1 Kontext Pro · Pollinations', dailyLimit: 35 },
-    { modelId: 'black-forest-labs/flux.1.1-pro', displayName: 'FLUX 1.1 Pro · Pollinations', dailyLimit: 15 },
-    { modelId: 'black-forest-labs/flux.2-flex', displayName: 'FLUX.2 Flex · Pollinations', dailyLimit: 35 },
   ]) {
     await upsertModel(pollinationsId, {
       modelId: m.modelId,
       displayName: m.displayName,
       status: 'OPERATIONAL',
       capabilities: { imageGeneration: true, dailyLimit: m.dailyLimit },
+    })
+  }
+  for (const [modelId, displayName, dailyLimit, flagReason] of [
+    ['black-forest-labs/flux.2-klein-4b', 'FLUX.2 Klein 4B · Pollinations', 60, 'Pollinations HTTP 402: Needs $0.0050 balance ($0.0000 remaining)'],
+    ['black-forest-labs/flux.1.1-pro', 'FLUX 1.1 Pro · Pollinations', 15, 'Pollinations HTTP 402: Needs $0.0300 balance ($0.0000 remaining)'],
+    ['turbo', 'SDXL Turbo · Pollinations', 100, 'Pollinations turbo slot hit FREE_LIMIT / removed alias on gen.pollinations.ai'],
+    ['gptimage', 'GPT-Image · Pollinations', 60, 'Pollinations HTTP 402: Paid balance only model (enter.pollinations.ai)'],
+    ['tongyi-mai/z-image-turbo', 'Z-Image Turbo · Pollinations', 60, 'Pollinations HTTP 402: Insufficient Pollen balance ($0.0000 remaining)'],
+    ['openmoss/moss-image', 'MOSS Image · Pollinations', 60, 'Pollinations HTTP 402: Insufficient Pollen balance ($0.0000 remaining)'],
+    ['black-forest-labs/flux.1-kontext-pro', 'FLUX.1 Kontext Pro · Pollinations', 35, 'Pollinations HTTP 402: Needs $0.0300 balance ($0.0000 remaining)'],
+    ['black-forest-labs/flux.2-flex', 'FLUX.2 Flex · Pollinations', 35, 'Pollinations HTTP 402: Needs $0.2500 balance ($0.0000 remaining)'],
+  ]) {
+    await upsertModel(pollinationsId, {
+      modelId,
+      displayName,
+      status: 'DEGRADED',
+      capabilities: {
+        imageGeneration: true,
+        dailyLimit,
+        flagged: true,
+        flagReason,
+      },
     })
   }
 
@@ -151,26 +165,21 @@ try {
     capabilities: { imageGeneration: true, dailyLimit: 250 },
   })
 
-  const hasHfToken = Boolean(process.env.HF_TOKEN?.trim())
   const tongyiProviderId = await upsertProvider({
     key: 'tongyi-image',
     name: 'Alibaba Tongyi',
-    status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
+    status: 'DEGRADED',
     envVar: 'HF_TOKEN',
   })
   await upsertModel(tongyiProviderId, {
     modelId: 'Tongyi-MAI/Z-Image-Turbo',
     displayName: 'Z-Image Turbo',
-    status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
+    status: 'DEGRADED',
     capabilities: {
       imageGeneration: true,
       dailyLimit: 25,
-      ...(hasHfToken
-        ? {}
-        : {
-            flagged: true,
-            flagReason: 'Hugging Face ZeroGPU anonymous runs limit reached; add free HF_TOKEN in .env.local to unlock',
-          }),
+      flagged: true,
+      flagReason: 'Hugging Face ZeroGPU daily runs quota exhausted for current HF_TOKEN',
     },
   })
   await upsertModel(tongyiProviderId, {
@@ -188,7 +197,7 @@ try {
   const bflProviderId = await upsertProvider({
     key: 'hf-zerogpu',
     name: 'Black Forest Labs',
-    status: hasHfToken ? 'OPERATIONAL' : 'DEGRADED',
+    status: 'DEGRADED',
     envVar: 'HF_TOKEN',
   })
   for (const m of [
@@ -196,40 +205,36 @@ try {
       modelId: 'black-forest-labs/FLUX.1-schnell',
       displayName: 'FLUX.1 Schnell (ZeroGPU)',
       dailyLimit: 25,
-      okWithToken: true,
-      flagReason: 'Hugging Face ZeroGPU anonymous IP quota exhausted; add free HF_TOKEN in .env.local to unlock',
+      flagReason: 'Hugging Face ZeroGPU daily runs quota exhausted on HF_TOKEN',
     },
     {
       modelId: 'multimodalart/FLUX.1-merged',
       displayName: 'FLUX.1 Merged',
       dailyLimit: 25,
-      okWithToken: true,
-      flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
+      flagReason: 'Hugging Face ZeroGPU daily runs quota exhausted on HF_TOKEN',
     },
     {
       modelId: 'black-forest-labs/FLUX.2-klein-4B',
       displayName: 'FLUX.2 Klein 4B',
       dailyLimit: 25,
-      okWithToken: true,
-      flagReason: 'Requires free HF_TOKEN in .env.local for ZeroGPU authentication',
+      flagReason: 'Hugging Face ZeroGPU Space returned HTTP 500 / quota exhausted on HF_TOKEN',
     },
     {
       modelId: 'black-forest-labs/FLUX.1-dev',
       displayName: 'FLUX.1 Dev',
       dailyLimit: 20,
-      okWithToken: false,
       flagReason: 'Upstream ZeroGPU FLUX.1-dev exceeded 45s stream generation window',
     },
   ]) {
-    const isOp = Boolean(hasHfToken && m.okWithToken)
     await upsertModel(bflProviderId, {
       modelId: m.modelId,
       displayName: m.displayName,
-      status: isOp ? 'OPERATIONAL' : 'DEGRADED',
+      status: 'DEGRADED',
       capabilities: {
         imageGeneration: true,
         dailyLimit: m.dailyLimit,
-        ...(isOp ? {} : { flagged: true, flagReason: m.flagReason }),
+        flagged: true,
+        flagReason: m.flagReason,
       },
     })
   }
@@ -402,7 +407,7 @@ try {
   const pollinationsChatId = await upsertProvider({
     key: 'pollinations',
     name: 'Pollinations AI',
-    status: 'OPERATIONAL',
+    status: 'DEGRADED',
     envVar: 'POLLINATIONS_API_KEY',
   })
   for (const m of [
@@ -441,8 +446,13 @@ try {
   ]) {
     await upsertModel(pollinationsChatId, {
       ...m,
-      status: 'OPERATIONAL',
-      capabilities: { streaming: true, textGeneration: true },
+      status: 'DEGRADED',
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        flagged: true,
+        flagReason: 'Pollinations Pollen credit balance exhausted ($0.0006 remaining); complete a Quest or top up at enter.pollinations.ai',
+      },
     })
   }
   await upsertModel(pollinationsChatId, {
@@ -548,7 +558,7 @@ try {
   const cloudflareId = await upsertProvider({
     key: 'cloudflare',
     name: 'Cloudflare Workers AI',
-    status: cloudflareActive ? 'OPERATIONAL' : 'CONFIGURED_UNVERIFIED',
+    status: 'DEGRADED',
     envVar: 'CLOUDFLARE_API_KEY',
   })
   for (const m of [
@@ -590,15 +600,15 @@ try {
     await upsertModel(cloudflareId, {
       modelId: m.modelId,
       displayName: m.displayName,
-      status: cloudflareActive ? 'OPERATIONAL' : 'CONFIGURED_UNVERIFIED',
-      capabilities: cloudflareActive
-        ? { imageGeneration: true, dailyLimit: m.dailyLimit }
-        : {
-            imageGeneration: true,
-            dailyLimit: m.dailyLimit,
-            flagged: true,
-            flagReason: 'Cloudflare Workers AI requires CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_EMAIL',
-          },
+      status: 'DEGRADED',
+      capabilities: {
+        imageGeneration: true,
+        dailyLimit: m.dailyLimit,
+        flagged: true,
+        flagReason: cloudflareActive
+          ? 'Cloudflare Workers AI daily free 10,000 Neuron quota exhausted (HTTP 429); resets daily at 00:00 UTC'
+          : 'Cloudflare Workers AI requires CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_EMAIL',
+      },
     })
   }
 

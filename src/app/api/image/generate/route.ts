@@ -184,7 +184,7 @@ export async function POST(request: Request) {
           })
           .sort((a, b) => (fallbackPriority[a.providerModelId] ?? 50) - (fallbackPriority[b.providerModelId] ?? 50))
 
-        const candidates = [model, ...fallbacks]
+        const candidates = parsed.data.modelId ? [model] : [model, ...fallbacks]
         let result: Awaited<ReturnType<Awaited<ReturnType<typeof getImageProvider>>['generateImage']>> | null = null
         let lastError: Error | null = null
         let zeroGpuExhausted = false
