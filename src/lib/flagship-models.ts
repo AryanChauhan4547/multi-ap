@@ -131,9 +131,37 @@ export const FREE_TIER_MODELS = [
   { key: 'ovhcloud', label: 'OVH · Olala Mini 7B', modelId: 'Olala-v1.0-mini-7A1B' },
 ] as const
 
+export const SWARM_EXTENDED_CHAT_MODELS = [
+  { key: 'groq', label: 'Groq · ALLaM 2 7B', modelId: 'allam-2-7b' },
+  { key: 'groq', label: 'Groq · Llama Prompt Guard 2 22M', modelId: 'meta-llama/llama-prompt-guard-2-22m' },
+  { key: 'groq', label: 'Groq · Llama Prompt Guard 2 86M', modelId: 'meta-llama/llama-prompt-guard-2-86m' },
+  { key: 'gemini', label: 'Gemini Robotics ER 2 Preview', modelId: 'gemini-robotics-er-2-preview' },
+  { key: 'gemini', label: 'Gemini 3.5 Transcribe', modelId: 'gemini-3.5-transcribe' },
+  { key: 'gemini', label: 'Gemini Transcribe 1', modelId: 'gemini-transcribe-1' },
+  { key: 'openrouter', label: 'OpenRouter · GLM 5.3', modelId: 'z-ai/glm-5.3:free' },
+  { key: 'openrouter', label: 'OpenRouter · Gemma 4 26B', modelId: 'google/gemma-4-26b-a4b-it:free' },
+  { key: 'openrouter', label: 'OpenRouter · ScaleDown Toolcall', modelId: 'scaledown/toolcall:free' },
+  { key: 'openrouter', label: 'OpenRouter · ScaleDown Toolcall Fast', modelId: 'scaledown/toolcall-fast:free' },
+  { key: 'cloudflare', label: 'Cloudflare · DeepSeek V4.1 Flash', modelId: '@cf/deepseek-ai/deepseek-v4.1-flash-1214' },
+  { key: 'cloudflare', label: 'Cloudflare · DeepSeek V4.1 Flash 1017', modelId: '@cf/deepseek-ai/deepseek-v4.1-flash-1017' },
+  { key: 'cloudflare', label: 'Cloudflare · GLM 5.3', modelId: '@cf/zai-org/glm-5.3' },
+  { key: 'cloudflare', label: 'Cloudflare · Llama 3.2 11B Vision', modelId: '@cf/meta/llama-3.2-11b-vision-instruct' },
+  { key: 'cloudflare', label: 'Cloudflare · Llama Guard 3 8B', modelId: '@cf/meta/llama-guard-3-8b' },
+  { key: 'cloudflare', label: 'Cloudflare · EuroLLM 9B', modelId: '@cf/utter-project/eurollm-9b-it' },
+  { key: 'cloudflare', label: 'Cloudflare · Apertus 8B', modelId: '@cf/swiss-ai/apertus-v1.5-8b' },
+  { key: 'cloudflare', label: 'Cloudflare · Clairic', modelId: '@cf/cloudflare/clairic' },
+  { key: 'cloudflare', label: 'Cloudflare · Clairic Flash', modelId: '@cf/cloudflare/clairic-flash' },
+  { key: 'cloudflare', label: 'Cloudflare · Clef', modelId: '@cf/cloudflare/clef' },
+  { key: 'cloudflare', label: 'Cloudflare · Clef 2', modelId: '@cf/cloudflare/clef-2' },
+  { key: 'cloudflare', label: 'Cloudflare · Clef Omni', modelId: '@cf/cloudflare/clef-omni' },
+  { key: 'cloudflare', label: 'Cloudflare · Clef Flash', modelId: '@cf/cloudflare/clef-flash' },
+  { key: 'cloudflare', label: 'Cloudflare · Inkling 2 Small', modelId: '@cf/thinkingmachines/inkling-2-small' },
+] as const
+
 export const MODEL_LINEUP = [
   ...FLAGSHIP_MODELS,
   ...FREE_TIER_MODELS,
+  ...SWARM_EXTENDED_CHAT_MODELS,
   { key: 'gemini', label: 'Gemini 4 Hydrogen', modelId: 'gemini-4-hydrogen' },
   { key: 'ollama', label: 'Qwen 3.5 4B · Local', modelId: 'qwen3.5:4b' },
 ] as const

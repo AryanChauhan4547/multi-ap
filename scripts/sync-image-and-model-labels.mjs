@@ -254,7 +254,10 @@ try {
     { modelId: 'gemini-3.1-flash-lite-image', displayName: 'Nano Banana 2 Lite', dailyLimit: 20 },
     { modelId: 'gemini-nano-banana-3', displayName: 'Nano Banana 3', dailyLimit: 20 },
     { modelId: 'gemini-nano-banana-2.1', displayName: 'Nano Banana 2.1', dailyLimit: 20 },
-    { modelId: 'gemini-3.1-flash-image-preview', displayName: 'Gemini 3.1 Flash Image', dailyLimit: 20 },
+    { modelId: 'nano-banana-pro-preview', displayName: 'Nano Banana Pro Preview', dailyLimit: 15 },
+    { modelId: 'gemini-3.1-flash-image-preview', displayName: 'Gemini 3.1 Flash Image Preview', dailyLimit: 20 },
+    { modelId: 'gemini-3.1-flash-image', displayName: 'Gemini 3.1 Flash Image', dailyLimit: 20 },
+    { modelId: 'gemini-3-pro-image-preview', displayName: 'Gemini 3 Pro Image Preview', dailyLimit: 15 },
     { modelId: 'gemini-3-pro-image', displayName: 'Gemini 3 Pro Image', dailyLimit: 15 },
   ]) {
     await upsertModel(geminiProviderId, {
@@ -342,8 +345,13 @@ try {
   const extraChat = [
     [geminiProviderId, 'gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
     [geminiProviderId, 'gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash Lite Preview'],
+    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash'],
+    [geminiProviderId, 'gemini-robotics-er-2-preview', 'Gemini Robotics ER 2 Preview'],
+    [geminiProviderId, 'gemini-3.5-transcribe', 'Gemini 3.5 Transcribe'],
+    [geminiProviderId, 'gemini-transcribe-1', 'Gemini Transcribe 1'],
     [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
     [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B'],
+    [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro'],
     [nvidiaId, 'nvidia/riva-translate-4b-instruct-v2', 'NVIDIA · Riva Translate 4B V2'],
     [nvidiaId, 'minimaxai/minimax-m3.1-flash', 'NVIDIA · MiniMax M3.1 Flash'],
     [nvidiaId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'NVIDIA · Nemotron 3 Nano Omni'],
@@ -375,12 +383,15 @@ try {
   }
 
   for (const [pid, modelId, displayName, flagReason] of [
-    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini Free Tier Flash RPD/RPM quota tight/exhausted (HTTP 429); refreshes daily or use Flash Lite / Hydrogen'],
     [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini Free Tier Flash RPD/RPM quota tight/exhausted (HTTP 429); refreshes daily or use Flash Lite / Hydrogen'],
     [geminiProviderId, 'gemini-3.7-flash', 'Gemini 3.7 Flash', 'Google Gemini Free Tier Flash RPD/RPM quota tight/exhausted (HTTP 429); refreshes daily or use Flash Lite / Hydrogen'],
     [geminiProviderId, 'gemini-3.8-flash', 'Gemini 3.8 Flash', 'Google Gemini upstream returned HTTP 503 High Demand across live checks'],
     [geminiProviderId, 'gemini-flash-latest', 'Gemini Flash Latest', 'Google Gemini Free Tier Flash RPD/RPM quota tight/exhausted (HTTP 429); refreshes daily or use Flash Lite / Hydrogen'],
     [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
+    [openrouterId, 'google/gemma-4-26b-a4b-it:free', 'OpenRouter · Gemma 4 26B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
+    [openrouterId, 'z-ai/glm-5.3:free', 'OpenRouter · GLM 5.3', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
+    [openrouterId, 'scaledown/toolcall:free', 'OpenRouter · ScaleDown Toolcall', 'OpenRouter model requires non-empty tools array (HTTP 400)'],
+    [openrouterId, 'scaledown/toolcall-fast:free', 'OpenRouter · ScaleDown Toolcall Fast', 'OpenRouter model requires non-empty tools array (HTTP 400)'],
   ]) {
     await upsertModel(pid, {
       modelId,
@@ -398,7 +409,6 @@ try {
   }
   for (const [pid, modelId, displayName, flagReason] of [
     [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4', 'NVIDIA NIM returned HTTP 410 Gone (model retired upstream on integrate.api.nvidia.com)'],
-    [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro', 'NVIDIA NIM router queue timeout (HTTP 503 Overload) across repeated checks'],
   ]) {
     await upsertModel(pid, {
       modelId,
@@ -511,13 +521,53 @@ try {
     status: 'DEGRADED',
     envVar: 'MISTRAL_API_KEY',
   })
+  const groqProviderId = await upsertProvider({
+    key: 'groq',
+    name: 'Groq',
+    status: 'OPERATIONAL',
+    envVar: 'GROQ_API_KEY',
+  })
+  for (const [modelId, displayName] of [
+    ['allam-2-7b', 'Groq · ALLaM 2 7B'],
+    ['meta-llama/llama-prompt-guard-2-22m', 'Groq · Llama Prompt Guard 2 22M'],
+    ['meta-llama/llama-prompt-guard-2-86m', 'Groq · Llama Prompt Guard 2 86M'],
+  ]) {
+    await upsertModel(groqProviderId, {
+      modelId,
+      displayName,
+      status: 'OPERATIONAL',
+      contextWindow: 32768,
+      maxOutputTokens: 4096,
+      capabilities: { streaming: true, textGeneration: true },
+    })
+  }
+
   for (const m of [
     { modelId: 'codestral-2508', displayName: 'Mistral · Codestral 2508', contextWindow: 256000, maxOutputTokens: 8192 },
     { modelId: 'codestral-latest', displayName: 'Mistral · Codestral', contextWindow: 256000, maxOutputTokens: 8192 },
-    { modelId: 'mistral-medium-latest', displayName: 'Mistral · Medium 3.5', contextWindow: 128000, maxOutputTokens: 8192 },
-    { modelId: 'mistral-small-latest', displayName: 'Mistral · Small Latest', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-code-latest', displayName: 'Mistral · Code Latest', contextWindow: 256000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-code-fim-latest', displayName: 'Mistral · Code FIM', contextWindow: 256000, maxOutputTokens: 8192 },
+    { modelId: 'ministral-14b-2512', displayName: 'Mistral · Ministral 14B 2512', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'ministral-14b-latest', displayName: 'Mistral · Ministral 14B', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'ministral-3b-2512', displayName: 'Mistral · Ministral 3B 2512', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'ministral-3b-latest', displayName: 'Mistral · Ministral 3B', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'ministral-8b-2512', displayName: 'Mistral · Ministral 8B 2512', contextWindow: 128000, maxOutputTokens: 8192 },
     { modelId: 'ministral-8b-latest', displayName: 'Mistral · Ministral 8B', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-medium-latest', displayName: 'Mistral · Medium 3.5', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-medium-2604', displayName: 'Mistral · Medium 2604', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-medium-3', displayName: 'Mistral · Medium 3', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-small-2603', displayName: 'Mistral · Small 2603', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-small-latest', displayName: 'Mistral · Small Latest', contextWindow: 128000, maxOutputTokens: 8192 },
     { modelId: 'magistral-medium-latest', displayName: 'Mistral · Magistral Medium', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'magistral-small-latest', displayName: 'Mistral · Magistral Small', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-vibe-cli-latest', displayName: 'Mistral · Vibe CLI', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-vibe-cli-fast', displayName: 'Mistral · Vibe CLI Fast', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-vibe-cli-with-tools', displayName: 'Mistral · Vibe CLI Tools', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-medium', displayName: 'Mistral · Medium', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-medium-3-5', displayName: 'Mistral · Medium 3.5 Legacy', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'mistral-medium-3.5', displayName: 'Mistral · Medium 3.5 Exact', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'voxtral-small-2507', displayName: 'Mistral · Voxtral Small 2507', contextWindow: 128000, maxOutputTokens: 8192 },
+    { modelId: 'voxtral-small-latest', displayName: 'Mistral · Voxtral Small', contextWindow: 128000, maxOutputTokens: 8192 },
   ]) {
     await upsertModel(mistralId, {
       ...m,
@@ -540,15 +590,33 @@ try {
   })
   for (const m of [
     { modelId: 'deepseek-v4.1-flash', displayName: 'Ollama Cloud · DeepSeek V4.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'deepseek-v4.1-flash:1214', displayName: 'Ollama Cloud · DeepSeek V4.1 Flash 1214', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'deepseek-v4.1-flash:1017', displayName: 'Ollama Cloud · DeepSeek V4.1 Flash 1017', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'deepseek-v4-pro:0813', displayName: 'Ollama Cloud · DeepSeek V4 Pro', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'kimi-k3.1-pro', displayName: 'Ollama Cloud · Kimi K3.1 Pro', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'kimi-k3', displayName: 'Ollama Cloud · Kimi K3', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'kimi-k2.7-code', displayName: 'Ollama Cloud · Kimi K2.7 Code', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'kimi-k2.6', displayName: 'Ollama Cloud · Kimi K2.6', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'gpt-oss:120b', displayName: 'Ollama Cloud · GPT-OSS 120B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'gpt-oss:20b', displayName: 'Ollama Cloud · GPT-OSS 20B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'gemma4:31b', displayName: 'Ollama Cloud · Gemma 4 31B', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'nemotron-3-ultra', displayName: 'Ollama Cloud · Nemotron 3 Ultra', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nemotron-3-super', displayName: 'Ollama Cloud · Nemotron 3 Super', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'glm-5.4', displayName: 'Ollama Cloud · GLM 5.4', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'glm-5.3', displayName: 'Ollama Cloud · GLM 5.3', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'glm-5.3-flash', displayName: 'Ollama Cloud · GLM 5.3 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'glm-5.2', displayName: 'Ollama Cloud · GLM 5.2', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'minimax-m3.1-flash', displayName: 'Ollama Cloud · MiniMax M3.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'minimax-m3', displayName: 'Ollama Cloud · MiniMax M3', contextWindow: 131072, maxOutputTokens: 8192 },
     { modelId: 'mimo-v2.6-pro', displayName: 'Ollama Cloud · MiMo V2.6 Pro', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'mimo-v2.6-flash', displayName: 'Ollama Cloud · MiMo V2.6 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'mistral-large-4', displayName: 'Ollama Cloud · Mistral Large 4', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'muse-spark-open', displayName: 'Ollama Cloud · Muse Spark Open', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'inkling-2-small', displayName: 'Ollama Cloud · Inkling 2 Small', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'beam', displayName: 'Ollama Cloud · Beam', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'ergo', displayName: 'Ollama Cloud · Ergo', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'hy4', displayName: 'Ollama Cloud · Hy4', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'clef:27b', displayName: 'Ollama Cloud · Clef 27B', contextWindow: 131072, maxOutputTokens: 8192 },
   ]) {
     await upsertModel(ollamaCloudId, {
       ...m,
@@ -586,6 +654,20 @@ try {
     { modelId: '@cf/aisingapore/gemma-sea-lion-v4-27b-it', displayName: 'Cloudflare · Gemma Sea-Lion V4 27B', contextWindow: 131072, maxOutputTokens: 4096 },
     { modelId: '@cf/ibm-granite/granite-4.0-h-micro', displayName: 'Cloudflare · Granite 4.0 Micro', contextWindow: 128000, maxOutputTokens: 4096 },
     { modelId: '@cf/daily-co/phonellm-mini-alpha-2', displayName: 'Cloudflare · PhoneLLM Mini Alpha 2', contextWindow: 32768, maxOutputTokens: 4096 },
+    { modelId: '@cf/deepseek-ai/deepseek-v4.1-flash-1214', displayName: 'Cloudflare · DeepSeek V4.1 Flash', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/deepseek-ai/deepseek-v4.1-flash-1017', displayName: 'Cloudflare · DeepSeek V4.1 Flash 1017', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/zai-org/glm-5.3', displayName: 'Cloudflare · GLM 5.3', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/meta/llama-3.2-11b-vision-instruct', displayName: 'Cloudflare · Llama 3.2 11B Vision', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/meta/llama-guard-3-8b', displayName: 'Cloudflare · Llama Guard 3 8B', contextWindow: 8192, maxOutputTokens: 2048 },
+    { modelId: '@cf/utter-project/eurollm-9b-it', displayName: 'Cloudflare · EuroLLM 9B', contextWindow: 32768, maxOutputTokens: 4096 },
+    { modelId: '@cf/swiss-ai/apertus-v1.5-8b', displayName: 'Cloudflare · Apertus 8B', contextWindow: 32768, maxOutputTokens: 4096 },
+    { modelId: '@cf/cloudflare/clairic', displayName: 'Cloudflare · Clairic', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/cloudflare/clairic-flash', displayName: 'Cloudflare · Clairic Flash', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/cloudflare/clef', displayName: 'Cloudflare · Clef', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/cloudflare/clef-2', displayName: 'Cloudflare · Clef 2', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/cloudflare/clef-omni', displayName: 'Cloudflare · Clef Omni', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/cloudflare/clef-flash', displayName: 'Cloudflare · Clef Flash', contextWindow: 131072, maxOutputTokens: 4096 },
+    { modelId: '@cf/thinkingmachines/inkling-2-small', displayName: 'Cloudflare · Inkling 2 Small', contextWindow: 131072, maxOutputTokens: 4096 },
   ]) {
     await upsertModel(cloudflareId, {
       ...m,
@@ -655,6 +737,120 @@ try {
         textGeneration: true,
         flagged: true,
         flagReason: 'Keyless anonymous OVHcloud endpoint enforces strict IP 429 rate limits; requires an OVHcloud AI token',
+      },
+    })
+  }
+
+  // Expanded Image Gen Discovery Catalog (OpenRouter Image + HF Inference Providers -> 100 total image models)
+  const openrouterImageId = await upsertProvider({
+    key: 'openrouter-image',
+    name: 'OpenRouter',
+    status: 'OPERATIONAL',
+    envVar: 'OPENROUTER_API_KEY',
+  })
+  for (const [modelId, displayName] of [
+    ['google/gemini-nano-banana-3', 'OpenRouter · Nano Banana 3'],
+    ['google/gemini-nano-banana-2.1', 'OpenRouter · Nano Banana 2.1'],
+    ['google/gemini-nano-banana-2.1:batch', 'OpenRouter · Nano Banana 2.1 Batch'],
+    ['google/gemini-3.1-flash-lite-image', 'OpenRouter · Gemini 3.1 Flash Lite Image'],
+    ['google/gemini-3.1-flash-lite-image:batch', 'OpenRouter · Gemini 3.1 Flash Lite Image Batch'],
+    ['google/gemini-3.1-flash-image', 'OpenRouter · Gemini 3.1 Flash Image'],
+    ['google/gemini-3-pro-image', 'OpenRouter · Gemini 3 Pro Image'],
+    ['openai/gpt-5.4-image-2', 'OpenRouter · GPT-5.4 Image 2'],
+    ['google/gemini-3.1-flash-image-preview', 'OpenRouter · Gemini 3.1 Flash Image Preview'],
+    ['google/gemini-3-pro-image-preview', 'OpenRouter · Gemini 3 Pro Image Preview'],
+    ['google/gemini-2.5-flash-image', 'OpenRouter · Gemini 2.5 Flash Image'],
+  ]) {
+    await upsertModel(openrouterImageId, {
+      modelId,
+      displayName,
+      status: 'OPERATIONAL',
+      capabilities: {
+        imageGeneration: true,
+        dailyLimit: 20,
+        flagged: true,
+        flagReason: 'OpenRouter image output requires >=$1.00 account balance (HTTP 402)',
+      },
+    })
+  }
+
+  const hfInferenceImgId = await upsertProvider({
+    key: 'hf-inference',
+    name: 'Hugging Face Inference',
+    status: 'OPERATIONAL',
+    envVar: 'HF_TOKEN',
+  })
+  for (const modelId of [
+    'krea/Krea-2-Turbo',
+    'stabilityai/stable-diffusion-xl-base-1.0',
+    'ideogram-ai/ideogram-4-fp8',
+    'Qwen/Qwen-Image-2512',
+    'lvladikov/Krea2-Turbo-Distill-4step-LoRA',
+    'lopi999/Wan2.2-I2V_General-NSFW-LoRA',
+    'black-forest-labs/FLUX.1-Krea-dev',
+    'nphSi/Z-Image-Lora',
+    'nerijs/pixel-art-xl',
+    'ostris/zimage_turbo_training_adapter',
+    'NucleusAI/Nucleus-Image',
+    'baidu/ERNIE-Image-Turbo',
+    'Omnico/Krea2_turbo_diff_loras',
+    'lvladikov/Krea2-Turbo-Distill-2step-LoRA',
+    'lvladikov/Krea2-Turbo-Distill-3step-LoRA',
+    'AiMamis/F1NN5TER',
+    'NYUAD-ComNets/Ethnicity_Diversity_Model',
+    'alvdansen/littletinies',
+    'stabilityai/stable-diffusion-3-medium-diffusers',
+    'gokaygokay/Flux-Seamless-Texture-LoRA',
+    'jayavibhav/arcane',
+    'fofr/flux-handwriting',
+    'SedatAl/Interior-Flux-Lora',
+    'Keltezaa/katie-fey-jenya-d-eugenia-diordiychuk',
+    'EvanZhouDev/open-genmoji',
+    'Efficient-Large-Model/Sana_Sprint_1.6B_1024px_diffusers',
+    'mmaluchnick/britney-spears-present-day-flux-model',
+    'lightx2v/Qwen-Image-Lightning',
+    'Alptekinege/cyfeelflux1',
+    'strangerzonehf/Anime-Z',
+    'tarn59/pixel_art_style_lora_z_image_turbo',
+    'ifmylove2011/girlslike-zimage',
+    'svntax-dev/pixel_spritesheet_4walk_small_lora_v1',
+    'baidu/ERNIE-Image',
+    'Muapi/ultimate-high-resolution-food-photography-flux-realistic-food-lora',
+    'Muapi/the-mask-comic-anime-film-xl-sd1.5-f1d',
+    'DeverStyle/Ideogram-4.0-Loras',
+    'krea/Krea-2-LoRA-retroanime',
+    'krea/Krea-2-LoRA-softwatercolor',
+    'RudySen/Krea2-realism-V2',
+    'uzumix/krea2filterbypass3.safetensors',
+    'ostris/krea2_turbo_style_reference',
+    'Quiho/Krea-2-Turbo-unlocked-by-Newsletter',
+    'SimpleTuner/flux-3-klein-image-photo-aesthetics-distilled-assisted-512',
+    'azygod/Krea-2-pixelart-lora',
+    'NoiseToNova/Flux-3-Klein-turbo-pdd-4_8-steps',
+    'cfgscale/Krea-2-LoRA-RealSkin',
+    'WLuLi/AlphaAnything',
+    'ReDiverse/Krea-2-ReDiverse',
+    'Regigicas/Krea-2-Anime-tuned-Turbo-LoRA',
+    'Nekodeus/neko-korean4-zimage-turbo-v1',
+    'Tongyi-MAI/Z-Image',
+    'black-forest-labs/FLUX.1-Fill-dev',
+    'black-forest-labs/FLUX.1-Depth-dev',
+    'black-forest-labs/FLUX.1-Canny-dev',
+    'stabilityai/stable-diffusion-3.5-large',
+    'stabilityai/stable-diffusion-3.5-large-turbo',
+    'HiDream-ai/HiDream-I1-Full',
+    'HiDream-ai/HiDream-I1-Fast',
+  ]) {
+    const shortName = modelId.split('/').pop() || modelId
+    await upsertModel(hfInferenceImgId, {
+      modelId,
+      displayName: `HF · ${shortName}`,
+      status: 'OPERATIONAL',
+      capabilities: {
+        imageGeneration: true,
+        dailyLimit: 25,
+        flagged: true,
+        flagReason: 'Hugging Face Inference Providers require pre-paid credits or HF PRO (HTTP 402)',
       },
     })
   }
