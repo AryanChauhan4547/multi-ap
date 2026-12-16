@@ -1061,11 +1061,26 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
                   className="h-9 text-xs"
                 >
                   {!selectedModel && <option value="">No image models configured</option>}
-                  {models.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.displayName} ({model.provider.name})
-                    </option>
-                  ))}
+                  {models.map((model) => {
+                    const caps =
+                      typeof model.capabilities === 'object' &&
+                      model.capabilities !== null &&
+                      !Array.isArray(model.capabilities)
+                        ? (model.capabilities as Record<string, unknown>)
+                        : null
+                    const isFlagged = caps?.flagged === true
+                    const suffix =
+                      model.provider.key === 'gemini-vector-image'
+                        ? ' [SVG Vector]'
+                        : isFlagged
+                          ? ' [Quota/Key]'
+                          : ''
+                    return (
+                      <option key={model.id} value={model.id}>
+                        {model.displayName} ({model.provider.name}){suffix}
+                      </option>
+                    )
+                  })}
                 </Select>
                 {isLocalModel && (
                   <p className="mt-1 text-[11px] text-[var(--omni-text-muted)]">
@@ -1079,6 +1094,14 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
                   typeof (selectedModel.capabilities as Record<string, unknown>).dailyLimit === 'number' && (
                     <p className="mt-1 text-[11px] text-[var(--omni-text-muted)]">
                       Daily limit: {String((selectedModel.capabilities as Record<string, unknown>).dailyLimit)} images / day
+                    </p>
+                  )}
+                {typeof selectedModel?.capabilities === 'object' &&
+                  selectedModel.capabilities !== null &&
+                  !Array.isArray(selectedModel.capabilities) &&
+                  typeof (selectedModel.capabilities as Record<string, unknown>).flagReason === 'string' && (
+                    <p className="mt-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[11px] leading-snug text-amber-700 dark:text-amber-300">
+                      {String((selectedModel.capabilities as Record<string, unknown>).flagReason)}
                     </p>
                   )}
                 {!selectedModel && (

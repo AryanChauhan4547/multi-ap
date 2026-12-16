@@ -2,6 +2,11 @@
 
 Updated: 2026-12-15
 
+## Image Studio `[Quota/Key]` / `[SVG Vector]` Clarity & Upstream Key Audit (2026-12-16)
+
+- Verified decrypted PostgreSQL `providers.encrypted_credential` values match `.env.local` **100%** across all keys (`0` BYOK overrides) and re-checked both older and newer keys for `Mistral` (`402`), `Ollama Cloud` (`402`), `SambaNova` (`402`), `Cloudflare` (`200` auth / `429` 10k Neurons exhausted), `Pollinations` (`$0.0000` balance `402`), `HF ZeroGPU` (`ZeroGPU runs limit` exceeded), `Google Nano Banana` (`limit: 0` without Tier 1 Billing), and `Subnp` (`Failed to generate image`).
+- Added sanitized readable error explanations for `POLLINATIONS_`, `CLOUDFLARE_`, `OVHCLOUD_`, `OPENROUTER_`, `MISTRAL_`, `SAMBANOVA_`, and `OLLAMA_CLOUD_` codes in [provider-error-message.ts](src/lib/provider-error-message.ts), plus live `[Quota/Key]` / `[SVG Vector]` labels and inline `flagReason` helper notes for all `30` engines in [ImageStudio.tsx](src/components/ImageStudio.tsx).
+
 ## End-to-End Model Wiring & Live-First Routing Fix (`44/44` Unflagged E2E PASS) (2026-12-16)
 
 - **Root Cause Found Across `/workspace/chat` & `/api/models`**:
