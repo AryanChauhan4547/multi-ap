@@ -165,8 +165,7 @@ try {
     capabilities: {
       imageGeneration: true,
       dailyLimit: 250,
-      flagged: true,
-      flagReason: 'SVG vector illustrator mode (outputs scalable vector illustrations rather than raster photos)',
+      svgVectorMode: true,
     },
   })
 
@@ -318,8 +317,6 @@ try {
     capabilities: {
       streaming: true,
       textGeneration: true,
-      flagged: true,
-      flagReason: 'NVIDIA NIM returned HTTP 503 JetStream / >55s timeout across solo live tests',
     },
   })
 
@@ -345,6 +342,9 @@ try {
   const extraChat = [
     [geminiProviderId, 'gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
     [geminiProviderId, 'gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash Lite Preview'],
+    [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen'],
+    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B'],
+    [nvidiaId, 'nvidia/riva-translate-4b-instruct-v2', 'NVIDIA · Riva Translate 4B V2'],
     [nvidiaId, 'minimaxai/minimax-m3.1-flash', 'NVIDIA · MiniMax M3.1 Flash'],
     [nvidiaId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'NVIDIA · Nemotron 3 Nano Omni'],
     [nvidiaId, 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'NVIDIA · Nemotron 3.5 Super VL 120B'],
@@ -375,9 +375,11 @@ try {
   }
 
   for (const [pid, modelId, displayName, flagReason] of [
-    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],
-    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],
-    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B', 'Google Gemini returned HTTP 503 high demand across /api/chat live test'],
+    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini Free Tier Flash RPD/RPM quota tight/exhausted (HTTP 429); refreshes daily or use Flash Lite / Hydrogen'],
+    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini Free Tier Flash RPD/RPM quota tight/exhausted (HTTP 429); refreshes daily or use Flash Lite / Hydrogen'],
+    [geminiProviderId, 'gemini-3.7-flash', 'Gemini 3.7 Flash', 'Google Gemini Free Tier Flash RPD/RPM quota tight/exhausted (HTTP 429); refreshes daily or use Flash Lite / Hydrogen'],
+    [geminiProviderId, 'gemini-3.8-flash', 'Gemini 3.8 Flash', 'Google Gemini upstream returned HTTP 503 High Demand across live checks'],
+    [geminiProviderId, 'gemini-flash-latest', 'Gemini Flash Latest', 'Google Gemini Free Tier Flash RPD/RPM quota tight/exhausted (HTTP 429); refreshes daily or use Flash Lite / Hydrogen'],
     [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
   ]) {
     await upsertModel(pid, {
@@ -397,8 +399,6 @@ try {
   for (const [pid, modelId, displayName, flagReason] of [
     [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4', 'NVIDIA NIM returned HTTP 410 Gone (model retired upstream on integrate.api.nvidia.com)'],
     [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro', 'NVIDIA NIM router queue timeout (HTTP 503 Overload) across repeated checks'],
-    [nvidiaId, 'nvidia/riva-translate-4b-instruct-v2', 'NVIDIA · Riva Translate 4B V2', 'NVIDIA NIM timed out across >15s–25s checks on 2026-12-15'],
-    [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Google Gemini upstream returned HTTP 503 High Demand across repeated checks'],
   ]) {
     await upsertModel(pid, {
       modelId,

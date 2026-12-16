@@ -82,17 +82,39 @@ async function probeProviderChat(url, key, model) {
   return Boolean(res?.ok)
 }
 
+async function probeGeminiModel(model) {
+  const key = process.env.GEMINI_API_KEY?.trim()
+  if (!key) return false
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: 'OK' }] }] }),
+      signal: AbortSignal.timeout(10_000),
+    },
+  ).catch(() => null)
+  return Boolean(res?.ok)
+}
+
 const pool = new Pool({ connectionString: databaseUrl, max: 1 })
 const client = await pool.connect()
 
 try {
-  const [cfOk, orOk, pollOk, sambaOk, mistralOk, ollamaOk] = await Promise.all([
+  const [cfOk, orOk, pollOk, sambaOk, mistralOk, ollamaOk, gem35Ok, gem36Ok, gem4HOk, gemma26Ok, nvUltraOk, nvRivaOk, nvKimiOk] = await Promise.all([
     probeCloudflareReady(),
     probeOpenRouterFreePool(),
     probePollinationsBalance(),
     probeProviderChat('https://api.sambanova.ai/v1/chat/completions', process.env.SAMBANOVA_API_KEY?.trim(), 'Meta-Llama-3.3-70B-Instruct'),
     probeProviderChat('https://api.mistral.ai/v1/chat/completions', process.env.MISTRAL_API_KEY?.trim(), 'mistral-small-latest'),
     probeProviderChat('https://ollama.com/v1/chat/completions', process.env.OLLAMA_CLOUD_API_KEY?.trim(), 'gpt-oss:120b'),
+    probeGeminiModel('gemini-3.5-flash'),
+    probeGeminiModel('gemini-3.6-flash'),
+    probeGeminiModel('gemini-4-hydrogen'),
+    probeGeminiModel('gemma-4-26b-a4b-it'),
+    probeProviderChat('https://integrate.api.nvidia.com/v1/chat/completions', process.env.NVIDIA_API_KEY?.trim(), 'nvidia/nemotron-3-ultra-550b-a55b'),
+    probeProviderChat('https://integrate.api.nvidia.com/v1/chat/completions', process.env.NVIDIA_API_KEY?.trim(), 'nvidia/riva-translate-4b-instruct-v2'),
+    probeProviderChat('https://integrate.api.nvidia.com/v1/chat/completions', process.env.NVIDIA_API_KEY?.trim(), 'moonshotai/kimi-k3.1-pro'),
   ])
 
   console.log('Live Quota Recovery Probe:', {
@@ -102,6 +124,13 @@ try {
     sambanova: sambaOk,
     mistral: mistralOk,
     ollamaCloud: ollamaOk,
+    gemini35Flash: gem35Ok,
+    gemini36Flash: gem36Ok,
+    gemini4Hydrogen: gem4HOk,
+    gemma426B: gemma26Ok,
+    nvidiaUltra550B: nvUltraOk,
+    nvidiaRiva4B: nvRivaOk,
+    nvidiaKimiK31: nvKimiOk,
   })
 
   await client.query('BEGIN')
@@ -117,15 +146,42 @@ try {
     if (!ready) continue
     await client.query(`UPDATE providers SET status = 'OPERATIONAL' WHERE key = $1`, [providerKey])
     await client.query(
-      `UPDATE ai_models SET status = 'OPERATIONAL', last_verified_at = NOW()
+      `UPDATE ai_models
+          SET status = 'OPERATIONAL',
+              capabilities = capabilities - 'flagged' - 'flagReason',
+              last_verified_at = NOW()
         WHERE provider_id = (SELECT id FROM providers WHERE key = $1)`,
       [providerKey],
     )
   }
 
+  for (const [providerKey, modelId, ready] of [
+    ['gemini', 'gemini-3.5-flash', gem35Ok],
+    ['gemini', 'gemini-3.6-flash', gem36Ok],
+    ['gemini', 'gemini-4-hydrogen', gem4HOk],
+    ['gemini', 'gemma-4-26b-a4b-it', gemma26Ok],
+    ['nvidia', 'nvidia/nemotron-3-ultra-550b-a55b', nvUltraOk],
+    ['nvidia', 'nvidia/riva-translate-4b-instruct-v2', nvRivaOk],
+    ['nvidia', 'moonshotai/kimi-k3.1-pro', nvKimiOk],
+  ]) {
+    if (!ready) continue
+    await client.query(
+      `UPDATE ai_models
+          SET status = 'OPERATIONAL',
+              capabilities = capabilities - 'flagged' - 'flagReason',
+              last_verified_at = NOW()
+        WHERE provider_id = (SELECT id FROM providers WHERE key = $1)
+          AND provider_model_id = $2`,
+      [providerKey, modelId],
+    )
+  }
+
   if (orOk) {
     await client.query(
-      `UPDATE ai_models SET status = 'OPERATIONAL', last_verified_at = NOW()
+      `UPDATE ai_models
+          SET status = 'OPERATIONAL',
+              capabilities = capabilities - 'flagged' - 'flagReason',
+              last_verified_at = NOW()
         WHERE provider_id = (SELECT id FROM providers WHERE key = 'openrouter')
           AND provider_model_id <> 'google/gemma-4-31b-it:free'`,
     )
@@ -134,7 +190,10 @@ try {
   if (pollOk) {
     await client.query(`UPDATE providers SET status = 'OPERATIONAL' WHERE key IN ('pollinations', 'pollinations-image')`)
     await client.query(
-      `UPDATE ai_models SET status = 'OPERATIONAL', last_verified_at = NOW()
+      `UPDATE ai_models
+          SET status = 'OPERATIONAL',
+              capabilities = capabilities - 'flagged' - 'flagReason',
+              last_verified_at = NOW()
         WHERE provider_id IN (SELECT id FROM providers WHERE key IN ('pollinations', 'pollinations-image'))
           AND provider_model_id NOT IN ('mistralai/mistral-large-4', 'turbo')`,
     )
