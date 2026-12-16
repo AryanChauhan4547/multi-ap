@@ -2,7 +2,7 @@ import { Resolver } from 'node:dns/promises'
 import type { IncomingMessage } from 'node:http'
 import { get } from 'node:https'
 import { NextResponse } from 'next/server'
-import { hasPlatformAccess, isOwnerAccount } from '@/lib/access-control'
+import { hasAdultVideoAccess } from '@/lib/access-control'
 import { getCurrentUser } from '@/lib/current-user'
 import { epornerOrigin } from '@/lib/media-providers/eporner-player'
 
@@ -10,9 +10,11 @@ export const dynamic = 'force-dynamic'
 
 const VIDEO_ID_RE = /^[A-Za-z0-9]{11}$/
 const STREAM_CACHE_TTL_MS = 10 * 60 * 1000
+const DNS_CACHE_TTL_MS = 10 * 60 * 1000
 
 type QualitySource = { label: string; url: string }
 const streamSourcesCache = new Map<string, { sources: QualitySource[]; expiresAt: number }>()
+const dnsCache = new Map<string, { addresses: string[]; expiresAt: number }>()
 
 function isAllowedEpornerHost(hostname: string): boolean {
   return hostname === 'eporner.com' || hostname.endsWith('.eporner.com')
@@ -36,12 +38,20 @@ function calcEpornerXhrHash(hexHash: string): string {
 }
 
 async function resolveIpv4ViaPublicDns(hostname: string): Promise<string[]> {
-  const resolver = new Resolver({ timeout: 2000, tries: 1 })
-  resolver.setServers(['1.1.1.1', '8.8.8.8'])
-  return resolver.resolve4(hostname)
+  const cached = dnsCache.get(hostname)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.addresses
+  }
+  const resolver = new Resolver({ timeout: 2000, tries: 2 })
+  resolver.setServers(['1.1.1.1', '8.8.8.8', '9.9.9.9'])
+  const addresses = await resolver.resolve4(hostname)
+  if (addresses.length > 0) {
+    dnsCache.set(hostname, { addresses, expiresAt: Date.now() + DNS_CACHE_TTL_MS })
+  }
+  return addresses
 }
 
-async function fetchTextWithDnsFallback(
+async function fetchTextWithDnsFallbackOnce(
   url: URL,
   headers: Record<string, string>,
   timeoutMs = 5000,
@@ -90,6 +100,26 @@ async function fetchTextWithDnsFallback(
   } finally {
     pending.abort()
   }
+}
+
+async function fetchTextWithDnsFallback(
+  url: URL,
+  headers: Record<string, string>,
+  timeoutMs = 5000,
+): Promise<{ status: number; body: string }> {
+  let lastError: unknown
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await fetchTextWithDnsFallbackOnce(url, headers, timeoutMs)
+    } catch (error) {
+      lastError = error
+      dnsCache.delete(url.hostname)
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 150))
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Upstream text request failed')
 }
 
 async function resolveEpornerSources(id: string): Promise<QualitySource[]> {
@@ -147,13 +177,94 @@ async function resolveEpornerSources(id: string): Promise<QualitySource[]> {
   return sources
 }
 
-function pickSourceUrl(sources: QualitySource[], requestedQuality: string | null): URL | null {
-  if (sources.length === 0) return null
+function pickCandidateUrls(sources: QualitySource[], requestedQuality: string | null): URL[] {
+  if (sources.length === 0) return []
   if (requestedQuality) {
     const exact = sources.find((s) => s.label.toLowerCase() === requestedQuality.toLowerCase())
-    if (exact) return validateStreamUrl(exact.url)
+    const url = exact ? validateStreamUrl(exact.url) : null
+    if (url) return [url]
   }
-  return validateStreamUrl(sources[0].url)
+  const urls: URL[] = []
+  for (const s of sources) {
+    const parsed = validateStreamUrl(s.url)
+    if (parsed) urls.push(parsed)
+  }
+  return urls
+}
+
+async function openUpstreamStreamOnce(
+  url: URL,
+  address: string,
+  rangeHeader: string | null,
+  redirectDepth = 0,
+): Promise<{ res: IncomingMessage; destroy: () => void }> {
+  if (redirectDepth > 3) {
+    throw new Error('Too many redirects')
+  }
+
+  const headers: Record<string, string> = {
+    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+    Referer: `${epornerOrigin}/`,
+  }
+  if (rangeHeader) headers.Range = rangeHeader
+
+  return await new Promise((resolve, reject) => {
+    let settled = false
+    const connectTimer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      req.destroy(new Error('Upstream video CDN connect timeout'))
+    }, 8000)
+
+    const req = get(
+      url,
+      {
+        agent: false,
+        family: 4,
+        lookup: (_hostname, _options, callback) => callback(null, address, 4),
+        headers,
+      },
+      (res) => {
+        clearTimeout(connectTimer)
+        const status = res.statusCode ?? 502
+        if ((status === 301 || status === 302 || status === 307 || status === 308) && res.headers.location) {
+          res.resume()
+          const nextUrl = validateStreamUrl(new URL(res.headers.location, url).href)
+          if (!nextUrl) {
+            settled = true
+            reject(new Error('Disallowed redirect target'))
+            return
+          }
+          openUpstreamStream(nextUrl, rangeHeader, redirectDepth + 1).then(
+            (val) => {
+              settled = true
+              resolve(val)
+            },
+            (err) => {
+              settled = true
+              reject(err)
+            },
+          )
+          return
+        }
+        settled = true
+        resolve({
+          res,
+          destroy: () => {
+            res.destroy()
+            req.destroy()
+          },
+        })
+      },
+    )
+    req.on('error', (err) => {
+      clearTimeout(connectTimer)
+      if (!settled) {
+        settled = true
+        reject(err)
+      }
+    })
+  })
 }
 
 async function openUpstreamStream(
@@ -165,52 +276,54 @@ async function openUpstreamStream(
     throw new Error('Too many redirects')
   }
   const addresses = await resolveIpv4ViaPublicDns(url.hostname)
-  const address = addresses[0]
-  if (!address) throw new Error('Could not resolve video CDN host')
+  if (addresses.length === 0) throw new Error('Could not resolve video CDN host')
 
-  const headers: Record<string, string> = {
-    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
-    Referer: `${epornerOrigin}/`,
+  let lastError: unknown
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const address = addresses[attempt % addresses.length]
+    try {
+      const candidate = await openUpstreamStreamOnce(url, address, rangeHeader, redirectDepth)
+      const status = candidate.res.statusCode ?? 502
+      if (status >= 500 && attempt < 2) {
+        candidate.destroy()
+        await new Promise((resolve) => setTimeout(resolve, 120 * (attempt + 1)))
+        continue
+      }
+      return candidate
+    } catch (error) {
+      lastError = error
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 120 * (attempt + 1)))
+      }
+    }
   }
-  if (rangeHeader) headers.Range = rangeHeader
+  throw lastError instanceof Error ? lastError : new Error('Could not open upstream video stream')
+}
 
-  return await new Promise((resolve, reject) => {
-    const req = get(
-      url,
-      {
-        agent: false,
-        family: 4,
-        lookup: (_hostname, _options, callback) => callback(null, address, 4),
-        headers,
-      },
-      (res) => {
-        const status = res.statusCode ?? 502
-        if ((status === 301 || status === 302 || status === 307 || status === 308) && res.headers.location) {
-          res.resume()
-          const nextUrl = validateStreamUrl(new URL(res.headers.location, url).href)
-          if (!nextUrl) {
-            reject(new Error('Disallowed redirect target'))
-            return
-          }
-          openUpstreamStream(nextUrl, rangeHeader, redirectDepth + 1).then(resolve, reject)
-          return
-        }
-        resolve({
-          res,
-          destroy: () => {
-            res.destroy()
-            req.destroy()
-          },
-        })
-      },
-    )
-    req.on('error', reject)
-  })
+async function openCandidateStream(
+  urls: URL[],
+  rangeHeader: string | null,
+): Promise<{ res: IncomingMessage; destroy: () => void }> {
+  let lastError: unknown
+  for (const url of urls.slice(0, 3)) {
+    try {
+      const candidate = await openUpstreamStream(url, rangeHeader)
+      const status = candidate.res.statusCode ?? 502
+      if (status < 400 || status === 403 || status === 410) {
+        return candidate
+      }
+      candidate.destroy()
+      lastError = new Error(`Upstream status ${status}`)
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('All candidate stream edges failed')
 }
 
 export async function GET(request: Request) {
   const user = await getCurrentUser()
-  if (!user || !hasPlatformAccess(user) || !(isOwnerAccount(user) || user.role === 'ADMIN') || !user.ageConsentGiven) {
+  if (!user || !hasAdultVideoAccess(user) || !user.ageConsentGiven) {
     return NextResponse.json({ error: 'Restricted video source.' }, { status: 403 })
   }
 
@@ -234,22 +347,22 @@ export async function GET(request: Request) {
       )
     }
 
-    const mp4Url = pickSourceUrl(sources, requestedQuality)
-    if (!mp4Url) {
+    const candidateUrls = pickCandidateUrls(sources, requestedQuality)
+    if (candidateUrls.length === 0) {
       return NextResponse.json({ error: 'Video stream unavailable.' }, { status: 404 })
     }
 
     const rangeHeader = request.headers.get('range')
-    let upstream = await openUpstreamStream(mp4Url, rangeHeader)
+    let upstream = await openCandidateStream(candidateUrls, rangeHeader)
     if (upstream.res.statusCode === 403 || upstream.res.statusCode === 410) {
       upstream.destroy()
       streamSourcesCache.delete(id)
       const freshSources = await resolveEpornerSources(id)
-      const freshUrl = pickSourceUrl(freshSources, requestedQuality)
-      if (!freshUrl) {
+      const freshUrls = pickCandidateUrls(freshSources, requestedQuality)
+      if (freshUrls.length === 0) {
         return NextResponse.json({ error: 'Video stream unavailable.' }, { status: 404 })
       }
-      upstream = await openUpstreamStream(freshUrl, rangeHeader)
+      upstream = await openCandidateStream(freshUrls, rangeHeader)
     }
 
     const status = upstream.res.statusCode ?? 200
