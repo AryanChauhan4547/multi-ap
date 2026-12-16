@@ -9,5 +9,26 @@ export function providerErrorMessage(code: string): string {
     return 'OpenAI API credit or spending limit blocks this request. Check billing, available credit, and spending limits for the organization/project that owns this key, then retry verification. Saving a key or loading model names does not enable generation.'
   }
   if (code === 'OPENAI_INVALID_API_KEY') return 'OpenAI rejected this API key. Replace it with a valid OpenAI API key, then retry verification.'
+  if (code.startsWith('POLLINATIONS_') && /402|BALANCE|INSUFFICIENT/.test(code)) {
+    return 'Pollinations Pollen balance is $0.0000 for this key (HTTP 402). Complete a Quest or add balance at enter.pollinations.ai, or select Auto route / Cohere / Groq / Gemini / NVIDIA / OpenRouter.'
+  }
+  if (code.startsWith('CLOUDFLARE_') && /429|LIMIT|NEURON|QUOTA/.test(code)) {
+    return 'Cloudflare Workers AI daily 10,000 Neurons free pool is exhausted (HTTP 429). Resets on Cloudflare daily cycle; switch to Auto route or any unbadged model.'
+  }
+  if (code.startsWith('OVHCLOUD_') && /429|RATE|LIMIT/.test(code)) {
+    return 'OVHcloud anonymous endpoint hit its IP rate limit (HTTP 429). Switch to Auto route or Cohere / Groq / Gemini / NVIDIA / OpenRouter.'
+  }
+  if (code.startsWith('OPENROUTER_') && /429|RATE|LIMIT/.test(code)) {
+    return 'OpenRouter free-tier rate limit reached (HTTP 429). Wait briefly or use Auto route / Cohere / Groq / Gemini / NVIDIA.'
+  }
+  if (code.startsWith('MISTRAL_') && /402|BUDGET|BILLING/.test(code)) {
+    return 'Mistral API returned HTTP 402 (billing_no_api_budget_configured). Activate the Experiment plan/budget on console.mistral.ai.'
+  }
+  if (code.startsWith('SAMBANOVA_') && /402|PAYMENT|BALANCE/.test(code)) {
+    return 'SambaNova Cloud returned HTTP 402 (balance_units: 0, payment method required on cloud.sambanova.ai).'
+  }
+  if ((code.startsWith('OLLAMA-CLOUD_') || code.startsWith('OLLAMA_CLOUD_')) && /402|CREDIT|PLAN/.test(code)) {
+    return 'Ollama Cloud returned HTTP 402 (usage credits or subscription required at ollama.com/plans).'
+  }
   return code
 }
