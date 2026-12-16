@@ -73,6 +73,11 @@ export async function loadConfiguredImageModels(
   }
 
   return available.sort((a, b) => {
+    if (a.providerModelId === 'sana' && b.providerModelId !== 'sana') return -1
+    if (b.providerModelId === 'sana' && a.providerModelId !== 'sana') return 1
+    const af = Boolean((a.capabilities as Record<string, unknown> | null)?.flagged === true)
+    const bf = Boolean((b.capabilities as Record<string, unknown> | null)?.flagged === true)
+    if (af !== bf) return Number(af) - Number(bf)
     const pa = providerPriority[a.provider.key] ?? 99
     const pb = providerPriority[b.provider.key] ?? 99
     if (pa !== pb) return pa - pb

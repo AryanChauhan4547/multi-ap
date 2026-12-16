@@ -117,12 +117,17 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
         const loaded = data.models ?? []
         setModels(loaded)
 
-        // Pre-pick 2 diverse models across different providers cleanly
+        // Pre-pick 3 diverse unflagged live models across different providers cleanly
         setSelectedIds((prev) => {
           if (prev.length >= 2) return prev
+          const ordered = [...loaded].sort((a, b) => {
+            const af = Boolean((a.capabilities as Record<string, unknown> | null)?.flagged === true)
+            const bf = Boolean((b.capabilities as Record<string, unknown> | null)?.flagged === true)
+            return Number(af) - Number(bf)
+          })
           const picks: Model[] = []
           const usedProviders = new Set<string>()
-          for (const m of loaded) {
+          for (const m of ordered) {
             if (!usedProviders.has(m.provider.key)) {
               picks.push(m)
               usedProviders.add(m.provider.key)
@@ -182,9 +187,14 @@ export default function CompareWorkspace({ canCompare }: { canCompare: boolean }
   }
 
   const pickPresetDiverse = (count: number) => {
+    const ordered = [...models].sort((a, b) => {
+      const af = Boolean((a.capabilities as Record<string, unknown> | null)?.flagged === true)
+      const bf = Boolean((b.capabilities as Record<string, unknown> | null)?.flagged === true)
+      return Number(af) - Number(bf)
+    })
     const picks: string[] = []
     const seen = new Set<string>()
-    for (const m of models) {
+    for (const m of ordered) {
       if (!seen.has(m.provider.key)) {
         picks.push(m.id)
         seen.add(m.provider.key)

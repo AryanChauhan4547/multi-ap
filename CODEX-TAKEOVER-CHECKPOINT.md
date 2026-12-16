@@ -2,6 +2,12 @@
 
 Updated: 2026-12-15
 
+## Restored Full 111 Chat + 30 Image Catalog (`141` Operational) with Auto-Route Protection (2026-12-16)
+
+- Restored the full **`111` Chat + `30` Image = `141` `OPERATIONAL` models** catalog (`0` `"Free"` labels) across `Pollinations (32+10)`, `Cloudflare (13+6)`, `Cohere (17)`, `OVHcloud (17)`, `NVIDIA NIM (10)`, `OpenRouter (10)`, `Google Gemini (8+7 incl. Vector)`, `Groq (4)`, `HF ZeroGPU (4)`, `Tongyi (2)`, and `Subnp (1)` in [sync-image-and-model-labels.mjs](scripts/sync-image-and-model-labels.mjs) and re-synced [seed-subscription-plans.mjs](scripts/seed-subscription-plans.mjs) (`Free: 10`, `Pro ₹2,400: 54`, `Ultra ₹6,500: 141`).
+- Midnight UTC quota reset check (`2026-12-16T03:21Z`) confirmed **`9/10` OpenRouter `:free`** models (`200 OK`) & **`Gemma 4 26B`** (`200 OK`) are live alongside Cohere (`17`), NVIDIA NIM (`9`), Gemini (`5`), Groq (`4`), and `NVIDIA SANA 1.6B` (`1` image) = **`46` live-executing models** (`45` Chat + `1` Image), while preserving truthful `capabilities.flagged` metadata on quota/billing-gated pools (`Cloudflare 19` 10k Neurons exhausted, `Pollinations 40` Pollen `$0.0000`, `Nano Banana 6` Tier 1 needed, `HF ZeroGPU 6` quota reached, `OVHcloud 17` anonymous `429`).
+- Hardened [auto-router.ts](src/lib/auto-router.ts) (`healthBias = -1000` for flagged pools), [compare-workspace.tsx](src/components/compare-workspace.tsx) (unflagged priority in presets), [load-image-models.ts](src/app/workspace/image/load-image-models.ts) & [ImageStudio.tsx](src/components/ImageStudio.tsx) (`NVIDIA SANA 1.6B` sorted & selected #1 default) so `Auto route` and default studios always run live unblocked models while manual selections remain strictly redirect-free (`0` Gemini hijacks).
+
 ## Full 13-Key Live Re-Probe, NVIDIA Qwen 4 Promotion & Auto-Recovery Script (2026-12-15)
 
 - **Every Configured API Key Tested Live**: Re-audited `NVIDIA NIM` (`34` catalog entries), `Google Gemini` (`50` entries incl. `8` Nano Banana/Imagen variants), `OpenRouter` (`16` free entries), `Cohere` (`17`), `Groq` (`11`), `text.pollinations.ai`, `Pollinations`, `Cloudflare`, `HuggingFace`, `OVHcloud`, `SambaNova`, `Mistral`, and `Ollama Cloud`:

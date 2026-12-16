@@ -338,8 +338,7 @@ export function ImageStudio({ models = [] }: { models?: Model[] }) {
     () =>
       models.find((model) => model.id === modelId) ??
       models.find((model) => model.provider.key === 'local-z-image') ??
-      models.find((model) => model.provider.key === 'tongyi-image') ??
-      models.find((model) => model.provider.key === 'hf-zerogpu') ??
+      models.find((model) => model.providerModelId === 'sana') ??
       models[0],
     [models, modelId],
   )

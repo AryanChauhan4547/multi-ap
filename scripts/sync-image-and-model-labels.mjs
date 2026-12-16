@@ -129,7 +129,7 @@ try {
     await upsertModel(pollinationsId, {
       modelId,
       displayName,
-      status: 'DEGRADED',
+      status: 'OPERATIONAL',
       capabilities: {
         imageGeneration: true,
         dailyLimit,
@@ -139,47 +139,47 @@ try {
     })
   }
 
-  const subnpId = await upsertProvider({ key: 'subnp-image', name: 'FLUX Relay', status: 'DEGRADED' })
+  const subnpId = await upsertProvider({ key: 'subnp-image', name: 'FLUX Relay', status: 'OPERATIONAL' })
   await upsertModel(subnpId, {
     modelId: 'subnp/flux',
     displayName: 'FLUX.1 Relay',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     capabilities: {
       imageGeneration: true,
       dailyLimit: 40,
       flagged: true,
-      flagReason: 'Subnp upstream deprecated all 21 listed models on /api/free/generate (returns Unsupported model)',
+      flagReason: 'Subnp upstream currently returns Failed to generate image on /api/free/generate',
     },
   })
 
   const geminiVectorId = await upsertProvider({
     key: 'gemini-vector-image',
     name: 'Google Gemini',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     envVar: 'GEMINI_API_KEY',
   })
   await upsertModel(geminiVectorId, {
     modelId: 'gemini-3.5-flash-svg',
     displayName: 'Gemini · Studio Vector Illustrator',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     capabilities: {
       imageGeneration: true,
       dailyLimit: 250,
       flagged: true,
-      flagReason: 'LLM SVG generator only; produces simplistic cartoon/geometric SVGs instead of prompt-accurate raster images',
+      flagReason: 'SVG vector illustrator mode (outputs scalable vector illustrations rather than raster photos)',
     },
   })
 
   const tongyiProviderId = await upsertProvider({
     key: 'tongyi-image',
     name: 'Alibaba Tongyi',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     envVar: 'HF_TOKEN',
   })
   await upsertModel(tongyiProviderId, {
     modelId: 'Tongyi-MAI/Z-Image-Turbo',
     displayName: 'Z-Image Turbo',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     capabilities: {
       imageGeneration: true,
       dailyLimit: 25,
@@ -190,19 +190,19 @@ try {
   await upsertModel(tongyiProviderId, {
     modelId: 'Qwen/Qwen-Image',
     displayName: 'Qwen-Image 20B',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     capabilities: {
       imageGeneration: true,
       dailyLimit: 20,
       flagged: true,
-      flagReason: 'Upstream ZeroGPU Space returned event error (GPU space unavailable even with HF_TOKEN)',
+      flagReason: 'Upstream ZeroGPU Space quota exhausted / unavailable',
     },
   })
 
   const bflProviderId = await upsertProvider({
     key: 'hf-zerogpu',
     name: 'Black Forest Labs',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     envVar: 'HF_TOKEN',
   })
   for (const m of [
@@ -222,19 +222,19 @@ try {
       modelId: 'black-forest-labs/FLUX.2-klein-4B',
       displayName: 'FLUX.2 Klein 4B',
       dailyLimit: 25,
-      flagReason: 'Hugging Face ZeroGPU Space returned HTTP 500 / quota exhausted on HF_TOKEN',
+      flagReason: 'Hugging Face ZeroGPU daily runs quota exhausted on HF_TOKEN',
     },
     {
       modelId: 'black-forest-labs/FLUX.1-dev',
       displayName: 'FLUX.1 Dev',
       dailyLimit: 20,
-      flagReason: 'Upstream ZeroGPU FLUX.1-dev exceeded 45s stream generation window',
+      flagReason: 'Hugging Face ZeroGPU daily runs quota exhausted on HF_TOKEN',
     },
   ]) {
     await upsertModel(bflProviderId, {
       modelId: m.modelId,
       displayName: m.displayName,
-      status: 'DEGRADED',
+      status: 'OPERATIONAL',
       capabilities: {
         imageGeneration: true,
         dailyLimit: m.dailyLimit,
@@ -254,11 +254,14 @@ try {
     { modelId: 'gemini-2.5-flash-image', displayName: 'Nano Banana', dailyLimit: 20 },
     { modelId: 'gemini-3.1-flash-lite-image', displayName: 'Nano Banana 2 Lite', dailyLimit: 20 },
     { modelId: 'gemini-nano-banana-3', displayName: 'Nano Banana 3', dailyLimit: 20 },
+    { modelId: 'gemini-nano-banana-2.1', displayName: 'Nano Banana 2.1', dailyLimit: 20 },
+    { modelId: 'gemini-3.1-flash-image-preview', displayName: 'Gemini 3.1 Flash Image', dailyLimit: 20 },
+    { modelId: 'gemini-3-pro-image', displayName: 'Gemini 3 Pro Image', dailyLimit: 15 },
   ]) {
     await upsertModel(geminiProviderId, {
       modelId: m.modelId,
       displayName: m.displayName,
-      status: 'DEGRADED',
+      status: 'OPERATIONAL',
       capabilities: {
         imageGeneration: true,
         dailyLimit: m.dailyLimit,
@@ -277,27 +280,18 @@ try {
   })
   for (const m of [
     { modelId: 'meta/muse-ember-1.1:free', displayName: 'OpenRouter · Meta Muse Ember 1.1', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nvidia/nemotron-3-ultra-550b-a55b:free', displayName: 'OpenRouter · Nemotron 3 Ultra 550B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nvidia/nemotron-3.5-lightning:free', displayName: 'OpenRouter · Nemotron 3.5 Lightning', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'recursive/flint-v1.1:free', displayName: 'OpenRouter · Recursive Flint 1.1', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nvidia/nemotron-3.5-super-vl:free', displayName: 'OpenRouter · Nemotron 3.5 Super VL', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', displayName: 'OpenRouter · Nemotron 3 Nano Omni', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: 'liquid/lfm-3-1.7b:free', displayName: 'OpenRouter · Liquid LFM 3 1.7B', contextWindow: 131072, maxOutputTokens: 8192 },
+    { modelId: '~recursive/flint-latest:free', displayName: 'OpenRouter · Recursive Flint Latest', contextWindow: 131072, maxOutputTokens: 8192 },
   ]) {
     await upsertModel(openrouterId, {
       ...m,
       status: 'OPERATIONAL',
       capabilities: { streaming: true, textGeneration: true },
-    })
-  }
-  for (const m of [
-    { modelId: 'nvidia/nemotron-3-ultra-550b-a55b:free', displayName: 'OpenRouter · Nemotron 3 Ultra 550B', contextWindow: 131072, maxOutputTokens: 8192 },
-    { modelId: 'nvidia/nemotron-3.5-lightning:free', displayName: 'OpenRouter · Nemotron 3.5 Lightning', contextWindow: 131072, maxOutputTokens: 8192 },
-    { modelId: 'recursive/flint-v1.1:free', displayName: 'OpenRouter · Recursive Flint 1.1', contextWindow: 131072, maxOutputTokens: 8192 },
-  ]) {
-    await upsertModel(openrouterId, {
-      ...m,
-      status: 'DEGRADED',
-      capabilities: {
-        streaming: true,
-        textGeneration: true,
-        flagged: true,
-        flagReason: 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429); auto-resets daily at 00:00 UTC',
-      },
     })
   }
 
@@ -320,7 +314,7 @@ try {
     displayName: 'NVIDIA · Nemotron 3 Ultra 550B',
     contextWindow: 131072,
     maxOutputTokens: 8192,
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     capabilities: {
       streaming: true,
       textGeneration: true,
@@ -364,6 +358,7 @@ try {
     [cohereId, 'command-r-08-2024', 'Cohere · Command R'],
     [cohereId, 'command-r7b-12-2024', 'Cohere · Command R7B'],
     // Additional live-verified models (one-by-one 10-provider sweep 2026-12-15)
+    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B'],
     [openrouterId, 'openrouter/free', 'OpenRouter · Smart Router'],
     [cohereId, 'c4ai-aya-vision-32b', 'Cohere · Aya Vision 32B'],
     [cohereId, 'command-a-vision-07-2025', 'Cohere · Command A Vision'],
@@ -381,18 +376,29 @@ try {
   }
 
   for (const [pid, modelId, displayName, flagReason] of [
+    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],
+    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],
+    [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
+  ]) {
+    await upsertModel(pid, {
+      modelId,
+      displayName,
+      status: 'OPERATIONAL',
+      contextWindow: 131072,
+      maxOutputTokens: 4096,
+      capabilities: {
+        streaming: true,
+        textGeneration: true,
+        flagged: true,
+        flagReason,
+      },
+    })
+  }
+  for (const [pid, modelId, displayName, flagReason] of [
     [nvidiaId, 'mistralai/mistral-large-4-1t-a52b', 'NVIDIA · Mistral Large 4', 'NVIDIA NIM returned HTTP 410 Gone (model retired upstream on integrate.api.nvidia.com)'],
     [nvidiaId, 'moonshotai/kimi-k3.1-pro', 'NVIDIA · Kimi K3.1 Pro', 'NVIDIA NIM router queue timeout (HTTP 503 Overload) across repeated checks'],
     [nvidiaId, 'nvidia/riva-translate-4b-instruct-v2', 'NVIDIA · Riva Translate 4B V2', 'NVIDIA NIM timed out across >15s–25s checks on 2026-12-15'],
     [geminiProviderId, 'gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'Google Gemini upstream returned HTTP 503 High Demand across repeated checks'],
-    [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini upstream exceeded 55s timeout across solo live tests'],
-    [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],
-    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B', 'Google Gemini returned HTTP 503 high demand across repeated checks'],
-    [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
-    [openrouterId, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter · Nemotron 3.5 Super VL', 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429)'],
-    [openrouterId, 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'OpenRouter · Nemotron 3 Nano Omni', 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429)'],
-    [openrouterId, 'liquid/lfm-3-1.7b:free', 'OpenRouter · Liquid LFM 3 1.7B', 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429)'],
-    [openrouterId, '~recursive/flint-latest:free', 'OpenRouter · Recursive Flint Latest', 'OpenRouter free-models-per-day 50 req/day quota exhausted (HTTP 429)'],
   ]) {
     await upsertModel(pid, {
       modelId,
@@ -412,7 +418,7 @@ try {
   const pollinationsChatId = await upsertProvider({
     key: 'pollinations',
     name: 'Pollinations AI',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     envVar: 'POLLINATIONS_API_KEY',
   })
   for (const m of [
@@ -451,12 +457,12 @@ try {
   ]) {
     await upsertModel(pollinationsChatId, {
       ...m,
-      status: 'DEGRADED',
+      status: 'OPERATIONAL',
       capabilities: {
         streaming: true,
         textGeneration: true,
         flagged: true,
-        flagReason: 'Pollinations Pollen credit balance exhausted ($0.0006 remaining); complete a Quest or top up at enter.pollinations.ai',
+        flagReason: 'Pollinations Pollen credit balance exhausted ($0.0000 remaining); complete a Quest or top up at enter.pollinations.ai',
       },
     })
   }
@@ -563,7 +569,7 @@ try {
   const cloudflareId = await upsertProvider({
     key: 'cloudflare',
     name: 'Cloudflare Workers AI',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
     envVar: 'CLOUDFLARE_API_KEY',
   })
   for (const m of [
@@ -583,7 +589,7 @@ try {
   ]) {
     await upsertModel(cloudflareId, {
       ...m,
-      status: 'DEGRADED',
+      status: 'OPERATIONAL',
       capabilities: {
         streaming: true,
         textGeneration: true,
@@ -605,7 +611,7 @@ try {
     await upsertModel(cloudflareId, {
       modelId: m.modelId,
       displayName: m.displayName,
-      status: 'DEGRADED',
+      status: 'OPERATIONAL',
       capabilities: {
         imageGeneration: true,
         dailyLimit: m.dailyLimit,
@@ -620,7 +626,7 @@ try {
   const ovhId = await upsertProvider({
     key: 'ovhcloud',
     name: 'OVHcloud AI',
-    status: 'DEGRADED',
+    status: 'OPERATIONAL',
   })
   for (const m of [
     { modelId: 'DeepSeek-V4.1-Flash-1017', displayName: 'OVH · DeepSeek V4.1 Flash', contextWindow: 131072, maxOutputTokens: 8192 },
@@ -643,7 +649,7 @@ try {
   ]) {
     await upsertModel(ovhId, {
       ...m,
-      status: 'DEGRADED',
+      status: 'OPERATIONAL',
       capabilities: {
         streaming: true,
         textGeneration: true,

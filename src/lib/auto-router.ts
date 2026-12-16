@@ -103,11 +103,13 @@ export function rankAutoCandidates(
     const latency = candidate.averageLatencyMs !== null && Number.isFinite(candidate.averageLatencyMs) ? candidate.averageLatencyMs : null
     const pricePreference = !comparablePrices || cost === null ? 0 : 1 / (1 + cost)
     const speedPreference = latency === null ? 0 : 1 / (1 + latency / 1000)
-    const score = profile === 'CODING' ? taskFit * 10 + pricePreference + speedPreference
+    // Prefer unflagged live-healthy models during Auto Route even when quota-limited catalog entries are shown for manual/BYOK selection
+    const healthBias = hasRecordFlag(candidate.capabilities, 'flagged') ? -1000 : 0
+    const score = healthBias + (profile === 'CODING' ? taskFit * 10 + pricePreference + speedPreference
       : profile === 'INTELLIGENCE' ? (signals.reasoning ? 10 : 0) + taskFit * 2 + contextFit
         : profile === 'BUDGET' ? taskFit
           : profile === 'FASTEST' ? (latency === null ? -1 : 1 / (1 + latency)) + taskFit
-            : taskFit * 3 + contextFit + pricePreference + speedPreference + knowledgeRecency
+            : taskFit * 3 + contextFit + pricePreference + speedPreference + knowledgeRecency)
     const reasonParts = [`task classification: ${task.toLowerCase().replaceAll('_', ' ')}`]
     if (taskFit) reasonParts.push(taskFit === 2 ? 'model metadata/name matches this task' : 'general task fit')
     if (candidate.contextWindow !== null) reasonParts.push(`context window ${candidate.contextWindow.toLocaleString()} tokens fits the estimate`)
