@@ -358,7 +358,6 @@ try {
     [cohereId, 'command-r-08-2024', 'Cohere · Command R'],
     [cohereId, 'command-r7b-12-2024', 'Cohere · Command R7B'],
     // Additional live-verified models (one-by-one 10-provider sweep 2026-12-15)
-    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B'],
     [openrouterId, 'openrouter/free', 'OpenRouter · Smart Router'],
     [cohereId, 'c4ai-aya-vision-32b', 'Cohere · Aya Vision 32B'],
     [cohereId, 'command-a-vision-07-2025', 'Cohere · Command A Vision'],
@@ -378,6 +377,7 @@ try {
   for (const [pid, modelId, displayName, flagReason] of [
     [geminiProviderId, 'gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],
     [geminiProviderId, 'gemini-3.6-flash', 'Gemini 3.6 Flash', 'Google Gemini returned HTTP 429 current quota exceeded across solo live tests'],
+    [geminiProviderId, 'gemma-4-26b-a4b-it', 'Gemma 4 26B', 'Google Gemini returned HTTP 503 high demand across /api/chat live test'],
     [openrouterId, 'google/gemma-4-31b-it:free', 'OpenRouter · Gemma 4 31B', 'OpenRouter upstream returned HTTP 429 rate-limited across repeated checks'],
   ]) {
     await upsertModel(pid, {

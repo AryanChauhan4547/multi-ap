@@ -104,7 +104,7 @@ export default function ChatWorkspace({
   const [models, setModels] = useState<Model[]>([])
   const [modelId, setModelId] = useState('')
   const [trainingConsent, setTrainingConsent] = useState(false)
-  const [autoMode, setAutoMode] = useState(false)
+  const [autoMode, setAutoMode] = useState(true)
   const routingProfile = 'BALANCED'
   const [recommendation, setRecommendation] = useState<Recommendation | null>(null)
   const [alternatives, setAlternatives] = useState<Recommendation[]>([])
@@ -263,7 +263,19 @@ export default function ChatWorkspace({
         if (!active) return
         const list = result.models ?? []
         setModels(list)
-        setModelId((current) => current && list.some((model: Model) => model.id === current) ? current : list.find((model: Model) => model.provider.key === 'ollama' && model.providerModelId === 'qwen3.5:4b')?.id ?? list[0]?.id ?? '')
+        setModelId((current) => {
+          if (current && list.some((model: Model) => model.id === current)) return current
+          const unflagged = list.find((model: Model) => {
+            const caps = model.capabilities as Record<string, unknown> | null
+            return !(caps && caps.flagged === true)
+          })
+          return (
+            unflagged?.id ??
+            list.find((model: Model) => model.provider.key === 'ollama' && model.providerModelId === 'qwen3.5:4b')?.id ??
+            list[0]?.id ??
+            ''
+          )
+        })
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : 'Models could not be loaded.')
       } finally {
@@ -460,15 +472,19 @@ export default function ChatWorkspace({
         const cleanPrompt = text.replace(/^(generate image:|\/image)\s*/i, '').trim()
         const modelsRes = await fetch('/api/models?type=image', { cache: 'no-store', signal: abort.signal })
         const modelsData = await modelsRes.json().catch(() => ({}))
-        const imgModels = (modelsData.models ?? []).filter((m: { capabilities?: Record<string, unknown> }) => m.capabilities?.imageGeneration === true)
+        const imgModels = (modelsData.models ?? []).filter((m: { id: string; providerModelId?: string; capabilities?: Record<string, unknown> }) => m.capabilities?.imageGeneration === true)
         if (!imgModels.length) {
-          throw new Error('No operational image generation model is currently configured. Enable Z-Image Turbo or another image model in Admin → Providers & Models.')
+          throw new Error('No operational image generation model is currently configured. Enable NVIDIA SANA 1.6B or another image model in Admin → Providers & Models.')
         }
+        const preferredImgModel =
+          imgModels.find((m: { providerModelId?: string }) => m.providerModelId === 'sana') ??
+          imgModels.find((m: { capabilities?: Record<string, unknown> }) => m.capabilities?.flagged !== true) ??
+          imgModels[0]
         const genRes = await fetch('/api/image/generate', {
           method: 'POST',
           signal: abort.signal,
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ prompt: cleanPrompt, modelId: imgModels[0].id, size: '1024x1024', n: 1 }),
+          body: JSON.stringify({ prompt: cleanPrompt, modelId: preferredImgModel.id, size: '1024x1024', n: 1 }),
         })
         if (!genRes.ok) {
           const errBody = await genRes.json().catch(() => ({}))

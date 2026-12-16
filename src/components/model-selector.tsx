@@ -161,6 +161,14 @@ const ModelOptionRow = memo(function ModelOptionRow({
   isKeyboardFocused,
   onSelect,
 }: ModelOptionRowProps) {
+  const isQuotaGated =
+    opt.kind === 'model' &&
+    Boolean(
+      typeof opt.model.capabilities === 'object' &&
+        opt.model.capabilities !== null &&
+        !Array.isArray(opt.model.capabilities) &&
+        (opt.model.capabilities as Record<string, unknown>).flagged === true,
+    )
   return (
     <button
       type="button"
@@ -187,13 +195,20 @@ const ModelOptionRow = memo(function ModelOptionRow({
           <p className="truncate text-[10px] text-[var(--ds-text-3)]">{opt.providerName}</p>
         </div>
       </div>
-      {isSelected && (
-        <Check
-          className="h-3.5 w-3.5 shrink-0 text-[var(--ds-accent)]"
-          strokeWidth={2.25}
-          aria-hidden="true"
-        />
-      )}
+      <div className="flex shrink-0 items-center gap-1.5">
+        {isQuotaGated && (
+          <span className="rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-medium text-amber-600 dark:text-amber-300">
+            Quota/Key
+          </span>
+        )}
+        {isSelected && (
+          <Check
+            className="h-3.5 w-3.5 shrink-0 text-[var(--ds-accent)]"
+            strokeWidth={2.25}
+            aria-hidden="true"
+          />
+        )}
+      </div>
     </button>
   )
 })

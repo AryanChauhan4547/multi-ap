@@ -2,6 +2,16 @@
 
 Updated: 2026-12-15
 
+## End-to-End Model Wiring & Live-First Routing Fix (`44/44` Unflagged E2E PASS) (2026-12-16)
+
+- **Root Cause Found Across `/workspace/chat` & `/api/models`**:
+  - Alphabetical `GET /api/models` sorting put quota-exhausted `Cloudflare · GLM 4.7 Flash` (`429`) first in Chat (`list[0]`) and `Qwen-Image 20B` first in `GET /api/models?type=image`, while `ChatWorkspace` started with `autoMode = false` and picked `list[0]` — causing out-of-the-box chat & inline image requests to hit exhausted quota pools before touching working providers.
+  - Meanwhile, testing all **`45`** unflagged operational chat models end-to-end through `POST /api/chat` (`searchMode: "live"`, `effortLevel: "medium"`, `speedPreference: "balanced"`) verified **`44/45` PASS** (`17/17` Cohere, `9/9` NVIDIA NIM, `9/9` OpenRouter, `5/5` Gemini, `4/4` Groq; only `gemma-4-26b-a4b-it` hit `503`).
+- **Fixes Applied**:
+  - Updated [api/models/route.ts](src/app/api/models/route.ts) (`sortOperationalModels`) so unflagged live-ready models always appear first (`NVIDIA SANA 1.6B` #1 for `type=image`) and `capabilities.flagged` quota/key-gated pools appear beneath.
+  - Updated [chat-workspace.tsx](src/components/chat-workspace.tsx) to default `autoMode = true`, select the first unflagged live model when initialized, and prefer `sana` / unflagged engines for in-chat image generation.
+  - Updated [model-selector.tsx](src/components/model-selector.tsx) (`ModelOptionRow`) to show a subtle `Quota/Key` badge on flagged entries while keeping all `111 configured` models selectable; kept `gemma-4-26b-a4b-it` flagged in [sync-image-and-model-labels.mjs](scripts/sync-image-and-model-labels.mjs).
+
 ## Restored Full 111 Chat + 30 Image Catalog (`141` Operational) with Auto-Route Protection (2026-12-16)
 
 - Restored the full **`111` Chat + `30` Image = `141` `OPERATIONAL` models** catalog (`0` `"Free"` labels) across `Pollinations (32+10)`, `Cloudflare (13+6)`, `Cohere (17)`, `OVHcloud (17)`, `NVIDIA NIM (10)`, `OpenRouter (10)`, `Google Gemini (8+7 incl. Vector)`, `Groq (4)`, `HF ZeroGPU (4)`, `Tongyi (2)`, and `Subnp (1)` in [sync-image-and-model-labels.mjs](scripts/sync-image-and-model-labels.mjs) and re-synced [seed-subscription-plans.mjs](scripts/seed-subscription-plans.mjs) (`Free: 10`, `Pro ₹2,400: 54`, `Ultra ₹6,500: 141`).

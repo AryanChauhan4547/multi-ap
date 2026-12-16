@@ -23,6 +23,33 @@ type ModelForClient = {
   provider: { key: string; name: string; costCurrency: string; status: string }
 }
 
+function isFlaggedCapability(capabilities: unknown): boolean {
+  return Boolean(
+    typeof capabilities === 'object' &&
+      capabilities !== null &&
+      !Array.isArray(capabilities) &&
+      (capabilities as Record<string, unknown>).flagged === true,
+  )
+}
+
+function sortOperationalModels<T extends { providerModelId: string; displayName: string; capabilities: unknown; provider: { key: string } }>(
+  list: T[],
+  isImage: boolean,
+): T[] {
+  return [...list].sort((a, b) => {
+    if (isImage) {
+      if (a.providerModelId === 'sana' && b.providerModelId !== 'sana') return -1
+      if (b.providerModelId === 'sana' && a.providerModelId !== 'sana') return 1
+    }
+    const af = isFlaggedCapability(a.capabilities)
+    const bf = isFlaggedCapability(b.capabilities)
+    if (af !== bf) return Number(af) - Number(bf)
+    const pk = a.provider.key.localeCompare(b.provider.key)
+    if (pk !== 0) return pk
+    return a.displayName.localeCompare(b.displayName)
+  })
+}
+
 export async function GET(request: Request) {
   const mediaType = new URL(request.url).searchParams.get('type')
   const user = await getCurrentUser()
@@ -81,22 +108,26 @@ export async function GET(request: Request) {
 
   const subscription = user.subscriptions[0]
   if (!subscription) {
-    if (isOwnerAccount(user)) return NextResponse.json({ models: configuredModels })
+    if (isOwnerAccount(user)) {
+      return NextResponse.json({ models: sortOperationalModels(configuredModels, mediaType === 'image') })
+    }
     return NextResponse.json({ error: 'An active subscription or trial is required.' }, { status: 402 })
   }
 
   if (mediaCapability && entitlementFeature) {
+    const entitled = configuredModels.filter((model) =>
+      hasFeatureEntitlement(subscription.plan.featureEntitlements, entitlementFeature) &&
+      isModelEntitled(subscription.plan.featureEntitlements, `${model.provider.key}:${model.providerModelId}`)
+    )
     return NextResponse.json({
-      models: configuredModels.filter((model) =>
-        hasFeatureEntitlement(subscription.plan.featureEntitlements, entitlementFeature) &&
-        isModelEntitled(subscription.plan.featureEntitlements, `${model.provider.key}:${model.providerModelId}`)
-      ),
+      models: sortOperationalModels(entitled, mediaType === 'image'),
     })
   }
 
+  const entitledChat = configuredModels.filter((model) =>
+    isChatModelEntitled(subscription.plan.featureEntitlements, `${model.provider.key}:${model.providerModelId}`)
+  )
   return NextResponse.json({
-    models: configuredModels.filter((model) =>
-      isChatModelEntitled(subscription.plan.featureEntitlements, `${model.provider.key}:${model.providerModelId}`)
-    ),
+    models: sortOperationalModels(entitledChat, false),
   })
 }
