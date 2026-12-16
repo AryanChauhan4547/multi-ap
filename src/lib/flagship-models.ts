@@ -55,6 +55,7 @@ export const FREE_TIER_MODELS = [
   { key: 'cohere', label: 'Cohere · Command R7B', modelId: 'command-r7b-12-2024' },
   { key: 'nvidia', label: 'NVIDIA · Riva Translate 4B V2', modelId: 'nvidia/riva-translate-4b-instruct-v2' },
   { key: 'openrouter', label: 'OpenRouter · Recursive Flint Latest', modelId: '~recursive/flint-latest:free' },
+  { key: 'openrouter', label: 'OpenRouter · Gemma 4 31B', modelId: 'google/gemma-4-31b-it:free' },
   { key: 'openrouter', label: 'OpenRouter · Smart Router', modelId: 'openrouter/free' },
   { key: 'cohere', label: 'Cohere · Aya Vision 32B', modelId: 'c4ai-aya-vision-32b' },
   { key: 'cohere', label: 'Cohere · Command A Vision', modelId: 'command-a-vision-07-2025' },
