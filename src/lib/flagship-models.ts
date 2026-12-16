@@ -134,6 +134,7 @@ export const FREE_TIER_MODELS = [
 export const MODEL_LINEUP = [
   ...FLAGSHIP_MODELS,
   ...FREE_TIER_MODELS,
+  { key: 'gemini', label: 'Gemini 4 Hydrogen', modelId: 'gemini-4-hydrogen' },
   { key: 'ollama', label: 'Qwen 3.5 4B · Local', modelId: 'qwen3.5:4b' },
 ] as const
 
