@@ -18,6 +18,16 @@ Omni AI is designed around a single workspace for selecting models, starting con
 
 The repository contains provider adapters for OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, Alibaba DashScope, OpenRouter, Mistral, Cohere, Perplexity, Moonshot/Kimi, Groq, Amazon Bedrock, Ollama, and FreeLLMAPI. An adapter in source does not mean that a provider is configured, enabled, available under your account, or validated in a particular deployment. Configure secrets on the server and verify each model before enabling it.
 
+## Model catalog and availability
+
+The [catalog update](https://github.com/AryanChauhan4547/multi-ap/commit/1ab778d) targets 200 chat models and 103 image models. Availability varies with provider credentials, region, plan and quota. Verify a model with a small request before offering it to users.
+
+| To check | Start here |
+| --- | --- |
+| Which models appear in the main lineup | [Flagship models](src/lib/flagship-models.ts) |
+| How image and chat labels are synchronized | [Catalog sync](scripts/sync-image-and-model-labels.mjs) |
+| Which plans expose a model | [Subscription plan seeds](scripts/seed-subscription-plans.mjs) |
+
 ## Capabilities in the repository
 
 - **Chat workspace:** conversation workflows, model selection, message rendering, attachments, and streamed responses.
