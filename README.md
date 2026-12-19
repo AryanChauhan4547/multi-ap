@@ -26,7 +26,7 @@ The repository contains provider adapters for OpenAI, Anthropic, Google Gemini, 
 
 ## Model catalog and availability
 
-The [catalog update](https://github.com/AryanChauhan4547/multi-ap/commit/1ab778d) targets 200 chat models and 103 image models. Availability varies with provider credentials, region, plan and quota. Verify a model with a small request before offering it to users.
+The [catalog update](https://github.com/AryanChauhanDev/multi-ap/commit/1ab778d) targets 200 chat models and 103 image models. Availability varies with provider credentials, region, plan and quota. Verify a model with a small request before offering it to users.
 
 | To check | Start here |
 | --- | --- |
@@ -88,7 +88,7 @@ Use a Node.js release permitted by the engines field in package.json: 22.23.4 or
 ### Install
 
 ~~~bash
-git clone https://github.com/AryanChauhan4547/multi-ap.git
+git clone https://github.com/AryanChauhanDev/multi-ap.git
 cd multi-ap
 npm ci
 cp .env.example .env
@@ -125,7 +125,7 @@ The test command runs the Node.js test files under tests/*.test.mjs. Other scrip
 - **Active Local Runtime:** `http://127.0.0.1:3000` (standalone Next.js server backed by local PostgreSQL).
 - **Public Live Link Setup:** No public cloud domain or tunnel is attached to this checkout yet. To publish a live URL and display it at the top of this repository:
   - **Quick HTTPS Tunnel:** Install `cloudflared` (`brew install cloudflared`) and run `cloudflared tunnel --url http://127.0.0.1:3000`, or deploy the container/Next.js build to Vercel, Fly.io, Railway, or a TLS reverse proxy.
-  - **Attach URL to GitHub:** Once you have a live HTTPS domain, update your GitHub repository homepage link with `gh repo edit AryanChauhan4547/multi-ap --homepage "https://your-live-domain"`.
+  - **Attach URL to GitHub:** Once you have a live HTTPS domain, update your GitHub repository homepage link with `gh repo edit AryanChauhanDev/multi-ap --homepage "https://your-live-domain"`.
 
 The repository includes a multi-stage Dockerfile and a Compose configuration for PostgreSQL, migrations, and the application. Deployment requires environment-specific setup, including a database, a secure authentication secret, a trusted HTTPS URL, and any email or provider services you intend to enable.
 
@@ -151,8 +151,8 @@ Use the deployment guide for exact environment variables and owner bootstrap. Do
 
 ## Ownership & Proprietary License
 
-- **License:** Protected under [`LICENSE`](./LICENSE) (**All Rights Reserved** by Aryan Chauhan / `@AryanChauhan4547`). Public visibility is for portfolio showcase and inspection only; cloning, hosting, copying, or redistributing for third-party deployment is not permitted without written permission.
-- **Repository Security:** Enforced via [`CODEOWNERS`](./.github/CODEOWNERS) (`* @AryanChauhan4547`), [`SECURITY.md`](./SECURITY.md), and protected `main` branch rules (force-push and deletion disabled).
+- **License:** Protected under [`LICENSE`](./LICENSE) (**All Rights Reserved** by Aryan Chauhan / `@AryanChauhanDev`). Public visibility is for portfolio showcase and inspection only; cloning, hosting, copying, or redistributing for third-party deployment is not permitted without written permission.
+- **Repository Security:** Enforced via [`CODEOWNERS`](./.github/CODEOWNERS) (`* @AryanChauhanDev`), [`SECURITY.md`](./SECURITY.md), and protected `main` branch rules (force-push and deletion disabled).
 
 ## Project documentation
 
@@ -167,6 +167,6 @@ Use the deployment guide for exact environment variables and owner bootstrap. Do
 
 <div align="center">
 
-Developed & owned by [Aryan Chauhan](https://github.com/AryanChauhan4547) · All Rights Reserved.
+Developed & owned by [Aryan Chauhan](https://github.com/AryanChauhanDev) · All Rights Reserved.
 
 </div>
