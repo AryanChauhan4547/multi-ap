@@ -1,3 +1,9 @@
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:111827,50:312e81,100:6d28d9&height=200&section=header&text=Omni%20AI&fontSize=52&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Multi-provider%20AI%20workspace%20%C2%B7%20Cloud%20models%20%C2%B7%20Local%20Ollama&descAlignY=58&descSize=18" alt="Omni AI banner" width="100%" />
+
+<div align="center">
+<img src="https://skillicons.dev/icons?i=ts,nextjs,react,postgres,docker,nodejs&theme=dark" alt="TypeScript, Next.js, React, PostgreSQL, Docker and Node.js" />
+</div>
+
 <div align="center">
 
 # Omni AI
